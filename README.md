@@ -6,16 +6,16 @@ Verify Anything is an Apache-2.0 engineering alpha. It covers local software con
 
 ## Quick start
 
-To try the alpha from PyPI, install it in a virtual environment and run the demo.
+To try the alpha, install the verified GitHub release wheel in a virtual environment and run the demo.
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install --pre verify-anything
-verify-anything demo
+python -m pip install https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a7/verify_anything-0.1.0a7-py3-none-any.whl
+python -m verify_anything demo
 ```
 
-You can also run `python -m verify_anything demo` with the same Python interpreter used for installation.
+The same command is available as `verify-anything demo`. For versions listed on PyPI, use `python -m pip install --pre verify-anything` to select the newest alpha.
 
 From a checkout, install into a virtual environment and run the included fixtures.
 
