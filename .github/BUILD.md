@@ -26,3 +26,16 @@ with open("pyproject.toml", "rb") as project:
     print(*tomllib.load(project)["build-system"]["requires"], sep="\n")
 PY
 ```
+
+## Publish a GitHub alpha to PyPI
+
+Create a public GitHub prerelease for the exact `main` commit that passed the release CI run. Attach the tested wheel, source distribution, and `SHA256SUMS` from that run. Keep the source commit, release tag, and CI run ID together in the release record.
+
+For the first PyPI upload, a maintainer with a verified PyPI account must register a pending GitHub Trusted Publisher. Use project `verify-anything`, repository owner `rudycelekli`, repository `verify-anything`, workflow `pypi-publish.yml`, and environment `pypi`. The GitHub environment restricts deployments to `main`. [PyPI publisher settings](https://pypi.org/manage/account/publishing/) · [PyPI first upload documentation](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
+
+```sh
+gh workflow run pypi-publish.yml --repo rudycelekli/verify-anything --ref main \
+  -f tag=v0.1.0a7 -f ci_run=46529647087
+```
+
+Replace the tag and CI run ID when publishing a later alpha. The workflow compares the GitHub release files byte for byte with the CI distributions before uploading. Its final job checks that PyPI lists both hashes, installs the exact wheel in a fresh environment using the public index, and runs the demo. If PyPI rejects the publisher identity, check the pending publisher settings before retrying. If the upload succeeds and only the final verification job fails, rerun failed jobs to repeat verification without uploading the version again. [Publishing workflow](workflows/pypi-publish.yml)
