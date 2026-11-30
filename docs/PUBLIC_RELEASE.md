@@ -51,7 +51,7 @@ For a public research claim, use independently classified candidates, representa
 | Approve publication | Record the intended public source and package channels, exact version and digests, public wording, user support contact, maintainer authorization, and how to withdraw the affected artifact or revoke an affected evidence result. Confirm distribution rights and inspect outbound contents for protected material. Confirm project-name control and publisher identity if a package index is in scope. | Release owner |
 | Verify after any authorized publication | From a separate consumer environment, verify published bytes against the approved hashes, validate any provenance against the expected publishing identity, install the published wheel and replay a sanitized example. Record the resulting artifact identities and any withdrawal decision. | Independent operator and release owner |
 
-MVP and research v1 are promotion decisions under the supplied acceptance criteria. An explicitly approved engineering preview could use its own disclosed scope after exact-artifact and public disclosure review. The current engineering results do not approve either publication or promotion. [Acceptance and release decisions](ACCEPTANCE.md) · [Threat model](THREAT_MODEL.md)
+The maintainer approved public GitHub visibility for the Apache-2.0 engineering alpha on November 30, 2026. MVP and research v1 remain separate promotion decisions under the acceptance criteria. Distribution through a package index has a separate approval gate. [Acceptance and release decisions](ACCEPTANCE.md) · [Threat model](THREAT_MODEL.md)
 
 ## Decision record
 

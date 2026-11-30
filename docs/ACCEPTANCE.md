@@ -2,7 +2,7 @@
 
 **Decision as of November 30, 2026**
 
-Engineering alpha 0.1.0a6 qualifies the single-file signed evidence workflow, packaged demo, and clean-room onboarding benchmark introduced in alpha5. Specification approval, MVP promotion, research v1 qualification and public release remain pending.
+Engineering alpha 0.1.0a6 qualifies the single-file signed evidence workflow, packaged demo, and clean-room onboarding benchmark introduced in alpha5. The GitHub source preview uses Apache-2.0. Specification approval, MVP promotion, research v1 qualification, and package-index publication remain pending.
 
 This record maps the source acceptance specification to evidence collected in the implementation workspace. Outcomes from generated fixtures are development measurements. The corpus shares ten templates and its labels and checks are visible to producers. The acceptance thresholds remain proposals for the independent reviewer.
 

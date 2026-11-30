@@ -2,7 +2,7 @@
 
 Verify Anything evaluates an independently owned contract against observed local state. It returns **ACCEPTED**, **REJECTED**, or **INCONCLUSIVE**, with a reason for each check and an optional evidence bundle that another operator can replay.
 
-The alpha covers local software configuration and output, JSON and CSV transformations, and filesystem changes. It works offline with Python 3.11+ on macOS and Linux. The core CLI and SDK have no runtime dependencies. Reviewers can register trusted Python checkers, use an explicit local Docker runner, and exchange signed evidence with another operator.
+Verify Anything is an Apache-2.0 engineering alpha. It covers local software configuration and output, JSON and CSV transformations, and filesystem changes. It works offline with Python 3.11+ on macOS and Linux. The core CLI and SDK have no runtime dependencies. Reviewers can register trusted Python checkers, use an explicit local Docker runner, and exchange signed evidence with another operator.
 
 ## Quick start
 
