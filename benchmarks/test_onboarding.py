@@ -1,0 +1,124 @@
+"""Offline benchmark tests with synthetic artifacts and no installed-package dependency."""
+
+import argparse
+from hashlib import sha256
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from benchmarks.onboarding import (
+    AttemptFailed, PinnedWheel, Trace, canonical, check_demo, check_installation, check_verdict,
+    child_environment, evaluate, make_fixtures, timing,
+)
+
+
+class OnboardingTests(unittest.TestCase):
+    def test_wheel_and_staging_bind_exact_bytes(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            supplied = root / "example.whl"
+            supplied.write_bytes(b"synthetic pinned wheel identity")
+            digest = sha256(supplied.read_bytes()).hexdigest()
+            wheel = PinnedWheel.read(supplied, digest)
+            supplied.write_bytes(b"source drift after pinning")
+            target = root / "staging"
+            target.mkdir()
+            staged = wheel.stage(target)
+            self.assertEqual(staged.read_bytes(), b"synthetic pinned wheel identity")
+            self.assertEqual(sha256(staged.read_bytes()).hexdigest(), digest)
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                PinnedWheel.read(supplied, digest)
+            with self.assertRaises(FileExistsError):
+                wheel.stage(target)
+
+    def test_code_import_or_index_environment_cannot_leak_into_child(self):
+        with TemporaryDirectory() as temporary, patch.dict(os.environ, {
+            "PIP_INDEX_URL": "https://example.invalid/", "PIP_EXTRA_INDEX_URL": "https://example.invalid/",
+            "PYTHONPATH": "/outside-source", "VIRTUAL_ENV": "/old-venv", "HTTP_PROXY": "old-proxy",
+        }):
+            directory = Path(temporary)
+            env = child_environment(directory)
+            for key in ("PYTHONPATH", "VIRTUAL_ENV", "HTTP_PROXY", "PIP_INDEX_URL", "PIP_EXTRA_INDEX_URL"):
+                self.assertNotIn(key, env)
+            self.assertEqual(env["PIP_NO_INDEX"], "1")
+            self.assertEqual(env["PIP_CONFIG_FILE"], os.devnull)
+            self.assertEqual(Path(env["HOME"]), directory / "home")
+
+    def test_process_failures_keep_stdout_stderr_and_expected_exit(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            trace = Trace(directory, child_environment(directory))
+            with self.assertRaises(AttemptFailed):
+                trace.command("fixture", [
+                    sys.executable, "-I", "-c",
+                    "import sys; print('fixture out'); print('fixture err', file=sys.stderr); sys.exit(2)",
+                ])
+            row = trace.steps[0]
+            self.assertEqual(row["status"], "FAIL")
+            self.assertEqual(row["exit_code"], 2)
+            self.assertEqual(row["stdout"], "fixture out\n")
+            self.assertEqual(row["stderr"], "fixture err\n")
+
+    def test_preflight_digest_failure_does_not_start_installation(self):
+        with TemporaryDirectory() as temporary:
+            source = Path(temporary) / "broken.whl"
+            source.write_bytes(b"synthetic content")
+            args = argparse.Namespace(wheel=source, wheel_sha256="0" * 64, version="0.1.0a5", runs=5,
+                                      python=Path(sys.executable), signing_wheel=[])
+            with patch("benchmarks.onboarding.exercise") as exercise:
+                report = evaluate(args)
+            exercise.assert_not_called()
+            self.assertFalse(report["passed"])
+            self.assertIn("SHA-256 mismatch", report["preflight_error"])
+            self.assertEqual(report["attempts"], [])
+
+    def test_semantic_controls_and_result_identity(self):
+        with TemporaryDirectory() as temporary:
+            contract, cases, digest = make_fixtures(Path(temporary) / "fixture")
+            self.assertEqual(sha256(contract.read_bytes().rstrip()).hexdigest(), digest)
+            self.assertEqual(set(cases), {"ACCEPTED", "REJECTED", "INCONCLUSIVE"})
+            self.assertTrue((cases["ACCEPTED"][1] / "receipt.txt").is_file())
+            self.assertFalse((cases["INCONCLUSIVE"][1] / "receipt.txt").exists())
+            self.assertNotEqual(
+                (cases["ACCEPTED"][1] / "result.json").read_bytes(),
+                (cases["REJECTED"][1] / "result.json").read_bytes(),
+            )
+        good = {"verdict": "ACCEPTED", "contract": {"sha256": digest}, "run_id": "a" * 64}
+        self.assertEqual(check_verdict(canonical(good), "ACCEPTED", digest, original=True), good)
+        with self.assertRaisesRegex(ValueError, "contract identity"):
+            check_verdict(canonical(good), "ACCEPTED", "c" * 64, original=True)
+        with self.assertRaisesRegex(ValueError, "evidence run ID"):
+            check_verdict(canonical({**good, "run_id": "wrong"}), "ACCEPTED", digest, original=True)
+
+    def test_installed_versions_and_timing_denominators_are_checked(self):
+        valid = {
+            "version": "0.1.0a5", "module_version": "0.1.0a5",
+            "distributions": {"verify-anything": "0.1.0a5"},
+        }
+        self.assertEqual(check_installation(canonical(valid), "0.1.0a5"), valid)
+        with self.assertRaisesRegex(ValueError, "version differs"):
+            check_installation(canonical({**valid, "module_version": "0.1.0a4"}), "0.1.0a5")
+        self.assertEqual(timing([0, 1_000_000, 2_000_000, 3_000_000, 200_000_000]), {
+            "samples": 5, "p50_ms": 2.0, "p95_ms": 200.0,
+        })
+        self.assertEqual(timing([]), {"samples": 0, "p50_ms": None, "p95_ms": None})
+
+    def test_demo_output_uses_independently_expected_verdicts(self):
+        demo = {
+            "synthetic": True, "passed": True,
+            "cases": [
+                {"expected": verdict, "verdict": verdict}
+                for verdict in ("ACCEPTED", "REJECTED", "INCONCLUSIVE")
+            ],
+        }
+        check_demo(canonical(demo))
+        demo["cases"][2] = {"expected": "ACCEPTED", "verdict": "ACCEPTED"}
+        with self.assertRaisesRegex(ValueError, "intended outcomes"):
+            check_demo(canonical(demo))
+
+
+if __name__ == "__main__":
+    unittest.main()

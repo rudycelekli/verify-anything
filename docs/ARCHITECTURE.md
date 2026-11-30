@@ -37,6 +37,8 @@ The evidence address pins the full canonical manifest that links contract, resul
 
 The evidence store relies on an operator-owned local filesystem and an independently retained expected address. An optional detached Ed25519 signature binds that address to a reviewer-pinned key. Store-local revocation and signature authentication remain separate decisions. Cross-tenant access controls, key distribution, and current policy distribution belong to the deployment. [Signed evidence](ATTESTATIONS.md) [Upstream analysis](UPSTREAM_RESEARCH.md) [Threat model](THREAT_MODEL.md)
 
+Portable replay uses the same manifest decoder and re-evaluation paths as the ordinary store. A bounded ZIP transports the authenticated data without extraction, and replay requires a deliberate revocation mode. [Portable signed evidence](PORTABLE.md)
+
 ## Verification and promotion
 
 Development evidence includes installed package smoke tests, SDK and CLI outcome agreement, artifact tamper and storage-failure tests, Docker isolation checks, the 300-case synthetic benchmark, and repeatability on two environments. The reviewer kit freezes privately held cases, input digests, and thresholds before evaluating or scoring evidence independently of the original input paths. Gate A needs an independent reviewer and agreed task scope, Gate B requires all applicable MVP thresholds, and Gate C requires protected evidence and paired comparisons. [Reviewer kit](REVIEWER.md) [Release decision record](ACCEPTANCE.md)

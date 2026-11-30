@@ -15,4 +15,6 @@ With explicit authority to execute the candidate, use `verify-anything run` with
 
 Use `verify-anything replay-attested` when signer identity is required. Pin the expected run ID and trusted public key independently of the bundle. Keep signer private keys under operator control and evaluate current revocation policy separately from signature validity.
 
+Use `export-portable` and `replay-portable` for a single signed evidence file. Record the trusted key fingerprint and revocation mode beside the replayed verdict. An offline result carries `revocation_policy: unchecked`.
+
 Contract changes belong to the evaluator owner. Keep protected cases and oracle data outside the producer workspace. Use the organization's evidence access controls when sharing a run ID or manifest.

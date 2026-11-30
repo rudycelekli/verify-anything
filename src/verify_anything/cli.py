@@ -35,6 +35,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("demo", help="Run three self-contained synthetic verification examples.")
     validate = commands.add_parser("validate", help="Validate a verification contract.")
     validate.add_argument("contract", type=Path)
 
@@ -66,9 +67,21 @@ def _parser() -> argparse.ArgumentParser:
     replay_attested = commands.add_parser("replay-attested", help="Authenticate the signer and replay a run.")
     replay_attested.add_argument("--attestation", type=Path, required=True)
     replay_attested.add_argument("--public-key", type=Path, required=True)
-    for command in (inspect, replay, revoke, attest, replay_attested):
+    export_portable = commands.add_parser("export-portable", help="Export one authenticated evidence file.")
+    export_portable.add_argument("--attestation", type=Path, required=True)
+    export_portable.add_argument("--public-key", type=Path, required=True)
+    export_portable.add_argument("--output", type=Path, required=True)
+    for command in (inspect, replay, revoke, attest, replay_attested, export_portable):
         command.add_argument("--evidence-dir", type=Path, required=True)
         command.add_argument("run_id", type=_run_id)
+
+    replay_portable = commands.add_parser("replay-portable", help="Authenticate and replay one portable bundle.")
+    replay_portable.add_argument("run_id", type=_run_id)
+    replay_portable.add_argument("--bundle", type=Path, required=True)
+    replay_portable.add_argument("--public-key", type=Path, required=True)
+    policy = replay_portable.add_mutually_exclusive_group(required=True)
+    policy.add_argument("--revocation-store", type=Path, help="Existing reviewer-selected local policy store.")
+    policy.add_argument("--offline", action="store_true", help="Explicitly replay with current revocation unchecked.")
 
     mcp = commands.add_parser("mcp", help="Serve read-only evidence tools over stdio (experimental).")
     mcp.add_argument("--evidence-dir", type=Path, required=True)
@@ -104,6 +117,16 @@ def _validate_store_location(store: Path, *observed_roots: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     """Run a CLI invocation and return its stable process exit code."""
     args = _parser().parse_args(argv)
+    if args.command == "demo":
+        from .demo import run_demo
+
+        try:
+            demonstration = run_demo()
+        except (VerifyAnythingError, OSError) as error:
+            return _error("DEMO_UNAVAILABLE", error, inconclusive=True)
+        _emit(demonstration)
+        return 0 if demonstration["passed"] else 2
+
     if args.command == "mcp":
         from .mcp import serve
 
@@ -113,6 +136,30 @@ def main(argv: list[str] | None = None) -> int:
             print(f"verify-anything mcp: {error}", file=sys.stderr)
             return _INVALID_INVOCATION
         return 0
+
+    if args.command in {"export-portable", "replay-portable"}:
+        from .portable import export_portable_evidence, replay_portable_evidence
+        from .signing import EvidenceAttestation, _MAX_PEM_BYTES, _read_small_file
+
+        try:
+            public_key = _read_small_file(args.public_key, _MAX_PEM_BYTES, "public key")
+            if args.command == "export-portable":
+                destination = export_portable_evidence(
+                    EvidenceStore(args.evidence_dir), args.run_id, args.output,
+                    attestation=EvidenceAttestation.load(args.attestation),
+                    trusted_public_key_pem=public_key,
+                )
+                _emit({"run_id": args.run_id, "exported": str(destination)})
+                return 0
+            store = EvidenceStore(args.revocation_store) if args.revocation_store is not None else None
+            replay = replay_portable_evidence(
+                args.bundle, args.run_id, trusted_public_key_pem=public_key,
+                revocation_store=store, allow_unchecked_revocation=args.offline,
+            )
+        except VerifyAnythingError as error:
+            return _error("PORTABLE_EVIDENCE_UNAVAILABLE", error, inconclusive=True)
+        _emit(replay.to_dict())
+        return _EXIT_CODES[replay.result.verdict]
 
     if args.command in {"attest", "replay-attested"}:
         from .signing import (

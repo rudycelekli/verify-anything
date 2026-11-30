@@ -51,7 +51,7 @@ def _write_file(directory, name, content):
         os.fsync(file.fileno())
 
 
-def _restore(entries, blobs, limits, cache):
+def _restore(entries, read_blob, limits, cache):
     if entries is None:
         return None
     if type(entries) is not dict or len(entries) > limits["max_files"]:
@@ -76,7 +76,7 @@ def _restore(entries, blobs, limits, cache):
         ):
             raise VerifyAnythingError("invalid evidence blob descriptor")
         if identity not in cache:
-            raw = _resource(blobs, identity, size)
+            raw = read_blob(identity, size)
             if sha256(raw) != identity:
                 raise VerifyAnythingError("evidence blob digest mismatch")
             cache[identity] = raw
@@ -90,6 +90,35 @@ def _restore(entries, blobs, limits, cache):
         if parent and (parent not in result or result[parent].data is not None):
             raise VerifyAnythingError("evidence snapshot hierarchy is incomplete")
     return Snapshot(result)
+
+
+def _decode_manifest(payload, run_id, read_blob):
+    """Validate the shared evidence format against bounded member reads."""
+    if len(payload) > _MAX_MANIFEST or sha256(payload) != run_id:
+        raise VerifyAnythingError("evidence manifest digest mismatch or size limit exceeded")
+    document = read_json(payload)
+    if canonical_json(document) != payload:
+        raise VerifyAnythingError("evidence manifest encoding mismatch")
+    fields(document, ("schema_version", "contract", "result", "snapshots"))
+    if type(document["schema_version"]) is not int or document["schema_version"] != 1:
+        raise VerifyAnythingError("unsupported evidence schema_version")
+    contract = Contract.from_dict(document["contract"])
+    fields(document["snapshots"], ("before", "after"))
+    limits = snapshot_limits(document["contract"])
+    cache = {}
+    snapshots = {
+        key: _restore(entries, read_blob, limits, cache)
+        for key, entries in document["snapshots"].items()
+    }
+    _validate_result(document["result"], contract, snapshots)
+    return document, contract, snapshots
+
+
+@contextmanager
+def _bundle_reader(root, run_id):
+    with _directory(run_id, root) as bundle, _directory("blobs", bundle) as blobs:
+        payload = _resource(bundle, "manifest.json", _MAX_MANIFEST)
+        yield payload, lambda digest_, size: _resource(blobs, digest_, size)
 
 
 def _utc(value):
@@ -281,27 +310,24 @@ class EvidenceStore:
 
     @staticmethod
     def _load_from(root, run_id):
-        with _directory(run_id, root) as bundle:
-            payload = _resource(bundle, "manifest.json", _MAX_MANIFEST)
-            if sha256(payload) != run_id:
-                raise VerifyAnythingError("evidence manifest digest mismatch")
-            document = read_json(payload)
-            if canonical_json(document) != payload:
-                raise VerifyAnythingError("evidence manifest encoding mismatch")
-            fields(document, ("schema_version", "contract", "result", "snapshots"))
-            if type(document["schema_version"]) is not int or document["schema_version"] != 1:
-                raise VerifyAnythingError("unsupported evidence schema_version")
-            contract = Contract.from_dict(document["contract"])
-            fields(document["snapshots"], ("before", "after"))
-            limits = snapshot_limits(document["contract"])
-            cache = {}
-            with _directory("blobs", bundle) as blobs:
-                snapshots = {
-                    key: _restore(entries, blobs, limits, cache)
-                    for key, entries in document["snapshots"].items()
-                }
-            _validate_result(document["result"], contract, snapshots)
-            return document, contract, snapshots
+        with _bundle_reader(root, run_id) as (payload, read_blob):
+            return _decode_manifest(payload, run_id, read_blob)
+
+    @contextmanager
+    def _with_evidence(self, run_id):
+        """Keep evidence members and the revocation reader on the same store."""
+        if not digest(run_id):
+            raise VerifyAnythingError("invalid run ID")
+        with _directory(self.path) as root, _bundle_reader(root, run_id) as (payload, read_blob):
+            yield payload, read_blob, lambda: self._revocation_from(root, run_id)
+
+    @contextmanager
+    def _with_revocation_policy(self, run_id):
+        """Pin an explicitly selected existing store while checking policy."""
+        if not digest(run_id):
+            raise VerifyAnythingError("invalid run ID")
+        with _directory(self.path) as root:
+            yield lambda: self._revocation_from(root, run_id)
 
     def read(self, run_id: str) -> dict:
         """Return the original manifest after verifying its address and snapshot bytes."""
@@ -330,14 +356,7 @@ class EvidenceStore:
             with _directory(self.path) as root:
                 if self._revocation_from(root, run_id) is not None:
                     raise VerifyAnythingError("evidence run has been revoked")
-                document, contract, snapshots = self._load_from(root, run_id)
-                result = _replay(contract, snapshots["before"], snapshots["after"], checkers, run_id)
-                previous, current = document["result"], result.to_dict()
-                for field in (
-                    "contract", "verdict", "checks", "changed_paths", "missing_required_paths", "issues",
-                ):
-                    if previous[field] != current[field]:
-                        raise VerifyAnythingError(f"evidence replay disagrees on {field}")
+                result = _replay_loaded(self._load_from(root, run_id), run_id, checkers)
                 if self._revocation_from(root, run_id) is not None:
                     raise VerifyAnythingError("evidence run has been revoked")
                 return result
@@ -410,3 +429,13 @@ class EvidenceStore:
         ):
             raise VerifyAnythingError("invalid revocation event")
         return event
+
+
+def _replay_loaded(loaded, run_id, checkers):
+    document, contract, snapshots = loaded
+    result = _replay(contract, snapshots["before"], snapshots["after"], checkers, run_id)
+    previous, current = document["result"], result.to_dict()
+    for field in ("contract", "verdict", "checks", "changed_paths", "missing_required_paths", "issues"):
+        if previous[field] != current[field]:
+            raise VerifyAnythingError(f"evidence replay disagrees on {field}")
+    return result

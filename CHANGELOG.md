@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0a5
+
+- Added authenticated single-file evidence export and replay with an explicit revocation choice.
+- Added a self-contained installed demo for the three verification verdicts.
+- Added an offline clean-room onboarding benchmark and public release readiness packet.
+- Retained byte-verified distribution files and checksums with main-branch CI runs.
+
 ## 0.1.0a4
 
 - Added explicit local Docker candidate execution with bounded scratch and verifier-controlled output capture.

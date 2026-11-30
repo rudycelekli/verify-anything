@@ -24,6 +24,8 @@ verify-anything replay-attested "$EXPECTED_RUN_ID" --evidence-dir "$REVIEW_STORE
 
 An authentication failure yields `INCONCLUSIVE`. After checking authentication and the local policy, authenticated replay uses the usual accepted, rejected, or inconclusive result. The authentication section identifies the exact run and public-key fingerprint. Contracts with trusted SDK adapters can use `attest_evidence` and `replay_attested_evidence` with the same checker registry and versions.
 
+Use [portable signed evidence](PORTABLE.md) to transfer the manifest, referenced blobs, and this attestation as one file. The reviewer chooses a local revocation store or explicitly requests offline replay.
+
 ## Wire format
 
 The JSON object has fields `schema_version` (integer 1), `algorithm` (`Ed25519`), `run_id`, `key_sha256`, and `signature`. Digests are 64 lowercase hexadecimal characters. The fingerprint is SHA-256 of the raw 32-byte public key. The Ed25519 signature is 128 lowercase hexadecimal characters.

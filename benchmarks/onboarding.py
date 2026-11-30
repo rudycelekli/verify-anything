@@ -1,0 +1,445 @@
+"""Measure first use of a pinned release wheel in fresh offline Python environments."""
+
+import argparse
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from hashlib import sha256
+import json
+import math
+import os
+from pathlib import Path
+import platform
+import re
+from shutil import copytree
+from statistics import median
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from time import perf_counter_ns
+
+PACKAGE = "verify-anything"
+DIGEST = re.compile(r"[0-9a-f]{64}\Z")
+MAX_WHEEL_BYTES = 128 * 1024 * 1024
+EXIT_CODES = {"ACCEPTED": 0, "REJECTED": 1, "INCONCLUSIVE": 2}
+ENVIRONMENT_PROBE = """import importlib.metadata as metadata, json, pathlib, sys, verify_anything
+root = pathlib.Path(sys.prefix)
+module = pathlib.Path(verify_anything.__file__).resolve()
+if sys.prefix == sys.base_prefix or not module.is_relative_to(root.resolve()):
+    raise SystemExit('package did not resolve inside the fresh virtual environment')
+print(json.dumps({
+    'version': metadata.version('verify-anything'), 'python': sys.version.split()[0],
+    'module_version': verify_anything.__version__,
+    'pip': metadata.version('pip'), 'module_location': str(module.relative_to(root.resolve())),
+    'distributions': {record.metadata['Name']: record.version for record in metadata.distributions()},
+}))
+"""
+KEY_SETUP = """import json, os, sys
+from pathlib import Path
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
+key = Ed25519PrivateKey.generate()
+private, public, wrong = map(Path, sys.argv[1:])
+with os.fdopen(os.open(private, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as handle:
+    handle.write(key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()))
+public.write_bytes(key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo))
+wrong.write_bytes(Ed25519PrivateKey.generate().public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo))
+print(json.dumps({'algorithm': 'Ed25519', 'credentials': 'ephemeral synthetic keys'}))
+"""
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+
+
+def canonical(data) -> bytes:
+    return json.dumps(data, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":")).encode()
+
+
+@dataclass(frozen=True)
+class PinnedWheel:
+    name: str
+    digest: str
+    content: bytes
+
+    @classmethod
+    def read(cls, path: Path, expected: str) -> "PinnedWheel":
+        if path.suffix != ".whl" or DIGEST.fullmatch(expected) is None:
+            raise ValueError("each wheel requires a .whl file and its lowercase SHA-256")
+        with path.open("rb") as handle:
+            content = handle.read(MAX_WHEEL_BYTES + 1)
+        if len(content) > MAX_WHEEL_BYTES or sha256(content).hexdigest() != expected:
+            raise ValueError(f"wheel SHA-256 mismatch or size limit exceeded: {path.name}")
+        return cls(path.name, expected, content)
+
+    def stage(self, directory: Path) -> Path:
+        destination = directory / self.name
+        with destination.open("xb") as handle:
+            handle.write(self.content)
+        actual = sha256(destination.read_bytes()).hexdigest()
+        if actual != self.digest:
+            raise ValueError("staged wheel SHA-256 mismatch")
+        return destination
+
+    def describe(self) -> dict:
+        return {"filename": self.name, "sha256": self.digest, "size_bytes": len(self.content)}
+
+
+class AttemptFailed(Exception):
+    """Stop one fresh-environment attempt while retaining its step receipts."""
+
+
+def decoded(output: bytes | None) -> str:
+    return output.decode("utf-8", "backslashreplace") if output else ""
+
+
+@dataclass
+class Trace:
+    directory: Path
+    environment: dict[str, str]
+    steps: list[dict] = field(default_factory=list)
+
+    def step(self, name: str, action):
+        t0 = perf_counter_ns()
+        record = {"name": name}
+        try:
+            value = action(record)
+        except (OSError, RuntimeError, TypeError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+            record |= {"status": "FAIL", "error": f"{type(exc).__name__}: {exc}"}
+            raise AttemptFailed(name) from exc
+        else:
+            record["status"] = "PASS"
+            return value
+        finally:
+            record["elapsed_ns"] = perf_counter_ns() - t0
+            self.steps.append(record)
+
+    def command(self, name: str, argv, *, expected_exit=0, inspect=None):
+        def execute(record):
+            record["argv"] = [str(argument) for argument in argv]
+            try:
+                process = subprocess.run(
+                    record["argv"], cwd=self.directory, env=self.environment,
+                    capture_output=True, stdin=subprocess.DEVNULL, timeout=120,
+                )
+            except subprocess.TimeoutExpired as exc:
+                record |= {"stdout": decoded(exc.stdout), "stderr": decoded(exc.stderr), "exit_code": None}
+                raise
+            record |= {
+                "stdout": decoded(process.stdout), "stderr": decoded(process.stderr),
+                "exit_code": process.returncode, "expected_exit_code": expected_exit,
+            }
+            if process.returncode != expected_exit:
+                raise ValueError(f"expected exit {expected_exit}, observed {process.returncode}")
+            return inspect(process.stdout) if inspect else None
+
+        return self.step(name, execute)
+
+
+def child_environment(directory: Path) -> dict[str, str]:
+    libraries = directory / "home"
+    temporary = directory / "tmp"
+    libraries.mkdir()
+    temporary.mkdir()
+    return {
+        "HOME": str(libraries), "TMPDIR": str(temporary), "PATH": os.defpath,
+        "PIP_CONFIG_FILE": os.devnull, "PIP_NO_INDEX": "1", "PIP_NO_CACHE_DIR": "1",
+        "PIP_DISABLE_PIP_VERSION_CHECK": "1", "PYTHONNOUSERSITE": "1",
+        "LC_ALL": "C", "LANG": "C",
+    }
+
+
+def make_fixtures(directory: Path) -> tuple[Path, dict[str, tuple[Path, Path]], str]:
+    directory.mkdir()
+    contract = {
+        "schema_version": 1, "id": "onboarding-fixture", "version": "1.0.0",
+        "family": "data", "risk": "low", "allowed_changes": ["result.json", "receipt.txt"],
+        "evidence": {"required_paths": ["receipt.txt"]},
+        "checks": [{
+            "id": "expected-result", "type": "json_equal", "mandatory": True,
+            "params": {"path": "result.json", "expected": {"count": 2}},
+        }],
+    }
+    encoded = canonical(contract)
+    contract_path = directory / "contract.json"
+    contract_path.write_bytes(encoded + b"\n")
+    observations = {}
+    for verdict in EXIT_CODES:
+        area = directory / verdict.lower()
+        before, after = area / "before", area / "after"
+        before.mkdir(parents=True)
+        after.mkdir()
+        (before / "result.json").write_bytes(b'{"count":1}\n')
+        count = 3 if verdict == "REJECTED" else 2
+        (after / "result.json").write_bytes(canonical({"count": count}) + b"\n")
+        if verdict != "INCONCLUSIVE":
+            (after / "receipt.txt").write_bytes(b"synthetic complete evidence\n")
+        observations[verdict] = before, after
+    return contract_path, observations, sha256(encoded).hexdigest()
+
+
+def install(trace: Trace, python: Path, wheels: list[Path], step: str) -> None:
+    trace.command(step, [
+        python, "-I", "-m", "pip", "install", "--no-index", "--no-deps", "--no-cache-dir",
+        *wheels,
+    ])
+
+
+def check_installation(raw: bytes, expected_version: str) -> dict:
+    document = json.loads(raw)
+    if any(reported != expected_version for reported in (
+        document["version"], document["module_version"], document["distributions"].get(PACKAGE),
+    )):
+        raise ValueError("installed version differs from the pinned release")
+    return document
+
+
+def check_verdict(raw: bytes, value: str, identity: str, *, original: bool) -> dict:
+    document = json.loads(raw)
+    if document["verdict"] != value or document["contract"]["sha256"] != identity:
+        raise ValueError("CLI output changed a known verdict or contract identity")
+    if original and not DIGEST.fullmatch(document.get("run_id", "")):
+        raise ValueError("CLI did not return a content-addressed evidence run ID")
+    if not original and document["provenance"]["observer"] != "evidence-replay/v1":
+        raise ValueError("CLI did not return evidence replay provenance")
+    return document
+
+
+def check_demo(raw: bytes) -> None:
+    document = json.loads(raw)
+    expected = list(EXIT_CODES)
+    if (
+        document.get("synthetic") is not True or document.get("passed") is not True
+        or [row["expected"] for row in document["cases"]] != expected
+        or [row["verdict"] for row in document["cases"]] != expected
+    ):
+        raise ValueError("packaged demo did not produce all three intended outcomes")
+
+
+def signed_handoff(
+    trace: Trace, interpreter: Path, base_python: Path, cli: Path, core_wheel: Path,
+    signed_wheels: list[Path], sender: Path, run: dict, identity: str,
+) -> None:
+    base = trace.directory
+    credential_dir = base / "signing-keys"
+    receiver = base / "portable-inbox"
+    credential_dir.mkdir(mode=0o700)
+    receiver.mkdir(mode=0o700)
+    private_key = credential_dir / "private.pem"
+    public_key = receiver / "pinned-public.pem"
+    wrong_key = receiver / "wrong-public.pem"
+    envelope = base / "attestation.json"
+    bundle = receiver / "signed-evidence.bundle"
+    run_id = run["run_id"]
+    install(trace, interpreter, signed_wheels, "install_signing_dependencies")
+    trace.command("generate_ephemeral_signer", [
+        interpreter, "-I", "-c", KEY_SETUP, private_key, public_key, wrong_key,
+    ])
+
+    def keep_attestation(raw):
+        document = json.loads(raw)
+        if document.get("run_id") != run_id or document.get("algorithm") != "Ed25519":
+            raise ValueError("attestation is not bound to the accepted evidence")
+        envelope.write_bytes(raw)
+        return document["key_sha256"]
+
+    signer = trace.command(
+        "attest_accepted", [cli, "attest", run_id, "--evidence-dir", sender, "--private-key", private_key],
+        inspect=keep_attestation,
+    )
+    def check_export(raw):
+        exported = json.loads(raw)
+        if exported.get("run_id") != run_id or exported.get("exported") != str(bundle):
+            raise ValueError("portable export response differs from the requested handoff")
+
+    trace.command("export_portable", [
+        cli, "export-portable", run_id, "--evidence-dir", sender, "--attestation", envelope,
+        "--public-key", public_key, "--output", bundle,
+    ], inspect=check_export)
+
+    def pin_exported_bundle(record):
+        archive = bundle.read_bytes()
+        record.update({"sha256": sha256(archive).hexdigest(), "size_bytes": len(archive)})
+
+    trace.step("pin_portable_bundle", pin_exported_bundle)
+
+    reviewer = receiver / "venv"
+    reviewer_trace = Trace(receiver, child_environment(receiver), trace.steps)
+    reviewer_trace.command("create_portable_reviewer_venv", [base_python, "-I", "-m", "venv", reviewer])
+    install(reviewer_trace, reviewer / "bin" / "python", [core_wheel, *signed_wheels], "install_portable_reviewer_wheels")
+    sender.rename(sender.with_name("portable-sender-store-unavailable"))
+    private_key.rename(credential_dir / "sender-private-unavailable.pem")
+
+    def verify_signature(raw):
+        document = check_verdict(raw, "ACCEPTED", identity, original=False)
+        metadata = document["authentication"]
+        if metadata != {"run_id": run_id, "key_sha256": signer, "revocation_policy": "unchecked"}:
+            raise ValueError("portable replay did not retain signer, run, and explicit revocation scope")
+
+    reviewer_cli = reviewer / "bin" / "verify-anything"
+    replay = [reviewer_cli, "replay-portable", run_id, "--bundle", bundle]
+    reviewer_trace.command("replay_portable_offline", [
+        *replay, "--public-key", public_key, "--offline",
+    ], inspect=verify_signature)
+    reviewer_trace.command("reject_wrong_portable_key", [
+        *replay, "--public-key", wrong_key, "--offline",
+    ], expected_exit=2, inspect=check_wrong_key)
+
+
+def check_wrong_key(raw: bytes) -> None:
+    document = json.loads(raw)
+    if document.get("verdict") != "INCONCLUSIVE" or "error" not in document:
+        raise ValueError("wrong signing key did not fail closed")
+
+
+def exercise(
+    number: int, base_python: Path, wheel: PinnedWheel, version: str, signing: list[PinnedWheel],
+) -> dict:
+    started = perf_counter_ns()
+    result = {"attempt": number, "started_at": utc_now(), "steps": [], "passed": False}
+    try:
+        with TemporaryDirectory(prefix="verify-anything-onboard-", dir="/tmp") as work:
+            directory = Path(work).resolve()
+            trace = Trace(directory, child_environment(directory))
+            result["ephemeral_working_directory"] = str(directory)
+            result["steps"] = trace.steps
+
+            def stage_wheels(record):
+                wheelhouse = directory / "wheels"
+                wheelhouse.mkdir()
+                record["artifacts"] = [item.describe() for item in (wheel, *signing)]
+                return [item.stage(wheelhouse) for item in (wheel, *signing)]
+
+            core_wheel, *signed_wheels = trace.step("stage_pinned_wheels", stage_wheels)
+            venv = directory / "venv"
+            trace.command("create_fresh_venv", [base_python, "-I", "-m", "venv", venv])
+            interpreter, cli = venv / "bin" / "python", venv / "bin" / "verify-anything"
+            install(trace, interpreter, [core_wheel], "install_core_wheel")
+            trace.command("first_cli_demo", [cli, "demo"], inspect=check_demo)
+            result["time_to_first_cli_outcome_ns"] = perf_counter_ns() - started
+            result["environment"] = trace.command(
+                "verify_installed_provenance", [interpreter, "-I", "-c", ENVIRONMENT_PROBE],
+                inspect=lambda raw: check_installation(raw, version),
+            )
+            contract, observed, identity = trace.step("stage_synthetic_fixtures", lambda _: make_fixtures(directory / "fixtures"))
+            sender = directory / "origin-evidence"
+            runs = {}
+            for verdict, code in EXIT_CODES.items():
+                before, after = observed[verdict]
+                runs[verdict] = trace.command(f"verify_{verdict.lower()}", [
+                    cli, "verify", contract, "--before", before, "--after", after, "--evidence-dir", sender,
+                ], expected_exit=code, inspect=lambda raw: check_verdict(raw, verdict, identity, original=True))
+                if verdict == "ACCEPTED":
+                    result["time_to_first_accepted_ns"] = perf_counter_ns() - started
+
+            receiver = directory / "receiver-evidence"
+
+            def transfer(_):
+                receiver.mkdir()
+                for run in runs.values():
+                    run_id = run["run_id"]
+                    copytree(sender / run_id, receiver / run_id)
+                (directory / "fixtures").rename(directory / "unavailable-original-fixtures")
+
+            trace.step("copy_replay_evidence", transfer)
+            for verdict, code in EXIT_CODES.items():
+                trace.command(f"replay_{verdict.lower()}", [
+                    cli, "replay", runs[verdict]["run_id"], "--evidence-dir", receiver,
+                ], expected_exit=code, inspect=lambda raw: check_verdict(raw, verdict, identity, original=False))
+            if signed_wheels:
+                signed_handoff(
+                    trace, interpreter, base_python, cli, core_wheel,
+                    signed_wheels, sender, runs["ACCEPTED"], identity,
+                )
+        result["passed"] = True
+    except (AttemptFailed, OSError, RuntimeError, ValueError) as exc:
+        result["failure"] = f"{type(exc).__name__}: {exc}"
+    result["duration_ns"] = perf_counter_ns() - started
+    return result
+
+
+def timing(samples: list[int]) -> dict:
+    if not samples:
+        return {"samples": 0, "p50_ms": None, "p95_ms": None}
+    selected = sorted(samples)
+    return {
+        "samples": len(selected), "p50_ms": round(median(selected) / 1e6, 3),
+        "p95_ms": round(selected[math.ceil(len(selected) * 0.95) - 1] / 1e6, 3),
+    }
+
+
+def evaluate(args) -> dict:
+    report = {
+        "schema_version": 1, "started_at": utc_now(), "expected_version": args.version,
+        "expected_core_wheel_sha256": args.wheel_sha256, "attempts_requested": args.runs,
+        "host": {
+            "system": platform.system(), "release": platform.release(), "machine": platform.machine(),
+            "benchmark_python": platform.python_version(), "base_python": str(args.python),
+        },
+        "suite_source_sha256": sha256(Path(__file__).read_bytes()).hexdigest(),
+        "claims": {"automated_synthetic": True, "human_onboarding_measured": False,
+                   "independent_adoption_measured": False},
+        "attempts": [],
+    }
+    try:
+        wheel = PinnedWheel.read(args.wheel, args.wheel_sha256)
+        signing = [PinnedWheel.read(Path(path), expected) for expected, path in args.signing_wheel]
+        if len({item.name for item in (wheel, *signing)}) != len(signing) + 1:
+            raise ValueError("wheel filenames in one run must be distinct")
+        base_python = args.python.resolve(strict=True)
+        if not base_python.is_file():
+            raise ValueError("expected a Python executable")
+    except (OSError, ValueError) as exc:
+        return report | {"passed": False, "preflight_error": f"{type(exc).__name__}: {exc}"}
+    report["core_wheel"] = wheel.describe()
+    report["signing_wheels"] = [item.describe() for item in signing]
+    for number in range(1, args.runs + 1):
+        receipt = exercise(number, base_python, wheel, args.version, signing)
+        report["attempts"].append(receipt)
+        print(f"Attempt {number}/{args.runs}: {'PASS' if receipt['passed'] else 'FAIL'}", file=sys.stderr)
+    attempts = report["attempts"]
+    report["passed"] = all(item["passed"] for item in attempts)
+    report["finished_at"] = utc_now()
+    report["first_cli_outcome"] = timing([
+        item["time_to_first_cli_outcome_ns"] for item in attempts if "time_to_first_cli_outcome_ns" in item
+    ])
+    report["first_accepted"] = timing([
+        item["time_to_first_accepted_ns"] for item in attempts if "time_to_first_accepted_ns" in item
+    ])
+    report["suite_wall"] = timing([item["duration_ns"] for item in attempts])
+    report["by_step"] = {
+        name: timing([
+            step["elapsed_ns"] for item in attempts for step in item["steps"]
+            if step["name"] == name and step["status"] == "PASS"
+        ])
+        for name in sorted({step["name"] for item in attempts for step in item["steps"]})
+    }
+    return report
+
+
+def positive_count(raw: str) -> int:
+    value = int(raw)
+    if value <= 0:
+        raise argparse.ArgumentTypeError("runs must be positive")
+    return value
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--wheel", type=Path, required=True)
+    parser.add_argument("--wheel-sha256", required=True, help="independently recorded lowercase SHA-256")
+    parser.add_argument("--version", required=True, help="expected Verify Anything package version")
+    parser.add_argument("--out", type=Path, required=True, help="new local JSON report path")
+    parser.add_argument("--runs", type=positive_count, default=5)
+    parser.add_argument("--python", type=Path, default=Path(sys._base_executable))
+    parser.add_argument("--signing-wheel", nargs=2, action="append", default=[], metavar=("SHA256", "PATH"),
+                        help="repeat for each already-local signing dependency wheel")
+    args = parser.parse_args()
+    # Reserve the report before starting so failures cannot overwrite an existing receipt.
+    with args.out.open("xb") as output:
+        report = evaluate(args)
+        output.write(canonical(report) + b"\n")
+    return 0 if report["passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

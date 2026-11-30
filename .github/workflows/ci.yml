@@ -47,6 +47,7 @@ jobs:
           PY
           python -m unittest discover -s tests -v
           python -m unittest discover -s benchmarks -p 'test_*.py' -v
+          verify-anything demo
           sh examples/replay.sh
       - name: Test optional MCP and signing interfaces
         if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.13'
@@ -56,6 +57,7 @@ jobs:
           python -m pip install --require-hashes -r "$requirements"
           python -m unittest discover -s tests -p test_interfaces.py -v
           python -m unittest discover -s tests -p test_signing.py -v
+          python -m unittest discover -s tests -p 'test_portable*.py' -v
           python examples/attested_replay.py
       - name: Test opt-in shell isolation
         if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.13'
@@ -106,3 +108,15 @@ jobs:
             )
           done
           python .github/scripts/check_distribution.py "$build_root/dist-1" "$build_root/dist-2"
+          (
+            cd "$build_root/dist-1"
+            sha256sum -- *.whl *.tar.gz > SHA256SUMS
+          )
+      - name: Retain verified distributions
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-anything-distributions-${{ github.sha }}
+          path: ${{ runner.temp }}/verify-anything-builds/dist-1/
+          if-no-files-found: error
+          retention-days: 14

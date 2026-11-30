@@ -2,7 +2,7 @@
 
 **Decision as of November 30, 2026**
 
-Engineering alpha 0.1.0a4 adds signed replay, explicit Docker candidate verification, and a reviewer kit for privately held cases. Specification approval, MVP promotion, research v1 qualification and public release remain pending.
+Engineering alpha 0.1.0a5 adds single-file signed evidence, a packaged demo, and a clean-room onboarding benchmark. Specification approval, MVP promotion, research v1 qualification and public release remain pending.
 
 This record maps the source acceptance specification to evidence collected in the implementation workspace. Outcomes from generated fixtures are development measurements. The corpus shares ten templates and its labels and checks are visible to producers. The acceptance thresholds remain proposals for the independent reviewer.
 
@@ -22,9 +22,9 @@ A separate development matrix adds six multi-artifact workflows and 36 visible c
 | V-10 Independent observation | Detect stale, wrong, partial and extra state | Bounded independent snapshots, pinned-workspace sessions, and opt-in Docker execution with verifier-controlled capture | Covered for staged directories and the supported Docker workflow. |
 | V-11 Equivalence | ≥30 valid alternatives across three domains | 30/30 alternate JSON, CSV and filesystem outcomes accepted | Development target observed. |
 | V-12 Extensibility | External adapter and failure tests | Standalone trusted Python adapter and opt-in Docker shell adapter | Implemented and tested locally. |
-| V-13 Interfaces | Equivalent CLI and SDK, stable exits, scoped MCP, skill and CI | Installed wheel smoke tests, API agreement tests, real stdio MCP, authenticated replay and pinned hosted workflow | Implemented on supported interfaces. Broader MCP qualification remains open. |
+| V-13 Interfaces | Equivalent CLI and SDK, stable exits, scoped MCP, skill and CI | Installed demo, clean-room wheel onboarding, API agreement tests, real stdio MCP, authenticated portable replay and pinned hosted workflow | Implemented on supported interfaces. Broader MCP qualification remains open. |
 | V-14 Isolation | Separate identities, read-only snapshots, CPU/memory/time, no network, hostile tests | Docker runner uses bounded tmpfs, a read-only input and root, resource limits, and separately configured observer capture | Tested with synthetic workloads. INCONCLUSIVE for hostile-runtime and multi-tenant qualification. |
-| V-15 Evidence integrity | Canonical manifests and tamper detection, access and redaction controls | Content-addressed manifests and blobs, Ed25519 authenticated replay, receipt validation, tamper tests and local revocation | Authenticated replay exercised. INCONCLUSIVE for cross-store policy freshness, retention, sanitization, and multi-tenant access. |
+| V-15 Evidence integrity | Canonical manifests and tamper detection, access and redaction controls | Content-addressed manifests and blobs, extraction-free Ed25519 transport, receipt validation, tamper tests and explicit revocation mode | Authenticated replay exercised. INCONCLUSIVE for cross-store policy freshness, retention, sanitization, and multi-tenant access. |
 | V-16 Reproducibility | Two environments and independent operator | Both evaluated the same manifest. An installed Linux wheel also replayed a macOS-created bundle. | INCONCLUSIVE. Independent operator acceptance open. |
 | V-17 Reliability | ≥99% of 1,000 mixed runs and fault handling | 1,000/1,000 structured unique results, controlled storage fault, concurrent retry, and process exits on both sides of atomic publication | Development target observed. Independent operational qualification remains open. |
 | V-18 Supply chain | License, dependency inventory, threat model and advisory triage | Apache-2.0 candidate license, hash-pinned build dependencies, locked optional dependencies, reproducibility checks, SBOMs, threat model and scoped advisory scan | Development evidence only. Independent release security review remains open. |

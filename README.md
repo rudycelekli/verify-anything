@@ -12,6 +12,7 @@ From a checkout, install into a virtual environment and run the included fixture
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install .
+verify-anything demo
 sh examples/replay.sh
 ```
 
@@ -59,7 +60,7 @@ The reviewer controls the contract, initial state and verifier runtime. Snapshot
 
 Integrations that control the producer lifecycle can use `VerificationSession` to capture one staged directory before and after an operation. The session records both observation boundaries and detects replacement of the observed root. See [session usage](docs/CONTRACTS.md#observing-an-operation).
 
-To try authenticated replay, install `.[signing]` and run `python examples/attested_replay.py`. The example creates a synthetic CSV receipt, signs its exact identity, copies the bundle to a separate reviewer store, then replays it with a pinned public key.
+To try authenticated replay, install `.[signing]` and run `python examples/attested_replay.py`. To hand evidence to a reviewer as one file, use [portable signed evidence](docs/PORTABLE.md).
 
 ## Reference
 
@@ -71,6 +72,8 @@ To try authenticated replay, install `.[signing]` and run `python examples/attes
 - [Docker candidate runner](docs/RUNNER.md)
 - [Signed evidence](docs/ATTESTATIONS.md)
 - [Private reviewer kit](docs/REVIEWER.md)
+- [Clean-room onboarding checks](docs/ONBOARDING.md)
+- [Public release readiness](docs/PUBLIC_RELEASE.md)
 - [Acceptance criteria and release status](docs/ACCEPTANCE.md)
 - [Example contracts and replay](examples/README.md)
 - [Agent skill](skills/verify-anything/SKILL.md)

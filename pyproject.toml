@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "verify-anything"
-version = "0.1.0a4"
+version = "0.1.0a5"
 description = "Independent, replayable verification of local outcomes against versioned contracts"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -25,6 +25,12 @@ classifiers = [
 [project.optional-dependencies]
 mcp = ["mcp==2.3.0"]
 signing = ["cryptography==50.0.2"]
+
+[project.urls]
+Repository = "https://github.com/rudycelekli/verify-anything"
+Documentation = "https://github.com/rudycelekli/verify-anything/blob/main/README.md"
+Issues = "https://github.com/rudycelekli/verify-anything/issues"
+Changelog = "https://github.com/rudycelekli/verify-anything/blob/main/CHANGELOG.md"
 
 [project.scripts]
 verify-anything = "verify_anything.cli:main"
