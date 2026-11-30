@@ -1,0 +1,112 @@
+"""Tests for the public fixture generator and benchmark evaluator."""
+
+from collections import Counter
+from math import isclose
+import unittest
+
+from benchmarks.corpus import generate_cases, manifest
+from benchmarks.evaluator_audit import interventions, witness_manifest
+from benchmarks.run import (
+    binomial_diagnostic, canonical, cluster_bootstrap, complete_receipt, probabilities,
+)
+
+
+class BenchmarkTests(unittest.TestCase):
+    def test_manifest_and_reference(self):
+        cases = generate_cases()
+        self.assertEqual(
+            Counter(case.kind for case in cases),
+            {"valid": 100, "invalid": 100, "alternative": 30, "unverifiable": 60, "no-op": 10},
+        )
+        self.assertEqual(len({case.contract["id"] for case in cases}), 100)
+        self.assertEqual(len({case.template for case in cases}), 10)
+        self.assertEqual(len({case.id for case in cases}), len(cases))
+        self.assertEqual(canonical(manifest(cases)), canonical(manifest(generate_cases())))
+        for case in cases:
+            with self.subTest(case=case.id):
+                self.assertEqual(case.reference(), case.expected)
+
+    def test_valid_alternatives_change_bytes_or_paths(self):
+        cases = generate_cases()
+        valid = {case.contract["id"]: case for case in cases if case.kind == "valid"}
+        for alternative in (case for case in cases if case.kind == "alternative"):
+            with self.subTest(case=alternative.id):
+                self.assertNotEqual(alternative.after, valid[alternative.contract["id"]].after)
+
+    def test_intervention_labels_and_manifest(self):
+        groups = interventions(generate_cases())
+        self.assertEqual(len(groups), 5)
+        self.assertEqual(sum(len(group.cases) for group in groups), 210)
+        self.assertEqual(
+            canonical(witness_manifest(groups)),
+            canonical(witness_manifest(interventions(generate_cases()))),
+        )
+        for group in groups:
+            controls = [case for case in group.cases if case.expected == "ACCEPTED"]
+            witnesses = [case for case in group.cases if case.expected != "ACCEPTED"]
+            with self.subTest(operator=group.name):
+                self.assertTrue(controls)
+                self.assertTrue(witnesses)
+                self.assertEqual(len({case.id for case in group.cases}), len(group.cases))
+                for case in group.cases:
+                    self.assertEqual(case.reference(), case.expected, case.id)
+
+    def test_abstentions_keep_binary_denominators_and_errors_remain_visible(self):
+        counts = Counter({
+            ("REJECTED", "REJECTED"): 7,
+            ("REJECTED", "ACCEPTED"): 1,
+            ("REJECTED", "INCONCLUSIVE"): 2,
+            ("ACCEPTED", "ACCEPTED"): 5,
+            ("ACCEPTED", "REJECTED"): 1,
+            ("ACCEPTED", "INCONCLUSIVE"): 3,
+            ("ACCEPTED", "ERROR"): 1,
+            ("INCONCLUSIVE", "ACCEPTED"): 1,
+            ("INCONCLUSIVE", "INCONCLUSIVE"): 2,
+        })
+        self.assertEqual(probabilities(counts), {
+            "false_acceptance": (1, 10),
+            "false_rejection": (1, 10),
+            "conclusive_coverage": (14, 20),
+            "valid_acceptance_recall": (5, 10),
+            "unverifiable_abstention": (2, 3),
+        })
+
+    def test_binomial_bound_closed_form_at_zero_events(self):
+        total = 110
+        result = binomial_diagnostic(0, total)
+        self.assertTrue(isclose(result["upper_one_sided_95"], 1 - 0.05 ** (1 / total)))
+        self.assertTrue(isclose(result["two_sided_95"][1], 1 - 0.025 ** (1 / total)))
+        self.assertEqual(result["two_sided_95"][0], 0.0)
+        self.assertIsNone(binomial_diagnostic(0, 0))
+
+    def test_bootstrap_resamples_templates(self):
+        rows = [
+            {"template": template, "expected": "REJECTED", "methods": {"model": {"verdict": verdict}}}
+            for template, verdict, count in (("first", "ACCEPTED", 30), ("second", "REJECTED", 10))
+            for _ in range(count)
+        ]
+        result = cluster_bootstrap(rows, "model", 100)
+        self.assertEqual(result["clusters"], 2)
+        self.assertEqual(result["intervals"]["false_acceptance"], [0.0, 1.0])
+        self.assertIsNone(result["intervals"]["false_rejection"])
+
+    def test_missing_proof_or_nonpassing_mandatory_check_invalidates_receipt(self):
+        digest = "a" * 64
+        result = {
+            "contract": {"sha256": digest},
+            "snapshots": {"before": digest, "after": digest},
+            "environment": {"engine": "test"},
+            "environment_sha256": digest,
+            "provenance": {"observer": "test"},
+            "started_at": "start",
+            "finished_at": "finish",
+            "checks": [{"version": "1", "status": "PASS", "mandatory": True}],
+        }
+        self.assertTrue(complete_receipt(result, digest))
+        self.assertFalse(complete_receipt({**result, "missing_required_paths": ["receipt.txt"]}, digest))
+        result["checks"][0]["status"] = "INCONCLUSIVE"
+        self.assertFalse(complete_receipt(result, digest))
+
+
+if __name__ == "__main__":
+    unittest.main()

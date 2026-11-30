@@ -1,0 +1,73 @@
+# Verify Anything
+
+Verify Anything evaluates an independently owned contract against observed local state. It returns **ACCEPTED**, **REJECTED**, or **INCONCLUSIVE**, with a reason for each check and an optional evidence bundle that another operator can replay.
+
+The alpha covers local software configuration and output, JSON and CSV transformations, and filesystem changes. It works offline with Python 3.11+ on macOS and Linux. The core CLI and SDK have no runtime dependencies. Reviewers can add trusted Python checkers or explicitly register a shell checker backed by a local Docker runtime.
+
+## Quick start
+
+From a checkout, install into a virtual environment and run the included fixtures.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install .
+sh examples/replay.sh
+```
+
+Verify the provided CSV transformation and preserve the observations.
+
+```sh
+verify-anything verify examples/data/contract.json \
+  --before examples/data/before --after examples/data/after \
+  --evidence-dir .verify-anything
+```
+
+Copy the returned `run_id` into `verify-anything replay RUN_ID --evidence-dir .verify-anything`. Use `inspect` in place of `replay` to see the original manifest and `validate CONTRACT` to check a contract before collecting state.
+
+| Exit | Verification result | Meaning |
+| --- | --- | --- |
+| 0 | ACCEPTED | Every mandatory check passed and required evidence was observed. |
+| 1 | REJECTED | A mandatory check demonstrated a contract violation. |
+| 2 | INCONCLUSIVE | Observation, evaluation, or requested evidence persistence could not settle the outcome. |
+| 3 | Invalid invocation | The command or contract failed validation. |
+
+Optional checks are reported and have no effect on the verdict. A demonstrated mandatory failure takes precedence over unknowns. Missing evidence cannot yield acceptance. Output is JSON and exit codes are stable across CLI verification and replay.
+
+## Python SDK
+
+```python
+from verify_anything import Contract, EvidenceStore, Verdict, verify
+
+contract = Contract.load("examples/data/contract.json")
+result = verify(contract, before="examples/data/before", after="examples/data/after")
+
+if result.verdict is Verdict.ACCEPTED:
+    store = EvidenceStore(".verify-anything")
+    run_id = store.write(result)
+    assert store.replay(run_id).verdict is Verdict.ACCEPTED
+```
+
+## How verification works
+
+1. The reviewer defines allowed path changes, required evidence, and domain invariants in a versioned contract.
+2. The verifier reads reviewer-selected before and after trees into bounded, immutable snapshots.
+3. Versioned checkers evaluate the bytes and metadata independently of the producer's status messages.
+4. An optional content-addressed bundle holds the original snapshots, contract and report. Replay checks the hashes and recomputes the decision.
+
+The reviewer controls the contract, initial state and verifier runtime. Snapshot trees must be quiescent while observed. Use the returned manifest hash as the evidence identity and exchange it through a trusted channel. Evidence stores contain raw input and output bytes. Stage only data you are authorized to retain and share.
+
+## Reference
+
+- [Contract format and checker adapters](docs/CONTRACTS.md)
+- [Architecture decisions](docs/ARCHITECTURE.md)
+- [Threat model and operating boundaries](docs/THREAT_MODEL.md)
+- [Upstream research](docs/UPSTREAM_RESEARCH.md)
+- [Development benchmark](docs/BENCHMARK.md)
+- [Acceptance criteria and release status](docs/ACCEPTANCE.md)
+- [Example contracts and replay](examples/README.md)
+- [Agent skill](skills/verify-anything/SKILL.md)
+
+The optional `mcp` extra provides an experimental stdio endpoint for a single operator-selected evidence store. See [examples](examples/README.md). The CLI and SDK work with no MCP service.
+
+The package source uses the Apache-2.0 license. See [LICENSE](LICENSE).

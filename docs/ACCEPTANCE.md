@@ -1,0 +1,42 @@
+# Acceptance and release decisions
+
+**Decision as of November 30, 2026**
+
+Local engineering alpha built and exercised. Specification approval, MVP promotion, research v1 qualification and public release remain pending.
+
+This record maps the source acceptance specification to evidence collected in the implementation workspace. Outcomes from generated fixtures are development measurements. The corpus shares ten templates and its labels and checks are visible to producers. The acceptance thresholds remain proposals for the independent reviewer.
+
+| Gate | Proposed MVP target | Local evidence | Qualification |
+| --- | --- | --- | --- |
+| V-01 False acceptance | ≤2%, zero critical protected cases accepted | 0/110 known invalid accepted, including 0/33 critical-designated generated cases | INCONCLUSIVE. Protected set required. |
+| V-02 False rejection | ≤10%, include valid alternatives | 0/130 known valid rejected | INCONCLUSIVE. Independently authored cases required. |
+| V-03 Coverage and utility | ≥85% conclusive and valid recall, ≥95% unknown on unverifiable | 240/240 binary cases conclusive, 130/130 valid accepted, 60/60 missing evidence inconclusive | Development target observed. Protected qualification open. |
+| V-04 Verifier strength | ≥85% of independently adjudicated mutants killed, zero critical survivors | Five evaluator mutations exposed across 100 witness pairs. All 110 valid controls passed. | INCONCLUSIVE. Independent mutant adjudication and protected operators required. |
+| V-05 Repeatability | 30 representative cases ×10 identical verdicts | Full agreement on each local benchmark environment | Development target observed. Stochastic checks unqualified. |
+| V-06 Evidence completeness | 100% of accepted results contain required fields | 130/130 receipts passed the development completeness audit | Development target observed. |
+| V-07 Efficiency | ≤2 s p95 overhead for 100 local checks, routine cost target ≤20% | See measured two-environment profile. Original task cost unmeasured. | Orchestration demonstrated. Cost portion INCONCLUSIVE. |
+| V-08 Contract schema | Versioned JSON, ≥20 schema fixtures | Draft 2020-12 schema, fail-closed runtime compiler and 30+ invalid parameter and path fixtures | Implemented and tested locally. |
+| V-09 Verdict semantics | Full truth table, unknown mandatory evidence blocks acceptance | 27 two-mandatory/one-optional combinations and explicit unknown, contradiction and timeout paths | Implemented and tested locally. |
+| V-10 Independent observation | Detect stale, wrong, partial and extra state | Bounded independent snapshots, scope policy and generated state cases | Covered for staged directory outcomes. Upstream candidate intake remains external. |
+| V-11 Equivalence | ≥30 valid alternatives across three domains | 30/30 alternate JSON, CSV and filesystem outcomes accepted | Development target observed. |
+| V-12 Extensibility | External adapter and failure tests | Standalone trusted Python adapter and opt-in Docker shell adapter | Implemented and tested locally. |
+| V-13 Interfaces | Equivalent CLI and SDK, stable exits, scoped MCP, skill and CI | Installed wheel smoke tests, API agreement tests, real stdio MCP and pinned workflow | Implemented locally. Hosted workflow and broader MCP qualification pending. |
+| V-14 Isolation | Separate identities, read-only snapshots, CPU/memory/time, no network, hostile tests | Data-only snapshot engine and trusted shell adapter exercised with non-root, read-only mounts, timeout and an isolated network namespace | INCONCLUSIVE. Candidate execution and comprehensive boundary qualification open. |
+| V-15 Evidence integrity | Canonical manifests and tamper detection, access and redaction controls | Content-addressed manifests and blobs, tamper tests, private store, replay | INCONCLUSIVE. Retention and sanitization belong to the staging operator. Multi-tenant access and signatures are outside this alpha. |
+| V-16 Reproducibility | Two environments and independent operator | Both evaluated the same manifest. An installed Linux wheel also replayed a macOS-created bundle. | INCONCLUSIVE. Independent operator acceptance open. |
+| V-17 Reliability | ≥99% of 1,000 mixed runs and fault handling | 1,000/1,000 structured unique results, controlled injected storage write failure, atomic concurrent retry | INCONCLUSIVE. Worker-process crash qualification open. |
+| V-18 Supply chain | License, dependency inventory, threat model and advisory triage | Apache-2.0 candidate license, lockfile, core and MCP SBOMs, pinned CI actions, threat model and scoped advisory scan | Development evidence only. No independent release security review. |
+| V-19 Governance | Versioned decisions, revocation, re-verification and rollback | Versioned contracts/checkers, content-addressed receipts and append-once local revocation | Local controls implemented. Independent promotion and distributed policy open. |
+
+The one-sided exact upper bound under the optimistic assumption of independent invalid rows is 2.69% for 0/110. Shared templates limit that diagnostic further. The measured comparison covers producer self-report, a simple visible smoke test and an authored deterministic reference. A frozen LLM-only baseline and a realistic external visible-test suite remain outstanding.
+
+## Reproduction and evidence
+
+- Use the [development benchmark](BENCHMARK.md) for the case manifest, run command, denominator definitions, software fingerprint, environment and local confidence diagnostics.
+- Use the [upstream audit](UPSTREAM_RESEARCH.md) for the pinned evidence and comparative design decisions.
+- Run `python -m unittest discover -s tests -v` and `sh examples/replay.sh` after installing the exact wheel. The optional shell integration requires a preloaded image and an explicitly selected local Docker socket.
+- Record private smoke tests, distribution hashes, benchmark reports, SBOMs and advisory results under the workspace's ignored `.verify-anything/` evidence directory.
+
+## Promotion record
+
+Architecture owner is the project maintainer. A reviewer independent of producer and implementation needs to approve the contract scope, proposed thresholds, protected corpus, oracle ownership and release decision. Every promoted gate needs its threshold, measured numerator and denominator, interval where applicable, evidence address, environment, reviewer, date and any remediation. Freeze the protected manifest before candidate execution. Public artifacts require separate release approval.

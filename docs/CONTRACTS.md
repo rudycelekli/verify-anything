@@ -1,0 +1,57 @@
+# Contracts and adapters
+
+## Contract v1
+
+The contract is UTF-8 JSON. [JSON Schema](../src/verify_anything/contract.schema.json) supports editors and tooling. The runtime additionally enforces check-specific parameters, distinct IDs, normalized paths, numeric precision, and custom checker registration. Unknown fields, duplicate JSON object keys and nonfinite numbers are invalid.
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | Integer `1`. |
+| `id`, `version` | Reviewer-defined immutable identity and revision. Change the revision when intent changes. |
+| `family` | `software`, `data`, or `filesystem`. |
+| `risk` | `low`, `medium`, `high`, or `critical`. Risk is recorded in evidence. |
+| `allowed_changes` | Exact relative paths allowed to be added, removed or changed. Changes include directory creation/removal and file or directory mode changes. The root entry is implicit. |
+| `checks` | One to 1,000 entries. Each takes an `id`, `type`, `mandatory` flag and `params` object. At least one must be mandatory. |
+| `evidence.required_paths` | Paths that must exist in the final snapshot. Optional field. A check can separately require that a given path is a regular file or declare a stronger invariant. |
+| `limits` | Optional per-snapshot budget. Defaults are 1,000 entries, 1 MiB per file and 16 MiB in total. Limits can be increased to at most 10,000 entries, 16 MiB per file and 64 MiB in total. |
+
+Paths are exact, case-sensitive, slash-separated NFC Unicode names, without dot segments, control characters or backslashes. The observer measures regular file contents, entries and mode bits. Timestamps influence in-flight consistency checks and do not participate in cross-tree outcome comparison. Tree roots, ownership, ACLs, xattrs, external state and transient effects fall outside the observed outcome.
+
+## Built-in checks
+
+| Type | Parameters | Predicate |
+| --- | --- | --- |
+| `exists` | `path`, optional `present` (default true) | The final path exists or is absent as requested. |
+| `changed` | `path` | Content, existence, kind, or mode differs across the snapshots. |
+| `sha256` | `path`, lowercase hexadecimal `digest` | The final regular file has the declared SHA-256. |
+| `file_equals` | `path`, `reference` | The final regular file has exactly the bytes of the initial reference file. A missing reference yields an unknown. |
+| `text_contains` | `path`, nonempty `text` | A final UTF-8 file contains the substring. Use for literal content requirements. |
+| `json_equal` | `path`, `expected`, optional `absolute_tolerance` | Recursive exact structure. Object key order is irrelevant, arrays remain ordered, and numbers compare in decimal arithmetic. A tolerance applies to each numeric leaf. Booleans remain distinct from numbers. |
+| `csv_records` | `path`, `key`, `expected` | UTF-8 CSV with an exact header set and a unique, nonempty key per row. Column and record order are irrelevant. Every expected string cell must match and extra or duplicate records fail. |
+
+Limits hold for the entire observed tree, even when the contract checks a small subset. A symbolic link, hard link, special file, unsupported path, or exhausted observation budget yields an inconclusive snapshot.
+
+## Checker extensions
+
+Use the SDK to pass a mapping of checker types to `Checker(version, validate, evaluate)` values. Names cannot shadow built-ins. Validate parameters strictly and raise `VerifyAnythingError` for invalid declarations. The evaluator receives an immutable pair of snapshots and a private copy of its parameters, and returns `CheckOutcome(CheckStatus, code)`. Use a short machine-readable code. Exceptions and malformed outcomes produce an inconclusive check. Pin extensions and change their version when checker semantics change.
+
+Use [the external adapter example](../examples/external_checker.py) as a starting point. SDK replay requires the operator to supply the same registry. Replay compares recorded check versions and outcomes with the new run.
+
+### POSIX shell adapters
+
+Register a fixed reviewer-owned script using `verify_anything.shell.docker_shell_checker`. Set the exact local image ID, absolute Docker executable and authorized local Unix socket. The contract supplies an empty parameter object. The adapter supplies only two arguments, `/before` and `/after`. It mounts staged snapshots read-only, runs as UID/GID 65534 without network access or added capabilities, and applies memory, process, CPU and wall-clock limits. The engine ignores script output. Return 0 to pass, 1 for a proven failure and any other code for an unknown.
+
+```python
+from pathlib import Path
+from verify_anything.shell import docker_shell_checker
+
+adapter = docker_shell_checker(
+    b'test -f "$2/result.txt" || exit 2; grep -qx ready "$2/result.txt"',
+    docker=Path("/usr/bin/docker"),
+    socket=Path("/var/run/docker.sock"),
+    image="sha256:" + "<64-character local image ID>",
+)
+checkers = {"reviewer_shell": adapter}
+```
+
+The image and Docker daemon belong to the operator's trust boundary. Use a dedicated verifier-owned runtime for sensitive workloads. The shell adapter offers a read-only content view and standardizes file access permissions. Use built-in snapshot metadata or a trusted Python adapter for mode-bit invariants.

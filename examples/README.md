@@ -1,0 +1,30 @@
+# Local examples
+
+Run all three contracts from an installed checkout with `sh examples/replay.sh`. The script uses the CLI to validate each contract, independently observe the supplied before and after directories, persist evidence in a temporary store, and replay each verdict.
+
+| Domain | Contract | Observable behavior |
+| --- | --- | --- |
+| Software | [Release settings](software/contract.json) | The settings file changed and the resulting feature and protocol settings satisfy the policy. |
+| Data | [CSV export](data/contract.json) | The export contains exactly two unique records. Row and column ordering can change. |
+| Filesystem | [Archive move](filesystem/contract.json) | The archived bytes match the original, the incoming copy is gone, and only authorized paths changed. |
+
+To keep a single run and perform a separate replay, use a store outside the observed directories.
+
+```sh
+verify-anything verify examples/data/contract.json \
+    --before examples/data/before --after examples/data/after --evidence-dir ./evidence
+verify-anything inspect RUN_ID --evidence-dir ./evidence
+verify-anything replay RUN_ID --evidence-dir ./evidence
+```
+
+Replace `RUN_ID` with the first command's `run_id`. It identifies the stored manifest by content. The result's `execution_id` identifies the individual verifier invocation. When `--evidence-dir` is supplied and writing fails, the CLI returns exit 2 with a structured error.
+
+An evidence operator can append a revocation with `verify-anything revoke RUN_ID --evidence-dir ./evidence --reason "Oracle revision required"`. Inspect returns the original manifest and the separate revocation event. A revoked run returns exit 2 on replay. Run the corrected contract as a new verification and keep both run IDs for the decision record.
+
+Run `python examples/external_checker.py` to register a third-party checker through the SDK. The adapter checks a UTF-8 notice heading through the read-only snapshot interface. It emits a reason code and leaves input bytes in the snapshot. Use trusted application code to register adapters.
+
+## Experimental MCP
+
+Install from the checkout with `python -m pip install '.[mcp]'`, then configure the local MCP client to run `verify-anything mcp --evidence-dir /absolute/path/to/evidence` over stdio. The operator selects the store at launch and should scope it to evidence the client can read.
+
+The `get_evidence_manifest` tool takes one content-addressed `run_id` and reads its manifest and current revocation state. The `verify_evidence_replay` tool takes the same ID and recomputes the local verdict from stored evidence with built-in checkers. Both tools are read-only. Start the CLI or SDK separately to observe a new candidate.

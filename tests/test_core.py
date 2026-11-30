@@ -1,0 +1,306 @@
+import copy
+from importlib.resources import files
+from itertools import product
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+from concurrent.futures import ThreadPoolExecutor
+
+from verify_anything import (
+    Checker, CheckOutcome, CheckStatus, Contract, EvidenceStore, Verdict, VerifyAnythingError, verify,
+)
+from verify_anything.engine import CheckResult, _verdict
+
+
+def declaration(check_type, params, *, identifier="check", mandatory=True):
+    return {"id": identifier, "type": check_type, "mandatory": mandatory, "params": params}
+
+
+def document(*checks, allowed=("out",), evidence=()):
+    return {
+        "schema_version": 1, "id": "test", "version": "1.0.0", "family": "filesystem",
+        "risk": "medium", "allowed_changes": list(allowed), "checks": list(checks),
+        "evidence": {"required_paths": list(evidence)},
+    }
+
+
+class ContractTests(unittest.TestCase):
+    def test_editor_schema_is_packaged(self):
+        schema = json.loads(files("verify_anything").joinpath("contract.schema.json").read_text())
+        self.assertEqual(schema["$id"], "urn:verify-anything:contract:1")
+        self.assertEqual(schema["properties"]["schema_version"]["const"], 1)
+
+    def test_schema_invalid_fixtures(self):
+        good = document(declaration("exists", {"path": "out"}))
+        invalid = [
+            (("schema_version",), value) for value in (0, 2, True, "1")
+        ] + [
+            (("id",), value) for value in ("", "a/b", "a" * 97, 7)
+        ] + [
+            (("family",), "unsupported"), (("risk",), None), (("checks",), []),
+            (("allowed_changes",), ["out", "out"]), (("extra",), True),
+            (("checks", 0, "mandatory"), 1), (("checks", 0, "mandatory"), False),
+            (("checks", 0, "type"), "unknown"), (("checks", 0, "params"), []),
+            (("checks", 0, "params", "present"), "true"),
+            (("checks", 0, "params", "extra"), True),
+            (("evidence", "required_paths"), "out"),
+            (("limits",), {"max_files": 0}), (("limits",), {"typo": 10}),
+        ] + [
+            (("checks", 0, "params", "path"), path)
+            for path in ("", "/abs", ".", "..", "child/../out", "a//b", "a\\b", "a\x00", "a\u0301")
+        ]
+        for path, value in invalid:
+            with self.subTest(path=path, value=value):
+                data = copy.deepcopy(good)
+                target = data
+                for segment in path[:-1]:
+                    target = target[segment]
+                target[path[-1]] = value
+                with self.assertRaises(VerifyAnythingError):
+                    Contract.from_dict(data).validate()
+
+    def test_duplicate_ids_and_canonical_freeze(self):
+        check = declaration("exists", {"path": "out"})
+        with self.assertRaises(VerifyAnythingError):
+            Contract.from_dict(document(check, check))
+        data = document(check)
+        contract = Contract.from_dict(data)
+        data["checks"][0]["params"]["path"] = "changed"
+        self.assertEqual(contract.sha256, Contract.from_dict(contract.to_dict()).sha256)
+        self.assertEqual(contract.to_dict()["checks"][0]["params"]["path"], "out")
+
+    def test_duplicate_json_keys_and_nonfinite_numbers(self):
+        with TemporaryDirectory() as temporary:
+            path = Path(temporary) / "contract.json"
+            for value in ('{"schema_version":1,"schema_version":1}', '{"x":Infinity}', '{"x":1e999}',
+                          '{"x":0.1234567890123456789}'):
+                path.write_text(value)
+                with self.subTest(value=value), self.assertRaises(VerifyAnythingError):
+                    Contract.load(path)
+
+    def test_verdict_truth_table(self):
+        for first, second, optional in product(CheckStatus, repeat=3):
+            with self.subTest(first=first, second=second, optional=optional):
+                checks = tuple(CheckResult(str(index), "type", "1", index < 2, value, "case")
+                               for index, value in enumerate((first, second, optional)))
+                if first is CheckStatus.FAIL or second is CheckStatus.FAIL:
+                    expected = Verdict.REJECTED
+                elif first is second is CheckStatus.PASS:
+                    expected = Verdict.ACCEPTED
+                else:
+                    expected = Verdict.INCONCLUSIVE
+                self.assertIs(_verdict(checks), expected)
+
+
+class VerificationTests(unittest.TestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.before = self.root / "before"
+        self.after = self.root / "after"
+        self.before.mkdir()
+        self.after.mkdir()
+
+    def evaluate(self, *checks, checkers=None, **kwargs):
+        contract = Contract.from_dict(document(*checks, **kwargs))
+        return verify(contract, before=self.before, after=self.after, checkers=checkers)
+
+    def test_observation_proves_checks_independently(self):
+        (self.before / "out").write_text("stale")
+        (self.after / "out").write_text("stale")
+        changed = declaration("changed", {"path": "out"})
+        self.assertIs(self.evaluate(changed).verdict, Verdict.REJECTED)
+        (self.after / "out").write_text("fresh")
+        self.assertIs(self.evaluate(changed).verdict, Verdict.ACCEPTED)
+        (self.after / "wrong-destination").touch()
+        result = self.evaluate(changed)
+        self.assertIs(result.verdict, Verdict.REJECTED)
+        self.assertEqual(result.changed_paths, ("out", "wrong-destination"))
+
+    def test_missing_required_paths(self):
+        (self.after / "out").write_text("complete")
+        required = declaration("exists", {"path": "out"})
+        result = self.evaluate(required, evidence=("receipt",))
+        self.assertIs(result.verdict, Verdict.INCONCLUSIVE)
+        self.assertEqual(result.unavailable_paths, ("receipt",))
+        (self.after / "out").unlink()
+        self.assertIs(self.evaluate(required, evidence=("receipt",)).verdict, Verdict.REJECTED)
+
+    def test_missing_reference_and_optional_failure(self):
+        (self.after / "out").write_text("example")
+        unavailable = declaration("file_equals", {"path": "out", "reference": "reference"})
+        self.assertIs(self.evaluate(unavailable).verdict, Verdict.INCONCLUSIVE)
+        (self.before / "reference").write_text("example")
+        (self.after / "reference").write_text("example")
+        optional = declaration("exists", {"path": "absent"}, identifier="optional", mandatory=False)
+        result = self.evaluate(unavailable, optional)
+        self.assertIs(result.verdict, Verdict.ACCEPTED)
+        self.assertIs(result.checks[-1].status, CheckStatus.FAIL)
+
+    def test_json_semantic_and_numeric_checks(self):
+        path = self.after / "out"
+        exact = declaration("json_equal", {"path": "out", "expected": {"flag": True, "value": 9007199254740992}})
+        approximate = declaration("json_equal", {
+            "path": "out", "expected": {"value": 0.1}, "absolute_tolerance": 0.01,
+        })
+        for raw, check, expected in (
+            ('{"value":9007199254740992.0,"flag":true}', exact, Verdict.ACCEPTED),
+            ('{"flag":true,"value":9007199254740992.1}', exact, Verdict.REJECTED),
+            ('{"flag":1,"value":9007199254740992}', exact, Verdict.REJECTED),
+            ('{"flag":false,"flag":true,"value":9007199254740992}', exact, Verdict.REJECTED),
+            ('{"value":0.11}', approximate, Verdict.ACCEPTED),
+            ('{"value":0.110000000000000000001}', approximate, Verdict.REJECTED),
+        ):
+            with self.subTest(raw=raw):
+                path.write_text(raw)
+                self.assertIs(self.evaluate(check).verdict, expected)
+
+    def test_csv_reordering_with_exact_keys(self):
+        check = declaration("csv_records", {
+            "path": "out", "key": "id", "expected": [{"id": "1", "x": "a"}, {"id": "2", "x": "b"}],
+        })
+        for raw, expected in (
+            ("x,id\nb,2\na,1\n", Verdict.ACCEPTED),
+            ("id,x\n1,a\n1,a\n2,b\n", Verdict.REJECTED),
+            ("id,id,x\n1,1,a\n2,2,b\n", Verdict.REJECTED),
+            ("id,x\n1,a\n", Verdict.REJECTED),
+        ):
+            with self.subTest(raw=raw):
+                (self.after / "out").write_text(raw)
+                self.assertIs(self.evaluate(check).verdict, expected)
+
+    def test_no_follow_and_bounded_observation(self):
+        external = self.root / "outside"
+        external.write_text("example")
+        expected = declaration("exists", {"path": "out"})
+        path = self.after / "out"
+        path.symlink_to(external)
+        self.assertIs(self.evaluate(expected).verdict, Verdict.INCONCLUSIVE)
+        path.unlink()
+        os.link(external, path)
+        self.assertIs(self.evaluate(expected).verdict, Verdict.INCONCLUSIVE)
+        path.unlink()
+        os.mkfifo(path)
+        self.assertIs(self.evaluate(expected).verdict, Verdict.INCONCLUSIVE)
+        path.unlink()
+        path.write_text("example")
+        raw = document(expected)
+        raw["limits"] = {"max_file_bytes": 6}
+        result = verify(Contract.from_dict(raw), before=self.before, after=self.after)
+        self.assertIs(result.verdict, Verdict.INCONCLUSIVE)
+        self.assertIsNone(result.after)
+
+    def test_directory_and_mode_side_effects(self):
+        for directory in (self.before, self.after):
+            (directory / "out").write_text("same")
+        check = declaration("exists", {"path": "out"})
+        (self.after / "out").chmod(0o700)
+        (self.after / "empty").mkdir()
+        result = self.evaluate(check, allowed=())
+        self.assertIs(result.verdict, Verdict.REJECTED)
+        self.assertEqual(result.changed_paths, ("empty", "out"))
+
+    def test_semantic_adapter_errors_abstain(self):
+        def validation(params):
+            self.assertEqual(params, {})
+            params["ignored"] = True
+
+        def broken(context, params):
+            raise RuntimeError("private information that should never appear")
+
+        declaration_ = declaration("external", {})
+        for evaluate in (broken, lambda context, params: CheckOutcome("PASS", "not_an_enum")):
+            adapter = Checker("1", validation, evaluate)
+            result = self.evaluate(declaration_, checkers={"external": adapter})
+            self.assertIs(result.verdict, Verdict.INCONCLUSIVE)
+            self.assertNotIn("private information", json.dumps(result.to_dict()))
+        adapter = Checker("1", validation, lambda context, params: CheckOutcome(
+            CheckStatus.PASS if not params else CheckStatus.FAIL, "observed",
+        ))
+        self.assertIs(self.evaluate(declaration_, checkers={"external": adapter}).verdict, Verdict.ACCEPTED)
+
+
+class EvidenceTests(unittest.TestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.before = self.root / "before"
+        self.after = self.root / "after"
+        self.before.mkdir()
+        self.after.mkdir()
+        (self.after / "out").write_text("observed")
+        self.contract = Contract.from_dict(document(declaration("exists", {"path": "out"})))
+        self.result = verify(self.contract, before=self.before, after=self.after)
+        self.store = EvidenceStore(self.root / "evidence")
+
+    def test_complete_replay_and_version_mismatch(self):
+        run_id = self.store.write(self.result)
+        original = self.store.read(run_id)["result"]
+        self.assertEqual(original, self.result.to_dict())
+        self.assertEqual(self.store.replay(run_id).checks, self.result.checks)
+        self.assertNotEqual(self.store.replay(run_id).execution_id, self.result.execution_id)
+        self.assertEqual(self.store.write(self.result), run_id)
+
+        raw = document(declaration("external", {}))
+        registry = {"external": Checker("old", lambda params: None, lambda *_: CheckOutcome(CheckStatus.PASS, "ok"))}
+        observed = verify(Contract.from_dict(raw), before=self.before, after=self.after, checkers=registry)
+        run_id = self.store.write(observed)
+        registry["external"] = Checker("new", lambda params: None, lambda *_: CheckOutcome(CheckStatus.PASS, "ok"))
+        with self.assertRaisesRegex(VerifyAnythingError, "checks"):
+            self.store.replay(run_id, checkers=registry)
+
+    def test_tampered_artifact_and_manifest_fail_closed(self):
+        run_id = self.store.write(self.result)
+        bundle = self.store.path / run_id
+        blob = next((bundle / "blobs").iterdir())
+        blob.write_bytes(b"modified")
+        with self.assertRaisesRegex(VerifyAnythingError, "digest mismatch"):
+            self.store.read(run_id)
+        blob.write_bytes(b"observed")
+        manifest = bundle / "manifest.json"
+        manifest.write_bytes(manifest.read_bytes() + b" ")
+        with self.assertRaisesRegex(VerifyAnythingError, "manifest digest mismatch"):
+            self.store.replay(run_id)
+
+    def test_revocation_preserves_original_record(self):
+        run_id = self.store.write(self.result)
+        original = self.store.read(run_id)
+        revoked = self.store.revoke(run_id, "corrected oracle")
+        self.assertEqual(revoked, self.store.revocation(run_id))
+        self.assertEqual(original, self.store.read(run_id))
+        with self.assertRaisesRegex(VerifyAnythingError, "revoked"):
+            self.store.replay(run_id)
+        with self.assertRaises(VerifyAnythingError):
+            self.store.revoke(run_id, "duplicate")
+
+    def test_atomic_fault_and_concurrent_retry(self):
+        with patch("verify_anything.evidence._write_file", side_effect=OSError("fault injection")):
+            with self.assertRaises(VerifyAnythingError):
+                self.store.write(self.result)
+        self.assertEqual(list(self.store.path.iterdir()), [])
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            addresses = list(pool.map(self.store.write, (self.result,) * 8))
+        self.assertEqual(len(set(addresses)), 1)
+        self.assertEqual(len(list(self.store.path.iterdir())), 1)
+        self.assertIs(self.store.replay(addresses[0]).verdict, Verdict.ACCEPTED)
+
+    def test_unavailable_evidence_read_is_nonmutating(self):
+        with self.assertRaises(VerifyAnythingError):
+            self.store.read("1" * 64)
+        self.assertFalse(self.store.path.exists())
+        run_id = self.store.write(self.result)
+        alias = self.root / "alias"
+        alias.symlink_to(self.store.path)
+        with self.assertRaises(VerifyAnythingError):
+            EvidenceStore(alias).read(run_id)
+        with self.assertRaises(VerifyAnythingError):
+            self.store.read("../unrelated")
+
+
+if __name__ == "__main__":
+    unittest.main()

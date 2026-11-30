@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "software-release-settings",
+  "version": "1.0.0",
+  "family": "software",
+  "risk": "low",
+  "checks": [
+    {
+      "id": "settings-match-release-policy",
+      "type": "json_equal",
+      "mandatory": true,
+      "params": {
+        "path": "settings.json",
+        "expected": {"feature_enabled": true, "protocol": 2}
+      }
+    },
+    {
+      "id": "settings-changed",
+      "type": "changed",
+      "mandatory": true,
+      "params": {"path": "settings.json"}
+    }
+  ],
+  "allowed_changes": ["settings.json"],
+  "evidence": {"required_paths": ["settings.json"]}
+}

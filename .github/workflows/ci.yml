@@ -1,0 +1,50 @@
+name: Verify Anything CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+        python: ["3.11", "3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - name: Check out sources
+        uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Set up uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          version: "0.11.7"
+          enable-cache: false
+      - name: Build distributions
+        run: |
+          uv lock --check
+          uv build --no-sources
+      - name: Test the installed wheel
+        run: |
+          python -m pip install --no-deps dist/*.whl
+          python -m unittest discover -s tests -v
+          python -m unittest discover -s benchmarks -p 'test_*.py' -v
+          sh examples/replay.sh
+      - name: Test experimental MCP over stdio
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.13'
+        run: |
+          requirements="$RUNNER_TEMP/verify-anything-mcp.txt"
+          uv export --locked --extra mcp --no-emit-project --output-file "$requirements" >/dev/null
+          python -m pip install --require-hashes -r "$requirements"
+          python -m unittest discover -s tests -p test_interfaces.py -v

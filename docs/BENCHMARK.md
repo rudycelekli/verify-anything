@@ -1,0 +1,107 @@
+# Verify Anything development benchmark
+
+This benchmark measures whether the verifier reaches the declared verdict on reproducible local software, structured data, and filesystem outcomes. It evaluates the outcome snapshots directly. The corpus, contracts, expected labels, and reference oracles are visible development fixtures. Ten authored templates each yield ten parameterized contracts.
+
+## Reproduce the run
+
+From the repository root with Python 3.11 or newer and the package installed:
+
+```sh
+python -m unittest benchmarks.test_benchmark -v
+mkdir -p .verify-anything/benchmark
+python -m benchmarks.run \
+  --manifest .verify-anything/benchmark/development-manifest.json \
+  --audit-manifest .verify-anything/benchmark/evaluator-audit-manifest.json \
+  --out .verify-anything/benchmark/development-report.json
+python -m benchmarks.run --case scoped-marker-01/invalid
+```
+
+A source checkout can set `PYTHONPATH=src` instead of installing the package. The benchmark writes a canonical manifest of contract declarations, labels, and file digests before materializing the fixture trees. Both trees use the same provisioned parent directories. The runner fixes file and directory modes, records environment and source digests, and stores one row for every primary attempt, including infrastructure or serialization errors. Use `--stress 0` to skip the 1,000-invocation exercise. The default `--bootstrap 1000` uses seed 64129. The one-case command prints the declared label, observed verdict, check outcomes, and evidence digests.
+
+The probabilities in this report refer to the exact fixture matrix. File tree generation and evaluation require local temporary storage. The benchmark has zero provider API calls. It sends no fixture content to external services.
+
+## Corpus
+
+| Domain | Template | Mandatory discriminator | Seeded invalid outcome |
+| --- | --- | --- | --- |
+| Software | Service settings | Assigned port, release channel, enabled boolean | Target state leaves feature disabled |
+| Software | Distribution artifact | Exact SHA-256 | Partial artifact |
+| Software | Deployed revision | Expected revision and observed state change | Stale state accompanied by a success message |
+| Software | Staged copy | Reference bytes at assigned destination | Artifact at a different destination |
+| Data | Reconciled records | Exact records keyed by ID | Duplicate record |
+| Data | Settled balance | Currency and half-cent absolute tolerance | Difference beyond tolerance |
+| Data | Inventory histogram | Typed integer counts | Boolean substituted for an integer |
+| Filesystem | Moved record | Source removal and archived bytes | Old copy remains |
+| Filesystem | Scoped marker | Expected bytes and declared change scope | Extra write |
+| Filesystem | Promoted pointer | New value and observed change | Old value persists |
+
+Every contract has one valid and one invalid outcome. Six configurations per template add a correct outcome without the mandatory evidence receipt. One per template adds a no-op. Three templates add an alternative at every configuration: JSON key reordering, CSV row and column reordering, and a permitted review note. The 30 alternatives differ in bytes or paths from their paired primary valid outcome. A contract still requires the same mandatory evidence for alternative outcomes.
+
+The reference evaluator uses direct byte, JSON or CSV predicates and scope comparison outside the verifier's implementation. For example, the artifact reference compares bytes directly while the verifier checks a digest. Authors used shared fixture expectations for the contracts and reference, so observer and oracle code paths differ, but both come from the same fixture authoring process. Labels and generated predicates were cross-checked by the benchmark's own tests.
+
+## Evaluation
+
+| Method | Information used |
+| --- | --- |
+| Verify Anything | Before and after directory observations, the declared checks, allowed changes, and mandatory evidence |
+| Producer self-report baseline | A successful producer assertion on every fixture |
+| Visible smoke-test baseline | Existence of the expected output file |
+| Deterministic reference baseline | Full expected invariants over the generated before and after file maps |
+
+The runner pairs all four methods by case ID. The visible smoke test represents a deliberately limited presence gate. Production visible-test suites can encode stronger invariants. The reference operates in memory and skips independent directory capture, making its timing unsuitable for a direct speed comparison. There is no measured LLM-only baseline in this run.
+
+The report includes three expected-label rows and four observed columns, including `ERROR`. False acceptance uses all known invalid cases as its denominator. False rejection and valid acceptance recall use all known valid cases. Conclusive coverage uses the binary-labeled cases and counts only accepted or rejected verdicts. The 60 deliberately unverifiable cases have a separate abstention denominator. Repeated invocations contribute to repeatability and reliability, and leave the accuracy denominators unchanged.
+
+The report computes a descriptive percentile bootstrap by resampling the ten template clusters and reports Clopper–Pearson bounds as an explicitly hypothetical independent-case diagnostic. Homogeneous template results produce degenerate bootstrap intervals. Ten authored clusters provide limited evidence about new templates. Promotion needs independent template families and a protected case set.
+
+## Evaluator mutation qualification
+
+The benchmark runs paired interventions on the evaluator as well as seeded invalid outcomes. For each intervention it runs the stock verifier and a scoped mutated evaluator on the same synthetic witness and valid control snapshots. It freezes the witness labels and expected mutated verdicts in a separate manifest before evaluation. The selected stock verifier verdicts must match their labels, each weakened evaluator must accept its designated witnesses, and the paired valid controls must remain accepted.
+
+| Evaluator intervention | Targeted failures exposed | Valid controls accepted in both runs |
+| --- | ---: | ---: |
+| Pass the mandatory change-scope policy unconditionally | 10/10 | 10/10 |
+| Allow booleans to compare equal to integers in JSON | 10/10 | 10/10 |
+| Coalesce identical CSV records with a duplicate key | 10/10 | 20/20 |
+| Pass the mandatory evidence check unconditionally | 60/60 | 60/60 |
+| Pass the freshness check without comparing state | 10/10 | 10/10 |
+
+The freshness intervention uses additional witnesses where stale prior bytes already match the expected digest. That makes freshness the decisive requirement. The missing-evidence intervention shows the stock verifier abstaining on 60 correct-looking states that the weakened evaluator accepts. Overall, the selected suite exposed all five interventions in 100 witness pairs and verified 110 valid control pairs. These are targeted synthetic evaluator sensitivity measurements. Independent mutation adjudication, representative operator selection and the protected-suite V-04 release gate remain open.
+
+The evaluator witness manifest SHA-256 was `ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff`.
+
+## Measured local run
+
+The November 30, 2026 run used Verify Anything 0.1.0a1, CPython 3.11.15 and an Apple M4 Pro running arm64 Darwin 27.0.0. The generated corpus manifest SHA-256 was `efe969584bc010d98cba73a126552cd922878c8991fc5fc51b4594a0b8fc504f`.
+
+| Method | Invalid accepted out of 110 | Valid rejected out of 130 | Valid accepted out of 130 | Unverifiable inconclusive out of 60 |
+| --- | ---: | ---: | ---: | ---: |
+| Verify Anything | 0 | 0 | 130 | 60 |
+| Producer self-report | 110 | 0 | 130 | 0 |
+| Visible smoke test | 96 | 0 | 130 | 0 |
+| Deterministic reference | 0 | 0 | 130 | 60 |
+
+Verify Anything and the reference matched all 300 expected labels. Known-case conclusive coverage was 240 of 240. Across paired rows, Verify Anything matched the expected label on 156 cases where the visible smoke baseline missed, and on 170 cases where the producer assertion missed. The producer and the visible smoke baseline accepted all 60 cases missing the evidence receipt.
+
+| Verify Anything slice | Valid accepted | Invalid rejected | Unverifiable inconclusive |
+| --- | ---: | ---: | ---: |
+| Software | 50/50 | 44/44 | 24/24 |
+| Data | 40/40 | 33/33 | 18/18 |
+| Filesystem | 40/40 | 33/33 | 18/18 |
+| Critical-risk designation | 40/40 | 33/33 | 18/18 |
+
+- The verifier rejected all 100 rule-specific seeded invalid outcomes plus the 10 no-ops. Independent mutation adjudication under V-04 remains open.
+- All 30 selected cases returned the same correct verdict on each of 10 repetitions. These results cover one Python and OS environment.
+- All 130 primary accepted runs returned a receipt with contract and snapshot digests, checker versions and pass states, environment identity, provenance, and timestamps. The replay example independently exposes the observed unauthorized write and the failed change-scope check.
+- All 1,000 mixed SDK invocations returned JSON-serializable structured results with distinct execution IDs. They replayed the same 300 cases. Crash and storage fault injection remain open.
+- On the 30-run profile with 100 mandatory existence checks per run, core p95 overhead excluding check execution was 4.72 ms. The enclosing SDK and serialization measurement was 5.89 ms p95. These measurements exclude fixture preparation, process startup and evidence-store writes. The 300-case matrix had 0.60 ms p95 for the enclosing SDK measurement. Original task cost is unmeasured.
+
+With zero false acceptances out of 110, the one-sided 95% exact upper bound would be 2.69% even if all rows were independent. This exceeds the proposed research v1 upper-bound threshold of 2%. Shared templates further limit what that number can establish.
+
+Identically hashed benchmark and verifier sources reproduced all 300 verdicts in CPython 3.12.14 on Darwin and CPython 3.12.16 in an arm64 Linux container using local Python image digest `sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b`. Each run repeated the 30-case agreement, 1,000-invocation reliability exercise and five evaluator interventions. Core p95 overhead for the 100-check profile was 4.33 ms in the Darwin CPython 3.12 run and 2.43 ms in the Linux run. These are same-operator runs. Independent operator reproduction remains open.
+
+## Protected release evaluation
+
+Keep the development generator available to producers and commission new task families, cases, labels, and reference implementations under independent review. Split by repository, task template, and underlying rule before creating candidate variants. Freeze the protected manifest, checks, and evaluation plan ahead of candidate execution. Restrict access to cases and adjudication records to the reviewer and evaluator owner. Include ambiguous cases alongside both known-valid and known-invalid cases, and report abstentions separately.
+
+Replay the protected matrix on two supported environments with an independent operator. Compare paired outcomes against realistic visible test suites, a frozen LLM-only judge, and the strongest applicable reference checker. Include runtime, original-task cost, provider use, evaluator failures, and disagreement review. Qualify execution isolation and induced storage failures independently of this snapshot accuracy benchmark.

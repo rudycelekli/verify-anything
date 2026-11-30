@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "filesystem-archive-move",
+  "version": "1.0.0",
+  "family": "filesystem",
+  "risk": "medium",
+  "checks": [
+    {
+      "id": "archive-matches-original",
+      "type": "file_equals",
+      "mandatory": true,
+      "params": {"path": "archive/record.txt", "reference": "incoming/record.txt"}
+    },
+    {
+      "id": "source-removed",
+      "type": "exists",
+      "mandatory": true,
+      "params": {"path": "incoming/record.txt", "present": false}
+    }
+  ],
+  "allowed_changes": ["archive/record.txt", "incoming/record.txt"],
+  "evidence": {"required_paths": ["archive/record.txt"]}
+}

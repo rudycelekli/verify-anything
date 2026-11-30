@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling==1.29.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "verify-anything"
+version = "0.1.0a1"
+description = "Independent, replayable verification of local outcomes against versioned contracts"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = ["verification", "evidence", "testing", "audit", "reproducibility"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Operating System :: POSIX",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.optional-dependencies]
+mcp = ["mcp==2.3.0"]
+
+[project.scripts]
+verify-anything = "verify_anything.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/verify_anything"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src", "/tests", "/benchmarks", "/examples", "/skills", "/docs",
+    "/README.md", "/LICENSE", "/SECURITY.md", "/CONTRIBUTING.md", "/CHANGELOG.md",
+    "/pyproject.toml", "/uv.lock", "/.github/workflows",
+]

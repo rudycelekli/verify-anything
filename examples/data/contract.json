@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "data-normalized-export",
+  "version": "1.0.0",
+  "family": "data",
+  "risk": "medium",
+  "checks": [
+    {
+      "id": "expected-unique-records",
+      "type": "csv_records",
+      "mandatory": true,
+      "params": {
+        "path": "export.csv",
+        "key": "account_id",
+        "expected": [
+          {"account_id": "a-10", "amount": "12.50"},
+          {"account_id": "a-20", "amount": "20.00"}
+        ]
+      }
+    }
+  ],
+  "allowed_changes": ["export.csv"],
+  "evidence": {"required_paths": ["export.csv"]}
+}
