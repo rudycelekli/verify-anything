@@ -215,6 +215,16 @@ def check_demo(raw: bytes) -> None:
         raise ValueError("packaged demo did not produce all three intended outcomes")
 
 
+def check_portable_replay(raw: bytes, run_id: str, signer: str, identity: str) -> None:
+    document = check_verdict(raw, "ACCEPTED", identity, original=False)
+    expected = {
+        "algorithm": "Ed25519", "run_id": run_id, "key_sha256": signer,
+        "revocation_policy": "unchecked",
+    }
+    if document.get("authentication") != expected:
+        raise ValueError("portable replay did not retain algorithm, signer, run, and explicit revocation scope")
+
+
 def signed_handoff(
     trace: Trace, interpreter: Path, base_python: Path, cli: Path, core_wheel: Path,
     signed_wheels: list[Path], sender: Path, run: dict, identity: str,
@@ -269,17 +279,11 @@ def signed_handoff(
     sender.rename(sender.with_name("portable-sender-store-unavailable"))
     private_key.rename(credential_dir / "sender-private-unavailable.pem")
 
-    def verify_signature(raw):
-        document = check_verdict(raw, "ACCEPTED", identity, original=False)
-        metadata = document["authentication"]
-        if metadata != {"run_id": run_id, "key_sha256": signer, "revocation_policy": "unchecked"}:
-            raise ValueError("portable replay did not retain signer, run, and explicit revocation scope")
-
     reviewer_cli = reviewer / "bin" / "verify-anything"
     replay = [reviewer_cli, "replay-portable", run_id, "--bundle", bundle]
     reviewer_trace.command("replay_portable_offline", [
         *replay, "--public-key", public_key, "--offline",
-    ], inspect=verify_signature)
+    ], inspect=lambda raw: check_portable_replay(raw, run_id, signer, identity))
     reviewer_trace.command("reject_wrong_portable_key", [
         *replay, "--public-key", wrong_key, "--offline",
     ], expected_exit=2, inspect=check_wrong_key)

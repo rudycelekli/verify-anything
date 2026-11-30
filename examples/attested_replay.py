@@ -1,13 +1,14 @@
-"""Attest a synthetic CSV outcome and replay it in a fresh reviewer store."""
+"""Transfer and authenticate one synthetic signed evidence file."""
 
 from pathlib import Path
-import shutil
 from tempfile import TemporaryDirectory
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from verify_anything import Contract, EvidenceStore, attest_evidence, replay_attested_evidence, verify
+from verify_anything import (
+    Contract, EvidenceStore, attest_evidence, export_portable_evidence, replay_portable_evidence, verify,
+)
 
 
 def main():
@@ -25,17 +26,19 @@ def main():
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo,
     )
     with TemporaryDirectory(prefix="verify-anything-attested-") as directory:
-        root = Path(directory)
-        producer = EvidenceStore(root / "original")
-        reviewer = EvidenceStore(root / "review")
-        run_id = producer.write(observed)
-        attestation = attest_evidence(producer, run_id, private_key_pem=signing_key)
-        shutil.copytree(producer.path / run_id, reviewer.path / run_id)
-        replayed = replay_attested_evidence(
-            reviewer, run_id, attestation=attestation, trusted_public_key_pem=trusted_key,
+        portable = Path(directory) / "evidence.va.zip"
+        with TemporaryDirectory(prefix="verify-anything-producer-") as original:
+            producer = EvidenceStore(original)
+            run_id = producer.write(observed)
+            attestation = attest_evidence(producer, run_id, private_key_pem=signing_key)
+            export_portable_evidence(
+                producer, run_id, portable, attestation=attestation, trusted_public_key_pem=trusted_key,
+            )
+        replay = replay_portable_evidence(
+            portable, run_id, trusted_public_key_pem=trusted_key, allow_unchecked_revocation=True,
         )
-        print(f"{replayed.verdict} | authenticated evidence {run_id}")
-        return int(replayed.verdict != observed.verdict or replayed.verdict != "ACCEPTED")
+        print(f"{replay.result.verdict} | authenticated evidence {run_id} | revocation {replay.revocation_policy}")
+        return int(replay.result.verdict != "ACCEPTED")
 
 
 if __name__ == "__main__":

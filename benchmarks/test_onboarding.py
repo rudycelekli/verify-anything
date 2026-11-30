@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from benchmarks.onboarding import (
-    AttemptFailed, PinnedWheel, Trace, canonical, check_demo, check_installation, check_verdict,
+    AttemptFailed, PinnedWheel, Trace, canonical, check_demo, check_installation, check_portable_replay, check_verdict,
     child_environment, evaluate, make_fixtures, timing,
 )
 
@@ -118,6 +118,27 @@ class OnboardingTests(unittest.TestCase):
         demo["cases"][2] = {"expected": "ACCEPTED", "verdict": "ACCEPTED"}
         with self.assertRaisesRegex(ValueError, "intended outcomes"):
             check_demo(canonical(demo))
+
+    def test_portable_receipt_requires_exact_algorithm_signer_run_and_scope(self):
+        run_id, signer, identity = "a" * 64, "b" * 64, "c" * 64
+        authentication = {
+            "algorithm": "Ed25519", "run_id": run_id, "key_sha256": signer,
+            "revocation_policy": "unchecked",
+        }
+        result = {
+            "verdict": "ACCEPTED", "contract": {"sha256": identity},
+            "provenance": {"observer": "evidence-replay/v1"}, "authentication": authentication,
+        }
+        check_portable_replay(canonical(result), run_id, signer, identity)
+        for altered in (
+            {field: value for field, value in authentication.items() if field != "algorithm"},
+            authentication | {"algorithm": "unexpected"},
+            authentication | {"run_id": "d" * 64},
+            authentication | {"key_sha256": "d" * 64},
+            authentication | {"revocation_policy": "selected_local_store"},
+        ):
+            with self.subTest(authentication=altered), self.assertRaisesRegex(ValueError, "algorithm"):
+                check_portable_replay(canonical(result | {"authentication": altered}), run_id, signer, identity)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0a6
+
+- Aligned the onboarding benchmark with the explicit signature algorithm field in portable replay receipts.
+- Updated the signed replay example to work from one file after the original evidence store is gone.
+
 ## 0.1.0a5
 
 - Added authenticated single-file evidence export and replay with an explicit revocation choice.

@@ -32,7 +32,7 @@ Each invocation captures raw synthetic stdout, stderr, exit codes, and elapsed t
 
 Add one `--signing-wheel SHA256 PATH` for each already-staged dependency wheel. Select compatible wheel files from the locked signing dependencies. Keep wheel acquisition and validation outside the timed qualification. The installer still uses exact staged paths and has no package index or dependency resolution.
 
-The benchmark generates an ephemeral Ed25519 signer, attests the accepted evidence identity, and exports the authenticated portable bundle. A second fresh environment and separate home receive the archive and public key. Portable replay with `--offline` verifies the archive, pinned signer, run identity, and explicit `unchecked` revocation status. A second replay with a different public key must return an inconclusive error. The report records the portable bundle digest and size, and the synthetic keys remain in disposable working storage.
+The benchmark generates an ephemeral Ed25519 signer, attests the accepted evidence identity, and exports the authenticated portable bundle. A second fresh environment and separate home receive the archive and public key. Portable replay with `--offline` must report the Ed25519 algorithm, expected signing-key fingerprint, run identity, and explicit `unchecked` revocation status. A second replay with a different public key must return an inconclusive error. The report records the portable bundle digest and size, and the synthetic keys remain in disposable working storage.
 
 ## Reading measurements
 
