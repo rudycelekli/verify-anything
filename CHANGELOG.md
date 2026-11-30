@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0a4
+
+- Added explicit local Docker candidate execution with bounded scratch and verifier-controlled output capture.
+- Added detached Ed25519 signing and replay under an independently configured public key.
+- Pinned workspace descriptors across observation sessions and evidence store descriptors across replay and revocation lookups.
+- Added a reviewer kit for freezing private cases and scoring standalone evidence receipts.
+
 ## 0.1.0a3
 
 - Added a reproducible local-model baseline over the authored workflow matrix.

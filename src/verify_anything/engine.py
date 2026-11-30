@@ -4,18 +4,23 @@ from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import StrEnum
+import os
 import platform
 from pathlib import Path
 from threading import Lock
 from time import perf_counter_ns
-from typing import Mapping
+from typing import TYPE_CHECKING, Mapping
 from uuid import uuid4
+from weakref import finalize
 
 from .checks import Checker, CheckContext, CheckOutcome, CheckStatus, compile_checks
 from .common import VerifyAnythingError, canonical_json, sha256, token
 from .contract import Contract, snapshot_limits
 from .snapshot import ObservationError, Snapshot, capture
 from .version import __version__
+
+if TYPE_CHECKING:
+    from .runner import DockerCandidate
 
 
 class Verdict(StrEnum):
@@ -221,6 +226,14 @@ def _evaluate(
     )
 
 
+def _prepare(contract, checkers):
+    if not isinstance(contract, Contract):
+        raise VerifyAnythingError("expected a Contract")
+    declarations = contract.to_dict()
+    compiled = compile_checks(declarations["checks"], checkers)
+    return compiled, snapshot_limits(declarations)
+
+
 def verify(
     contract: Contract, *, before: str | Path, after: str | Path,
     checkers: Mapping[str, Checker] | None = None,
@@ -228,15 +241,32 @@ def verify(
     """Validate first, then independently observe two quiescent directory trees."""
     started_at = _timestamp()
     started_ns = perf_counter_ns()
-    if not isinstance(contract, Contract):
-        raise VerifyAnythingError("expected a Contract")
-    declarations = contract.to_dict()
-    compiled = compile_checks(declarations["checks"], checkers)
-    limits = snapshot_limits(declarations)
+    compiled, limits = _prepare(contract, checkers)
     issues = []
     initial = _observe(before, limits, "before", issues)
     final = _observe(after, limits, "after", issues)
     return _evaluate(contract, compiled, initial, final, issues, started_at, started_ns)
+
+
+def verify_candidate(
+    contract: Contract, *, before: str | Path, candidate: "DockerCandidate",
+    checkers: Mapping[str, Checker] | None = None,
+) -> Result:
+    """Run an explicitly configured local candidate, then verify its captured state."""
+    from .runner import observe_candidate
+
+    started_at = _timestamp()
+    started_ns = perf_counter_ns()
+    compiled, limits = _prepare(contract, checkers)
+    observed = observe_candidate(Path(before), candidate=candidate, limits=limits)
+    issues = [
+        f"{name}_observation_incomplete"
+        for name in ("before", "after") if getattr(observed, name) is None
+    ]
+    return _evaluate(
+        contract, compiled, observed.before, observed.after, issues, started_at, started_ns,
+        observer="docker-candidate/v1", provenance_details=observed.provenance,
+    )
 
 
 class VerificationSession:
@@ -248,19 +278,31 @@ class VerificationSession:
     ):
         self._started_at = _timestamp()
         started_ns = perf_counter_ns()
-        if not isinstance(contract, Contract):
-            raise VerifyAnythingError("expected a Contract")
-        declarations = contract.to_dict()
         self._contract = contract
-        self._compiled = compile_checks(declarations["checks"], checkers)
-        self._limits = snapshot_limits(declarations)
+        self._compiled, self._limits = _prepare(contract, checkers)
         self._directory = Path(directory).absolute()
         self._issues = []
-        self._before = _observe(self._directory, self._limits, "before", self._issues)
-        self._before_finished = _timestamp()
-        self._prior_work_ns = perf_counter_ns() - started_ns
         self._finished = False
         self._lock = Lock()
+        self._unpin = None
+        self._before = None
+        try:
+            if not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
+                raise OSError("descriptor-relative observation is unavailable")
+            descriptor = os.open(self._directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            self._unpin = finalize(self, os.close, descriptor)
+            info = os.fstat(descriptor)
+            observed = _observe(self._directory, self._limits, "before", self._issues)
+            if observed is not None and observed.root_identity == (info.st_dev, info.st_ino):
+                self._before = observed
+        except OSError:
+            pass
+        if self._before is None:
+            self._issues = ["before_observation_incomplete"]
+            if self._unpin is not None:
+                self._unpin()
+        self._before_finished = _timestamp()
+        self._prior_work_ns = perf_counter_ns() - started_ns
 
     @property
     def ready(self) -> bool:
@@ -273,15 +315,19 @@ class VerificationSession:
             if self._finished:
                 raise VerifyAnythingError("verification session was already finished")
             self._finished = True
-        started_ns = perf_counter_ns()
-        after_started = _timestamp()
-        after = _observe(self._directory, self._limits, "after", self._issues)
-        if (
-            self._before is not None and after is not None
-            and self._before.root_identity != after.root_identity
-        ):
-            after = None
-            self._issues.append("after_observation_incomplete")
+            started_ns = perf_counter_ns()
+            after_started = _timestamp()
+            try:
+                after = _observe(self._directory, self._limits, "after", self._issues)
+                if (
+                    self._before is not None and after is not None
+                    and self._before.root_identity != after.root_identity
+                ):
+                    after = None
+                    self._issues.append("after_observation_incomplete")
+            finally:
+                if self._unpin is not None:
+                    self._unpin()
         return _evaluate(
             self._contract, self._compiled, self._before, after, self._issues, self._started_at,
             started_ns, prior_work_ns=self._prior_work_ns, observer="local-directory-session/v1",
@@ -290,6 +336,19 @@ class VerificationSession:
                 ("after_observation_started_at", after_started),
             ),
         )
+
+    def close(self) -> None:
+        """Abandon the session and release its workspace descriptor."""
+        with self._lock:
+            self._finished = True
+            if self._unpin is not None:
+                self._unpin()
+
+    def __enter__(self) -> "VerificationSession":
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback) -> None:
+        self.close()
 
 
 def _replay(contract, before, after, checkers, run_id):

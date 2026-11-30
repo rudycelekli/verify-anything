@@ -27,7 +27,7 @@ Status: implemented for the alpha.
 
 The source specification calls for a Python SDK and Python or shell checkers. A Python standard-library core meets that interface directly and keeps the base installation offline after packaging. JSON and CSV predicates, descriptor-relative observation and SHA-256 are available without a service. A Rust runtime would add a second language boundary without an observed performance requirement. Revisit native acceleration after workloads exceed the documented resource and latency targets.
 
-Reviewer-owned Python adapters register explicitly and run in process. The optional shell adapter accepts an operator-configured local Docker runtime and a fixed script. MCP defaults to local stdio evidence access. The resulting authority boundary stays in the reviewer configuration and package APIs. [Contract reference](CONTRACTS.md) [Threat model](THREAT_MODEL.md)
+Reviewer-owned Python adapters register explicitly and run in process. The optional shell adapter accepts an operator-configured local Docker runtime and a fixed script. The candidate runner separately stages read-only inputs, executes an explicitly configured candidate in bounded scratch space, and collects final bytes through a pinned observer image. MCP defaults to local stdio evidence access. [Contract reference](CONTRACTS.md) [Candidate runner](RUNNER.md) [Threat model](THREAT_MODEL.md)
 
 ## ADR 002 Portable evidence and independent trust
 
@@ -35,8 +35,8 @@ Status: implemented for the alpha.
 
 The evidence address pins the full canonical manifest that links contract, result and content digests. The bundle stores original observations apart from derived judgments. The verifier's timestamp, execution ID and environment digest identify the run. Replay gives the new decision a separate execution ID and checks agreement with recorded outcomes.
 
-The evidence store relies on an operator-owned local filesystem and an independently retained expected address. A deployment requiring signer identity, cross-tenant access controls or policy distribution needs additional governance and a trust provider. [Upstream analysis](UPSTREAM_RESEARCH.md) [Threat model](THREAT_MODEL.md)
+The evidence store relies on an operator-owned local filesystem and an independently retained expected address. An optional detached Ed25519 signature binds that address to a reviewer-pinned key. Store-local revocation and signature authentication remain separate decisions. Cross-tenant access controls, key distribution, and current policy distribution belong to the deployment. [Signed evidence](ATTESTATIONS.md) [Upstream analysis](UPSTREAM_RESEARCH.md) [Threat model](THREAT_MODEL.md)
 
 ## Verification and promotion
 
-Development evidence includes the installed package smoke tests, SDK and CLI outcome agreement, artifact tamper and storage-failure tests, shell isolation checks, the 300-case synthetic benchmark and repeatability on two environments. Thresholds remain proposals from the source document. Gate A needs an independent reviewer and agreed task scope, Gate B requires all applicable MVP thresholds, and Gate C requires protected evidence and paired comparisons. [Release decision record](ACCEPTANCE.md)
+Development evidence includes installed package smoke tests, SDK and CLI outcome agreement, artifact tamper and storage-failure tests, Docker isolation checks, the 300-case synthetic benchmark, and repeatability on two environments. The reviewer kit freezes privately held cases, input digests, and thresholds before evaluating or scoring evidence independently of the original input paths. Gate A needs an independent reviewer and agreed task scope, Gate B requires all applicable MVP thresholds, and Gate C requires protected evidence and paired comparisons. [Reviewer kit](REVIEWER.md) [Release decision record](ACCEPTANCE.md)

@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import Contract, EvidenceStore, VerifyAnythingError, __version__, verify
+from . import Contract, DockerCandidate, EvidenceStore, VerifyAnythingError, __version__, verify, verify_candidate
 from .common import digest
 
 
@@ -44,11 +44,29 @@ def _parser() -> argparse.ArgumentParser:
     verification.add_argument("--after", type=Path, required=True)
     verification.add_argument("--evidence-dir", type=Path, help="Persist a replayable evidence bundle.")
 
+    run = commands.add_parser("run", help="Run and verify an explicit candidate in local Docker.")
+    run.add_argument("contract", type=Path)
+    run.add_argument("--before", type=Path, required=True)
+    run.add_argument("--image", required=True, help="Exact local Docker candidate image ID.")
+    run.add_argument("--observer-image", required=True, help="Trusted local observer image ID.")
+    run.add_argument("--docker", type=Path, required=True, help="Absolute Docker executable path.")
+    run.add_argument("--socket", type=Path, required=True, help="Local Docker Unix socket.")
+    run.add_argument("--exec", dest="executable", required=True, help="Absolute executable path in the image.")
+    run.add_argument("--arg", action="append", default=[], help="One candidate argument, repeat as needed.")
+    run.add_argument("--timeout", type=int, default=15, help="Candidate start/wait budget in seconds.")
+    run.add_argument("--scratch-bytes", type=int, default=8_388_608, help="Writable scratch byte limit.")
+    run.add_argument("--evidence-dir", type=Path, help="Persist a replayable evidence bundle.")
+
     inspect = commands.add_parser("inspect", help="Read the integrity-checked evidence manifest.")
     replay = commands.add_parser("replay", help="Re-run checks against stored state snapshots.")
     revoke = commands.add_parser("revoke", help="Append an operator revocation for a stored run.")
     revoke.add_argument("--reason", required=True)
-    for command in (inspect, replay, revoke):
+    attest = commands.add_parser("attest", help="Sign the exact identity of a replayed evidence run.")
+    attest.add_argument("--private-key", type=Path, required=True)
+    replay_attested = commands.add_parser("replay-attested", help="Authenticate the signer and replay a run.")
+    replay_attested.add_argument("--attestation", type=Path, required=True)
+    replay_attested.add_argument("--public-key", type=Path, required=True)
+    for command in (inspect, replay, revoke, attest, replay_attested):
         command.add_argument("--evidence-dir", type=Path, required=True)
         command.add_argument("run_id", type=_run_id)
 
@@ -69,9 +87,9 @@ def _error(code: str, error: Exception, *, inconclusive: bool = False) -> int:
     return _EXIT_CODES["INCONCLUSIVE"] if inconclusive else _INVALID_INVOCATION
 
 
-def _validate_store_location(store: Path, before: Path, after: Path) -> None:
+def _validate_store_location(store: Path, *observed_roots: Path) -> None:
     destination = store.resolve()
-    for observed in (before.resolve(), after.resolve()):
+    for observed in (root.resolve() for root in observed_roots):
         if destination.is_relative_to(observed):
             raise VerifyAnythingError("the evidence store must be outside the observed directories")
         # Existing ancestors can also refer to the observed directory by a filesystem alias.
@@ -96,17 +114,40 @@ def main(argv: list[str] | None = None) -> int:
             return _INVALID_INVOCATION
         return 0
 
+    if args.command in {"attest", "replay-attested"}:
+        from .signing import (
+            EvidenceAttestation, _MAX_PEM_BYTES, _read_small_file, attest_evidence,
+            replay_attested_evidence,
+        )
+
+        try:
+            store = EvidenceStore(args.evidence_dir)
+            if args.command == "attest":
+                private_key = _read_small_file(args.private_key, _MAX_PEM_BYTES, "private key")
+                _emit(attest_evidence(store, args.run_id, private_key_pem=private_key).to_dict())
+                return 0
+            attestation = EvidenceAttestation.load(args.attestation)
+            public_key = _read_small_file(args.public_key, _MAX_PEM_BYTES, "public key")
+            result = replay_attested_evidence(
+                store, args.run_id, attestation=attestation, trusted_public_key_pem=public_key,
+            )
+        except VerifyAnythingError as error:
+            return _error("ATTESTATION_UNAVAILABLE", error, inconclusive=True)
+        payload = result.to_dict()
+        payload["authentication"] = {
+            "algorithm": "Ed25519", "key_sha256": attestation.key_sha256,
+            "run_id": attestation.run_id,
+        }
+        _emit(payload)
+        return _EXIT_CODES[result.verdict]
+
     if args.command in {"inspect", "replay", "revoke"}:
         if args.command == "revoke" and (not args.reason.strip() or len(args.reason) > 1024):
             return _error("INVALID_REASON", ValueError("Supply a reason of 1–1024 characters."))
         try:
             store = EvidenceStore(args.evidence_dir)
             if args.command == "inspect":
-                _emit({
-                    "run_id": args.run_id,
-                    "manifest": store.read(args.run_id),
-                    "revocation": store.revocation(args.run_id),
-                })
+                _emit(store.inspect(args.run_id))
                 return 0
             if args.command == "revoke":
                 _emit(store.revoke(args.run_id, args.reason))
@@ -128,12 +169,26 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.evidence_dir is not None:
         try:
-            _validate_store_location(args.evidence_dir, args.before, args.after)
+            observed_roots = (args.before, args.after) if args.command == "verify" else (args.before,)
+            _validate_store_location(args.evidence_dir, *observed_roots)
         except (VerifyAnythingError, OSError, RuntimeError) as error:
             return _error("INVALID_EVIDENCE_DIRECTORY", error)
 
+    candidate = None
+    if args.command == "run":
+        try:
+            candidate = DockerCandidate(
+                image=args.image, observer_image=args.observer_image, docker=args.docker,
+                socket=args.socket, argv=(args.executable, *args.arg),
+                timeout_seconds=args.timeout, scratch_bytes=args.scratch_bytes,
+            )
+        except VerifyAnythingError as error:
+            return _error("INVALID_RUN_CONFIGURATION", error)
     try:
-        result = verify(contract, before=args.before, after=args.after)
+        if candidate is None:
+            result = verify(contract, before=args.before, after=args.after)
+        else:
+            result = verify_candidate(contract, before=args.before, candidate=candidate)
     except (VerifyAnythingError, OSError) as error:
         return _error("VERIFICATION_UNAVAILABLE", error, inconclusive=True)
     payload = result.to_dict()

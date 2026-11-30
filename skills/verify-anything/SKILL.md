@@ -11,4 +11,8 @@ description: Verify a local software artifact, structured data export, or filesy
 4. Read `verdict`. Exit 0 means accepted, 1 means rejected, 2 means inconclusive, and 3 means invalid invocation. Report the mandatory check results, run ID, and any observation or evidence error.
 5. Use `verify-anything inspect RUN_ID --evidence-dir STORE` to retrieve the manifest and current revocation state. Use `verify-anything replay RUN_ID --evidence-dir STORE` to recompute the verdict with the stored snapshots.
 
+With explicit authority to execute the candidate, use `verify-anything run` with reviewer-configured local Docker, exact candidate and trusted observer image IDs, and explicit argv. Report execution failure, incomplete capture, or unconfirmed cleanup as inconclusive. Follow the local candidate runner guide for input and output layout.
+
+Use `verify-anything replay-attested` when signer identity is required. Pin the expected run ID and trusted public key independently of the bundle. Keep signer private keys under operator control and evaluate current revocation policy separately from signature validity.
+
 Contract changes belong to the evaluator owner. Keep protected cases and oracle data outside the producer workspace. Use the organization's evidence access controls when sharing a run ID or manifest.

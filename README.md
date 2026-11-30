@@ -2,7 +2,7 @@
 
 Verify Anything evaluates an independently owned contract against observed local state. It returns **ACCEPTED**, **REJECTED**, or **INCONCLUSIVE**, with a reason for each check and an optional evidence bundle that another operator can replay.
 
-The alpha covers local software configuration and output, JSON and CSV transformations, and filesystem changes. It works offline with Python 3.11+ on macOS and Linux. The core CLI and SDK have no runtime dependencies. Reviewers can add trusted Python checkers or explicitly register a shell checker backed by a local Docker runtime.
+The alpha covers local software configuration and output, JSON and CSV transformations, and filesystem changes. It works offline with Python 3.11+ on macOS and Linux. The core CLI and SDK have no runtime dependencies. Reviewers can register trusted Python checkers, use an explicit local Docker runner, and exchange signed evidence with another operator.
 
 ## Quick start
 
@@ -59,6 +59,8 @@ The reviewer controls the contract, initial state and verifier runtime. Snapshot
 
 Integrations that control the producer lifecycle can use `VerificationSession` to capture one staged directory before and after an operation. The session records both observation boundaries and detects replacement of the observed root. See [session usage](docs/CONTRACTS.md#observing-an-operation).
 
+To try authenticated replay, install `.[signing]` and run `python examples/attested_replay.py`. The example creates a synthetic CSV receipt, signs its exact identity, copies the bundle to a separate reviewer store, then replays it with a pinned public key.
+
 ## Reference
 
 - [Contract format and checker adapters](docs/CONTRACTS.md)
@@ -66,6 +68,9 @@ Integrations that control the producer lifecycle can use `VerificationSession` t
 - [Threat model and operating boundaries](docs/THREAT_MODEL.md)
 - [Upstream research](docs/UPSTREAM_RESEARCH.md)
 - [Development benchmark](docs/BENCHMARK.md)
+- [Docker candidate runner](docs/RUNNER.md)
+- [Signed evidence](docs/ATTESTATIONS.md)
+- [Private reviewer kit](docs/REVIEWER.md)
 - [Acceptance criteria and release status](docs/ACCEPTANCE.md)
 - [Example contracts and replay](examples/README.md)
 - [Agent skill](skills/verify-anything/SKILL.md)

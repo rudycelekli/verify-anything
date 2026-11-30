@@ -57,11 +57,7 @@ def create_server(evidence_dir: Path) -> MCPServer:
         """Read the integrity-checked manifest and current revocation for a run ID."""
         validate_run_id(run_id)
         try:
-            return request(lambda: {
-                "run_id": run_id,
-                "manifest": store.read(run_id),
-                "revocation": store.revocation(run_id),
-            })
+            return request(lambda: store.inspect(run_id))
         except (VerifyAnythingError, OSError):
             raise ToolError("The evidence manifest is unavailable or failed integrity checks.") from None
 

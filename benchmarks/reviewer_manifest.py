@@ -1,0 +1,273 @@
+"""Private manifest format, input binding and known-development overlap checks."""
+
+from datetime import datetime, timezone
+from functools import lru_cache
+import os
+from pathlib import Path, PurePosixPath
+import stat
+
+from verify_anything import Contract, VerifyAnythingError, __version__
+from verify_anything.common import digest, fields, read_json, relative_path, sha256, token
+from verify_anything.contract import MAX_CONTRACT_BYTES, snapshot_limits
+from verify_anything.snapshot import Entry, Snapshot, capture
+
+from .corpus import generate_cases
+from .run import canonical
+from .workflow_run import parent_directories
+from .workflows import workflows
+
+
+SCHEMA = 1
+CLASSES = ("synthetic-validation", "reviewer-held")
+LABELS = ("ACCEPTED", "REJECTED", "INCONCLUSIVE")
+FAMILIES = ("software", "data", "filesystem")
+RISKS = ("low", "medium", "high", "critical")
+IDENTIFIERS = ("suite_id", "suite_version", "reviewer")
+RATE_GATES = (
+    "maximum_false_acceptance", "maximum_false_rejection", "minimum_conclusive_coverage",
+    "minimum_valid_acceptance_recall", "minimum_unverifiable_abstention",
+)
+COUNT_GATES = (
+    "minimum_known_invalid", "minimum_known_valid", "minimum_unverifiable", "minimum_critical_invalid",
+)
+UPPER_GATE = "maximum_false_acceptance_upper95"
+MANIFEST_FIELDS = (
+    "schema_version", *IDENTIFIERS, "classification", "independence", "thresholds", "cases",
+)
+CASE_FIELDS = ("id", "group", "family", "risk", "expected", "contract", "before", "after")
+REFERENCES = ("contract", "before", "after")
+MAX_PRIVATE_DOCUMENT_BYTES = 32 * 1024 * 1024
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+
+
+def require(condition, message: str) -> None:
+    if not condition:
+        raise VerifyAnythingError(message)
+
+
+def private_root(path: str | Path) -> Path:
+    root = Path(path).resolve(strict=True)
+    metadata = root.stat()
+    require(
+        stat.S_ISDIR(metadata.st_mode) and metadata.st_uid == os.getuid()
+        and not (metadata.st_mode & 0o077),
+        "review root must be a directory owned by the invoking user with private permissions",
+    )
+    return root
+
+
+def require_untracked_root(root: Path) -> None:
+    repo = Path(__file__).resolve().parents[1]
+    require(not root.is_relative_to(repo), "reviewer-held root must be outside this source checkout")
+    require(
+        not any((path / ".git").exists() for path in (root, *root.parents)),
+        "reviewer-held root must be outside Git worktrees",
+    )
+
+
+def private_path(root: Path, name: str, *, input_path: bool = False) -> Path:
+    path = relative_path(name)
+    components = path.split("/")
+    if input_path:
+        require(components[0] == "inputs" and len(components) > 1, "case references must be below inputs/")
+    else:
+        require(components[0] != "inputs", "review documents and evidence must be separate from inputs/")
+    current = root
+    for part in components:
+        current /= part
+        require(not current.is_symlink(), "review paths must not contain symbolic links")
+    return current
+
+
+def read_bytes(path: Path, maximum: int = MAX_PRIVATE_DOCUMENT_BYTES) -> bytes:
+    flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
+    with os.fdopen(os.open(path, flags), "rb") as handle:
+        metadata = os.fstat(handle.fileno())
+        require(
+            stat.S_ISREG(metadata.st_mode) and metadata.st_nlink == 1 and metadata.st_size <= maximum,
+            "review resource must be a bounded regular file with a single link",
+        )
+        data = handle.read(maximum + 1)
+        finished = os.fstat(handle.fileno())
+        require(
+            len(data) == metadata.st_size and metadata.st_mtime_ns == finished.st_mtime_ns
+            and metadata.st_ctime_ns == finished.st_ctime_ns and metadata.st_size == finished.st_size,
+            "review resource changed while reading",
+        )
+    return data
+
+
+def write_document(path: Path, document: dict) -> str:
+    data = canonical(document)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+    with os.fdopen(os.open(path, flags, 0o600), "wb") as handle:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+    return sha256(data)
+
+
+def _thresholds(value) -> None:
+    fields(value, (*RATE_GATES, *COUNT_GATES, UPPER_GATE))
+    for name in (*RATE_GATES, UPPER_GATE):
+        threshold = value[name]
+        if name == UPPER_GATE and threshold is None:
+            continue
+        require(type(threshold) in (int, float) and 0 <= threshold <= 1, f"invalid threshold {name}")
+    for name in COUNT_GATES:
+        require(type(value[name]) is int and value[name] > 0, f"invalid threshold {name}")
+
+
+def _path_name(case: dict, reference: str, *, frozen: bool) -> str:
+    value = case[reference]
+    if frozen:
+        required = (
+            ("path", "sha256", "raw_sha256", "rules_sha256")
+            if reference == "contract" else ("path", "sha256")
+        )
+        fields(value, required)
+        require(bool(digest(value["sha256"])), "invalid case digest")
+        if reference == "contract":
+            require(bool(digest(value["rules_sha256"])), "invalid contract rules digest")
+            require(bool(digest(value["raw_sha256"])), "invalid raw contract digest")
+        value = value["path"]
+    value = relative_path(value)
+    require(value.startswith("inputs/"), "case references must be below inputs/")
+    return value
+
+
+def _validate(raw: dict, *, frozen: bool) -> None:
+    fields(raw, (*MANIFEST_FIELDS, "engine_version", "frozen_at") if frozen else MANIFEST_FIELDS)
+    require(type(raw["schema_version"]) is int and raw["schema_version"] == SCHEMA, "unsupported review schema")
+    require(all(token(raw[name]) for name in IDENTIFIERS), "invalid suite or reviewer identity")
+    require(raw["classification"] in CLASSES, "invalid review classification")
+    require(raw["independence"] in ("clustered", "independent-cases"), "invalid independence declaration")
+    _thresholds(raw["thresholds"])
+    if frozen:
+        require(raw["engine_version"] == __version__, "review manifest engine version differs from runtime")
+        timestamp = raw["frozen_at"]
+        require(type(timestamp) is str, "invalid freeze timestamp")
+        instant = datetime.fromisoformat(timestamp)
+        require(
+            instant.tzinfo is not None and instant.utcoffset().total_seconds() == 0,
+            "invalid UTC freeze timestamp",
+        )
+    cases = raw["cases"]
+    require(type(cases) is list and bool(cases), "review manifest requires at least one case")
+    identifiers = set()
+    pin_sets = set()
+    for case in cases:
+        fields(case, CASE_FIELDS)
+        require(token(case["id"]) and token(case["group"]), "invalid case ID or group")
+        require(case["id"] not in identifiers, "duplicate case ID")
+        identifiers.add(case["id"])
+        require(case["family"] in FAMILIES and case["risk"] in RISKS, "invalid case family or risk")
+        require(case["expected"] in LABELS, "invalid expected label")
+        paths = [_path_name(case, name, frozen=frozen) for name in REFERENCES]
+        require(len(set(paths)) == len(paths), "case references must use distinct paths")
+        if frozen:
+            pins = (case["contract"]["rules_sha256"], case["before"]["sha256"], case["after"]["sha256"])
+            require(pins not in pin_sets, "duplicate contract and snapshot combination")
+            pin_sets.add(pins)
+
+
+def rules_sha256(declaration: dict) -> str:
+    # Catch public contract reuse even when its public identifier or version was renamed.
+    return sha256(canonical({key: value for key, value in declaration.items() if key not in ("id", "version")}))
+
+
+def _generated_snapshot(files: dict, directories: tuple[str, ...]) -> str:
+    directory_names = set(directories)
+    for name in files:
+        directory_names.update(str(parent) for parent in PurePosixPath(name).parents if str(parent) != ".")
+    observed = {name: Entry(0o755, None) for name in directory_names}
+    observed.update({name: Entry(0o644, content) for name, content in files.items()})
+    return Snapshot(observed).sha256
+
+
+@lru_cache(maxsize=1)
+def development_sources() -> tuple[set[str], set[str], set[tuple[str, str]]]:
+    ids, rules, snapshots = set(), set(), set()
+    for case in generate_cases():
+        ids.update((case.id, case.template, case.contract["id"]))
+        rules.add(rules_sha256(case.contract))
+        snapshots.add(tuple(_generated_snapshot(files, case.directories) for files in (case.before, case.after)))
+    for workflow in workflows():
+        ids.add(workflow.id)
+        rules.add(rules_sha256(workflow.contract()))
+        directories = parent_directories(workflow)
+        before = _generated_snapshot(workflow.before, directories)
+        for variant in workflow.variants:
+            ids.add(f"{workflow.id}/{variant.id}")
+            snapshots.add((before, _generated_snapshot(variant.after, directories)))
+    return ids, rules, snapshots
+
+
+def exclude_development(case: dict, contract: Contract) -> None:
+    ids, rules, snapshots = development_sources()
+    require(
+        case["id"] not in ids and case["group"] not in ids and contract.to_dict()["id"] not in ids
+        and case["contract"]["rules_sha256"] not in rules
+        and (case["before"]["sha256"], case["after"]["sha256"]) not in snapshots,
+        "reviewer-held cases must exclude known public development inputs and rules",
+    )
+
+
+def bind_case(root: Path, case: dict, *, frozen: bool) -> tuple[Contract, dict, dict]:
+    path_names = {name: _path_name(case, name, frozen=frozen) for name in REFERENCES}
+    paths = {name: private_path(root, path, input_path=True) for name, path in path_names.items()}
+    raw_contract = read_bytes(paths["contract"], MAX_CONTRACT_BYTES)
+    contract = Contract.from_dict(read_json(raw_contract))
+    contract.validate()  # Built-ins only.
+    declaration = contract.to_dict()
+    require(
+        (case["family"], case["risk"]) == (declaration["family"], declaration["risk"]),
+        "case family or risk differs from its contract",
+    )
+    limits = snapshot_limits(declaration)
+    bound = {
+        "contract": {
+            "path": path_names["contract"], "sha256": contract.sha256,
+            "raw_sha256": sha256(raw_contract), "rules_sha256": rules_sha256(declaration),
+        },
+        **{
+            name: {"path": path_names[name], "sha256": capture(paths[name], limits).sha256}
+            for name in ("before", "after")
+        },
+    }
+    if frozen:
+        require(all(case[name] == bound[name] for name in REFERENCES), "case input differs from frozen digest")
+    return contract, paths, bound
+
+
+def freeze(root: Path, draft: str, destination: str) -> str:
+    raw = read_json(read_bytes(private_path(root, draft)))
+    _validate(raw, frozen=False)
+    protected = raw["classification"] == "reviewer-held"
+    if protected:
+        require_untracked_root(root)
+    cases = []
+    for case in raw["cases"]:
+        contract, _, bound = bind_case(root, case, frozen=False)
+        frozen = {**case, **bound}
+        if protected:
+            exclude_development(frozen, contract)
+        cases.append(frozen)
+    manifest = {**raw, "cases": cases, "frozen_at": now(), "engine_version": __version__}
+    _validate(manifest, frozen=True)
+    return write_document(private_path(root, destination), manifest)
+
+
+def load_frozen(root: Path, manifest: str, expected_sha256: str) -> dict:
+    require(bool(digest(expected_sha256)), "expected manifest SHA-256 must be provided")
+    payload = read_bytes(private_path(root, manifest))
+    require(sha256(payload) == expected_sha256, "frozen manifest digest mismatch")
+    raw = read_json(payload)
+    require(canonical(raw) == payload, "frozen manifest uses an unexpected encoding")
+    _validate(raw, frozen=True)
+    if raw["classification"] == "reviewer-held":
+        require_untracked_root(root)
+    return raw

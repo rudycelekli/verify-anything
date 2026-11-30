@@ -1,0 +1,260 @@
+"""Freeze, observe and score a reviewer-held local evaluation without releasing its labels."""
+
+import argparse
+from datetime import datetime
+from pathlib import Path
+import sys
+
+from verify_anything import Contract, EvidenceStore, verify
+from verify_anything.common import digest, fields, read_json, sha256, token
+
+from .reviewer_manifest import (
+    SCHEMA, UPPER_GATE, bind_case, exclude_development, freeze, load_frozen, now,
+    private_path, private_root, read_bytes, require, rules_sha256, write_document,
+)
+from .run import canonical, summary
+
+METHOD = "reviewer_replayed_verifier"
+BOOTSTRAP_REPLICATES = 1_000
+
+
+def _assert_receipt_binding(result: dict, case: dict) -> None:
+    require(result["contract"]["sha256"] == case["contract"]["sha256"], "receipt contract digest differs")
+    require(
+        (result["contract"]["family"], result["contract"]["risk"]) == (case["family"], case["risk"]),
+        "receipt family or risk differs",
+    )
+    require(
+        result["snapshots"] == {phase: case[phase]["sha256"] for phase in ("before", "after")},
+        "receipt snapshots differ from frozen digests",
+    )
+
+
+def run_cases(
+    root: Path, manifest_path: str, manifest_sha: str, evidence_path: str, index_path: str,
+) -> str:
+    manifest = load_frozen(root, manifest_path, manifest_sha)
+    destination = private_path(root, index_path)
+    store_path = private_path(root, evidence_path)
+    require(not destination.exists(), "receipt index must use a new file")
+    require(not destination.is_relative_to(store_path), "receipt index must be separate from its evidence store")
+    cases = []
+    protected = manifest["classification"] == "reviewer-held"
+    # Complete preflight before creating any run artifacts.
+    for case in manifest["cases"]:
+        contract, paths, _ = bind_case(root, case, frozen=True)
+        if protected:
+            exclude_development(case, contract)
+        cases.append((case, contract, paths))
+
+    store_path.mkdir(mode=0o700)
+    store = EvidenceStore(store_path)
+    receipts = []
+    for case, contract, paths in cases:
+        result = verify(contract, before=paths["before"], after=paths["after"])
+        _assert_receipt_binding(result.to_dict(), case)
+        receipts.append({"id": case["id"], "evidence_sha256": store.write(result)})
+    return write_document(destination, {
+        "schema_version": SCHEMA, "manifest_sha256": manifest_sha, "cases": receipts,
+    })
+
+
+def _load_index(root: Path, path: str, expected_sha: str, manifest_sha: str, cases: list[dict]) -> dict:
+    require(bool(digest(expected_sha)), "expected receipt-index SHA-256 must be provided")
+    raw = read_bytes(private_path(root, path))
+    require(sha256(raw) == expected_sha, "receipt index digest mismatch")
+    index = read_json(raw)
+    require(canonical(index) == raw, "receipt index uses an unexpected encoding")
+    fields(index, ("schema_version", "manifest_sha256", "cases"))
+    require(type(index["schema_version"]) is int and index["schema_version"] == SCHEMA, "bad receipt schema")
+    require(index["manifest_sha256"] == manifest_sha, "receipt index refers to a different manifest")
+    require(type(index["cases"]) is list, "receipt index cases must be a list")
+    result: dict[str, str] = {}
+    used_evidence: set[str] = set()
+    for reference in index["cases"]:
+        fields(reference, ("id", "evidence_sha256"))
+        name, address = reference["id"], reference["evidence_sha256"]
+        require(token(name) and digest(address), "invalid receipt index entry")
+        require(name not in result, "duplicate case receipt")
+        require(address not in used_evidence, "duplicated evidence receipt")
+        result[name] = address
+        used_evidence.add(address)
+    require(result.keys() == {case["id"] for case in cases}, "receipt index case set differs from frozen manifest")
+    return result
+
+
+def _replay_rows(manifest: dict, index: dict, store: EvidenceStore) -> tuple[list[dict], dict]:
+    rows, environments = [], {}
+    protected = manifest["classification"] == "reviewer-held"
+    frozen_at = datetime.fromisoformat(manifest["frozen_at"])
+    execution_ids: set[str] = set()
+    for case in manifest["cases"]:
+        address = index[case["id"]]
+        bundle = store.read(address)
+        original = bundle["result"]
+        _assert_receipt_binding(original, case)
+        declaration = bundle["contract"]
+        require(rules_sha256(declaration) == case["contract"]["rules_sha256"], "receipt rules digest differs")
+        if protected:
+            exclude_development(case, Contract.from_dict(declaration))
+        require(
+            original["provenance"]["engine"] == manifest["engine_version"],
+            "receipt engine version differs from frozen manifest",
+        )
+        started = datetime.fromisoformat(original["started_at"])
+        finished = datetime.fromisoformat(original["finished_at"])
+        require(frozen_at <= started <= finished, "receipt timestamps precede freeze or violate run ordering")
+        require(original["execution_id"] not in execution_ids, "duplicate execution identity")
+        replayed = store.replay(address)  # Recomputes built-ins and consults the evidence revocation ledger.
+        execution_ids.add(original["execution_id"])
+        environments[original["environment_sha256"]] = original["environment"]
+        rows.append({
+            "id": case["id"], "group": case["group"], "template": case["group"],
+            "family": case["family"], "risk": case["risk"],
+            "expected": case["expected"], "evidence_sha256": address,
+            "execution_id": original["execution_id"],
+            "environment_sha256": original["environment_sha256"],
+            "methods": {METHOD: {"verdict": replayed.verdict.value, "elapsed_ns": original["timing_ns"]["total"]}},
+        })
+    return rows, environments
+
+
+def _gate(value, comparison: str, threshold, *, observations=None, detail=None) -> dict:
+    passed = False
+    if value is not None:
+        passed = value >= threshold if comparison == ">=" else value <= threshold
+    return {
+        "status": "NOT_EVALUABLE" if value is None else "PASS" if passed else "FAIL",
+        "value": value, "comparison": comparison, "threshold": threshold,
+        "observations": observations, "detail": detail,
+    }
+
+
+def _thresholds_report(manifest: dict, matrix: dict, rows: list[dict]) -> dict:
+    thresholds = manifest["thresholds"]
+    rates = matrix["rates"]
+    contracts = {
+        "maximum_false_acceptance": ("false_acceptance", "<="),
+        "maximum_false_rejection": ("false_rejection", "<="),
+        "minimum_conclusive_coverage": ("conclusive_coverage", ">="),
+        "minimum_valid_acceptance_recall": ("valid_acceptance_recall", ">="),
+        "minimum_unverifiable_abstention": ("unverifiable_abstention", ">="),
+    }
+    gates = {
+        name: _gate(rates[metric]["rate"], comparison, thresholds[name], observations=rates[metric]["observations"])
+        for name, (metric, comparison) in contracts.items()
+    }
+    invalid = [row for row in rows if row["expected"] == "REJECTED"]
+    critical_invalid = sum(row["risk"] == "critical" for row in invalid)
+    counts = {
+        "minimum_known_invalid": len(invalid),
+        "minimum_known_valid": rates["false_rejection"]["observations"],
+        "minimum_unverifiable": rates["unverifiable_abstention"]["observations"],
+        "minimum_critical_invalid": critical_invalid,
+    }
+    gates.update({
+        name: _gate(count, ">=", thresholds[name], observations=count) for name, count in counts.items()
+    })
+    gates["zero_critical_false_acceptance"] = _gate(
+        matrix["critical_invalid_accepted"] if critical_invalid else None, "<=", 0, observations=critical_invalid,
+    )
+    unknown = counts["minimum_unverifiable"]
+    gates["zero_unverifiable_acceptance"] = _gate(
+        matrix["unverifiable_accepted"] if unknown else None, "<=", 0, observations=unknown,
+    )
+    maximum_upper = thresholds[UPPER_GATE]
+    if maximum_upper is not None:
+        independent_groups = len(invalid) == len({row["template"] for row in invalid})
+        eligible = manifest["independence"] == "independent-cases" and independent_groups
+        diagnostic = rates["false_acceptance"]["exact_binomial_if_cases_were_independent"]
+        value = diagnostic["upper_one_sided_95"] if eligible and diagnostic else None
+        gates[UPPER_GATE] = _gate(
+            value, "<=", maximum_upper, observations=len(invalid),
+            detail="Conditional on independently sampled invalid cases and distinct recorded groups",
+        )
+    return gates
+
+
+def score(
+    root: Path, manifest_path: str, manifest_sha: str, evidence_path: str,
+    index_path: str, index_sha: str, report_path: str,
+) -> dict:
+    manifest = load_frozen(root, manifest_path, manifest_sha)
+    index = _load_index(root, index_path, index_sha, manifest_sha, manifest["cases"])
+    output = private_path(root, report_path)
+    require(not output.exists(), "review report must use a new file")
+    store = EvidenceStore(private_path(root, evidence_path))
+    rows, environments = _replay_rows(manifest, index, store)
+
+    def describe(records):
+        return summary(records, METHOD, bootstrap=BOOTSTRAP_REPLICATES, diagnostics=True)
+
+    matrix = describe(rows)
+    gates = _thresholds_report(manifest, matrix, rows)
+    report = {
+        "schema_version": SCHEMA, "manifest_sha256": manifest_sha, "receipt_index_sha256": index_sha,
+        "suite_id": manifest["suite_id"], "suite_version": manifest["suite_version"],
+        "classification": manifest["classification"], "reviewer": manifest["reviewer"],
+        "engine_version": manifest["engine_version"], "frozen_at": manifest["frozen_at"], "scored_at": now(),
+        "evidence_environments": environments, "case_count": len(rows),
+        "aggregate": matrix, "gates": gates,
+        "by_family": {
+            family: describe([row for row in rows if row["family"] == family])
+            for family in sorted({row["family"] for row in rows})
+        },
+        "by_risk": {
+            risk: describe([row for row in rows if row["risk"] == risk])
+            for risk in sorted({row["risk"] for row in rows})
+        },
+        "thresholds_met": all(gate["status"] == "PASS" for gate in gates.values()),
+        "release_qualified": False,
+        "limitations": [
+            "Private labels, provenance and statistical independence remain reviewer attestations",
+            "Cluster intervals are descriptive; exact intervals assume independent sampling",
+            "Intake and replay cover this frozen case set and built-in data checks",
+            "Independent sign-off and all remaining release gates require review outside this report",
+        ],
+        "observations": rows,
+    }
+    return {
+        "report_sha256": write_document(output, report),
+        "thresholds_met": report["thresholds_met"], "release_qualified": False,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", required=True, type=Path, help="private directory owned by the reviewer")
+    commands = parser.add_subparsers(dest="action", required=True)
+    freeze_parser = commands.add_parser("freeze", help="validate and bind a reviewer-authored draft")
+    freeze_parser.add_argument("--draft", required=True)
+    freeze_parser.add_argument("--out", required=True)
+    for action in ("run", "score"):
+        command = commands.add_parser(action)
+        command.add_argument("--manifest", required=True)
+        command.add_argument("--manifest-sha256", required=True)
+        command.add_argument("--evidence", required=True)
+        command.add_argument("--index", required=True)
+        if action == "score":
+            command.add_argument("--index-sha256", required=True)
+            command.add_argument("--out", required=True)
+    args = parser.parse_args()
+    try:
+        root = private_root(args.root)
+        if args.action == "freeze":
+            print(f"manifest_sha256={freeze(root, args.draft, args.out)}")
+            return 0
+        common = (root, args.manifest, args.manifest_sha256, args.evidence, args.index)
+        if args.action == "run":
+            print(f"receipt_index_sha256={run_cases(*common)}")
+            return 0
+        outcome = score(*common, args.index_sha256, args.out)
+        sys.stdout.write(canonical(outcome).decode())
+        return 0 if outcome["thresholds_met"] else 1
+    except (OSError, ValueError) as exc:
+        print(f"reviewer: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

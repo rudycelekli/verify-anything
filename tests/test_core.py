@@ -264,6 +264,14 @@ class VerificationTests(unittest.TestCase):
         self.assertIs(result.verdict, Verdict.INCONCLUSIVE)
         self.assertIn("after_observation_incomplete", result.issues)
 
+    def test_context_manager_closes_abandoned_session(self):
+        contract = Contract.from_dict(document(declaration("exists", {"path": "out"})))
+        with VerificationSession(contract, directory=self.after) as session:
+            self.assertTrue(session.ready)
+        session.close()
+        with self.assertRaisesRegex(VerifyAnythingError, "already finished"):
+            session.finish()
+
     def test_no_follow_and_bounded_observation(self):
         external = self.root / "outside"
         external.write_text("example")
@@ -368,6 +376,23 @@ class EvidenceTests(unittest.TestCase):
             self.store.replay(run_id)
         with self.assertRaises(VerifyAnythingError):
             self.store.revoke(run_id, "duplicate")
+
+    def test_replay_checks_policy_on_the_root_opened_for_that_run(self):
+        from verify_anything.evidence import _replay
+
+        run_id = self.store.write(self.result)
+        moved = self.root / "original-store"
+
+        def observe(*args, **kwargs):
+            result = _replay(*args, **kwargs)
+            self.store.path.rename(moved)
+            self.store.path.mkdir()
+            EvidenceStore(moved).revoke(run_id, "policy update in original store")
+            return result
+
+        with patch("verify_anything.evidence._replay", side_effect=observe):
+            with self.assertRaisesRegex(VerifyAnythingError, "revoked"):
+                self.store.replay(run_id)
 
     def test_root_directory_is_synced_before_first_revocation(self):
         run_id = self.store.write(self.result)

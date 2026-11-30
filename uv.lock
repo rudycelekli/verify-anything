@@ -773,14 +773,20 @@ wheels = [
 
 [[package]]
 name = "verify-anything"
-version = "0.1.0a3"
+version = "0.1.0a4"
 source = { editable = "." }
 
 [package.optional-dependencies]
 mcp = [
     { name = "mcp" },
 ]
+signing = [
+    { name = "cryptography" },
+]
 
 [package.metadata]
-requires-dist = [{ name = "mcp", marker = "extra == 'mcp'", specifier = "==2.3.0" }]
-provides-extras = ["mcp"]
+requires-dist = [
+    { name = "cryptography", marker = "extra == 'signing'", specifier = "==50.0.2" },
+    { name = "mcp", marker = "extra == 'mcp'", specifier = "==2.3.0" },
+]
+provides-extras = ["mcp", "signing"]

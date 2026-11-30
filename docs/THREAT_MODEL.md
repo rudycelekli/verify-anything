@@ -4,7 +4,7 @@
 
 The contract author owns intent. The verifier operator owns the contract, candidate intake, initial observation, checker registry, execution environment and evidence store. An independent reviewer owns protected cases and release promotion. Producer messages and reports are untrusted inputs.
 
-The core reads candidate snapshots as data. It does not import candidate Python, source candidate scripts, read candidate-supplied environment variables or call services. A trusted Python checker runs with verifier privileges. Its author and dependencies are part of the verifier's trusted code. A reviewer-registered shell checker runs inside an explicitly configured local Docker runtime with a fixed script and exact image ID. The contract cannot select an image, runtime socket, script, arguments, environment or mounts.
+The core reads candidate snapshots as data. A trusted Python checker runs with verifier privileges. Its author and dependencies are part of the verifier's trusted code. The optional Docker candidate runner and reviewer-registered shell adapter run only with explicit operator configuration. The contract cannot select an image, runtime socket, script, arguments, environment or mounts.
 
 ## Observation boundaries
 
@@ -18,13 +18,13 @@ Every requested bundle uses an address derived from the full canonical manifest,
 
 The store is operator-owned local storage. A new store is created with owner-only permissions. Existing directories remain subject to operator access control. Raw bytes and paths are stored as observed, without automatic redaction. Prepare a sanitized staging set before verification when required. A manifest may expose contract values and relative names. Keep MCP scoped to a dedicated store and give its process a read-only OS view where possible.
 
-Successful atomic writes publish a complete directory. The CLI reports inconclusive if requested persistence fails. A well-formed manifest can be retained for incomplete observations. The store has append-once per-run revocation and supports re-verification with a corrected contract into a new bundle. Revocation is local to the operator's store and does not propagate to copied bundles. Centralized transparency, signer identity and multi-tenant access policy remain release qualification work.
+Successful atomic writes publish a complete directory. The CLI reports inconclusive if requested persistence fails. A well-formed manifest can be retained for incomplete observations. The store has append-once per-run revocation and supports re-verification with a corrected contract into a new bundle. Revocation is local to the operator's store and does not propagate to copied bundles. A detached signature authenticates a run under an explicitly trusted public key. Centralized transparency, policy freshness, and multi-tenant access remain release qualification work. [Signed evidence](ATTESTATIONS.md)
 
 A process exit before atomic publication can leave a private staging directory. Its contents cannot be opened by run ID. Store operators should account for orphaned staging space when planning retention. A process exit following successful rename can leave a complete bundle that is readable even though the caller received no completion response. Process-exit tests exercise these cases separately from host power-loss behavior.
 
 ## Isolation qualification
 
-The shell adapter uses a non-root UID, read-only staged mounts and root filesystem, no network, dropped capabilities, no privilege escalation, bounded CPU and memory, process limits, disabled Docker logs and explicit cleanup. The Docker API is privileged and must remain under verifier operator control. Candidate execution, tenant segmentation, protected corpora, hostile-runtime qualification and distributed release attestations require separate qualification before a release gate can pass.
+The shell adapter uses a non-root UID, read-only staged mounts and root filesystem, no network, dropped capabilities, no privilege escalation, bounded CPU and memory, process limits, disabled Docker logs and explicit cleanup. The candidate runner adds bounded writable scratch space and observes the final state through a separately pinned observer. The Docker API is privileged and must remain under verifier operator control. Tenant segmentation, hostile-runtime qualification, protected corpora and independently governed release attestations require additional evidence before promotion. [Candidate runner](RUNNER.md)
 
 ## Change control
 

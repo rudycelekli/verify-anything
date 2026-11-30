@@ -1,0 +1,254 @@
+"""Synthetic validation of private manifest binding, evidence scoring and release limits."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from verify_anything import Contract, EvidenceStore, VerifyAnythingError, verify
+from verify_anything.common import read_json
+
+from benchmarks.corpus import generate_cases
+from benchmarks.reviewer import run_cases, score
+from benchmarks.reviewer_manifest import freeze, private_root, write_document
+from benchmarks.run import write_tree
+
+
+def thresholds(*, upper=None) -> dict:
+    return {
+        "maximum_false_acceptance": 0.02, "maximum_false_rejection": 0.10,
+        "minimum_conclusive_coverage": 0.85, "minimum_valid_acceptance_recall": 0.85,
+        "minimum_unverifiable_abstention": 0.95,
+        "minimum_known_invalid": 1, "minimum_known_valid": 1,
+        "minimum_unverifiable": 1, "minimum_critical_invalid": 1,
+        "maximum_false_acceptance_upper95": upper,
+    }
+
+
+def make_case(root: Path, name: str, expected: str, final: bytes, *, proof=True, family="software",
+              risk="critical", declaration=None, before=None, after=None, directories=()) -> dict:
+    folder = root / "inputs" / name
+    folder.mkdir(parents=True)
+    if declaration is None:
+        declaration = {
+            "schema_version": 1, "id": f"synthetic-review-{name}", "version": "1.0.0",
+            "family": family, "risk": risk, "allowed_changes": ["result.txt", "proof.txt"],
+            "evidence": {"required_paths": ["proof.txt"]},
+            "checks": [{
+                "id": "marker", "type": "text_contains", "mandatory": True,
+                "params": {"path": "result.txt", "text": "required marker"},
+            }],
+        }
+    write_document(folder / "contract.json", declaration)
+    prior = {"result.txt": b"initial fixture"} if before is None else before
+    candidate = {"result.txt": final} if after is None else after
+    if after is None and proof:
+        candidate["proof.txt"] = b"local synthetic evidence"
+    write_tree(folder / "before", prior, directories)
+    write_tree(folder / "after", candidate, directories)
+    return {
+        "id": name, "group": f"synthetic-family-{name}", "family": family, "risk": risk,
+        "expected": expected,
+        "contract": f"inputs/{name}/contract.json",
+        "before": f"inputs/{name}/before",
+        "after": f"inputs/{name}/after",
+    }
+
+
+def make_draft(root: Path, cases: list, *, classification="synthetic-validation",
+               independence="clustered", design=None) -> None:
+    write_document(root / "draft.json", {
+        "schema_version": 1, "suite_id": "synthetic-example", "suite_version": "1",
+        "reviewer": "synthetic-test", "classification": classification,
+        "independence": independence, "thresholds": design or thresholds(), "cases": cases,
+    })
+
+
+def stage_example(root: Path, *, false_accept=False, classification="synthetic-validation",
+                  independence="clustered", design=None) -> list:
+    cases = [
+        make_case(root, "positive", "ACCEPTED", b"value with required marker", family="software", risk="low"),
+        make_case(root, "negative", "REJECTED", b"required marker" if false_accept else b"incorrect value",
+                  family="filesystem", risk="critical"),
+        make_case(root, "unknown", "INCONCLUSIVE", b"value with required marker", proof=False, family="data",
+                  risk="medium"),
+    ]
+    make_draft(root, cases, classification=classification, independence=independence, design=design)
+    return cases
+
+
+def run_example(root: Path) -> tuple[str, str]:
+    frozen = freeze(root, "draft.json", "manifest.json")
+    index = run_cases(root, "manifest.json", frozen, "evidence", "receipts.json")
+    return frozen, index
+
+
+class ReviewerKitTests(unittest.TestCase):
+    def test_freeze_run_and_standalone_replay_preserve_all_expected_labels(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            frozen, index = run_example(root)
+            (root / "inputs").rename(root / "unavailable-inputs")
+            outcome = score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "report.json")
+            report = read_json((root / "report.json").read_bytes())
+            self.assertTrue(outcome["thresholds_met"])
+            self.assertFalse(outcome["release_qualified"])
+            self.assertFalse(report["release_qualified"])
+            self.assertEqual(report["classification"], "synthetic-validation")
+            self.assertEqual(report["case_count"], 3)
+            self.assertEqual(set(report["by_family"]), {"software", "data", "filesystem"})
+            self.assertEqual(set(report["by_risk"]), {"low", "medium", "critical"})
+            self.assertEqual(report["aggregate"]["cluster_bootstrap_descriptive_only"]["clusters"], 3)
+            confusion = report["aggregate"]["confusion"]
+            for verdict in ("ACCEPTED", "REJECTED", "INCONCLUSIVE"):
+                self.assertEqual(confusion[verdict][verdict], 1)
+
+    def test_wrong_manifest_digest_or_changed_input_stops_before_persisting(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            frozen = freeze(root, "draft.json", "manifest.json")
+            with self.assertRaisesRegex(VerifyAnythingError, "manifest digest"):
+                run_cases(root, "manifest.json", "0" * 64, "evidence", "receipts.json")
+            altered = root / "inputs" / "negative" / "contract.json"
+            altered.write_bytes(altered.read_bytes() + b"\n")
+            with self.assertRaisesRegex(VerifyAnythingError, "frozen digest"):
+                run_cases(root, "manifest.json", frozen, "evidence", "receipts.json")
+            self.assertFalse((root / "evidence").exists())
+            self.assertFalse((root / "receipts.json").exists())
+
+    def test_missing_extra_duplicate_or_mixed_index_is_rejected(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            frozen, _ = run_example(root)
+            index = read_json((root / "receipts.json").read_bytes())
+            first, second, *_ = index["cases"]
+            cases = index["cases"]
+            altered = (
+                ("missing", {**index, "cases": cases[:-1]}, "case set"),
+                ("extra", {**index, "cases": [*cases, {**first, "id": "extra", "evidence_sha256": "0" * 64}]},
+                 "case set"),
+                ("duplicate", {**index, "cases": [*cases, first]}, "duplicate case"),
+                ("mixed", {**index, "manifest_sha256": "0" * 64}, "different manifest"),
+                ("same-evidence", {**index, "cases": [first, {**second, "evidence_sha256": first["evidence_sha256"]}]},
+                 "duplicated evidence"),
+            )
+            for filename, document, reason in altered:
+                with self.subTest(case=filename):
+                    name = f"{filename}.json"
+                    index_sha = write_document(root / name, document)
+                    with self.assertRaisesRegex(VerifyAnythingError, reason):
+                        score(root, "manifest.json", frozen, "evidence", name, index_sha, "report.json")
+            self.assertFalse((root / "report.json").exists())
+
+    def test_receipts_must_match_frozen_candidate_content(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            frozen, _ = run_example(root)
+            index = read_json((root / "receipts.json").read_bytes())
+            changes = list(index["cases"])
+            changes[0] = changes[0] | {"evidence_sha256": changes[1]["evidence_sha256"]}
+            changes[1] = changes[1] | {"evidence_sha256": index["cases"][0]["evidence_sha256"]}
+            wrong = write_document(root / "wrong.json", {**index, "cases": changes})
+            with self.assertRaisesRegex(VerifyAnythingError, "contract digest"):
+                score(root, "manifest.json", frozen, "evidence", "wrong.json", wrong, "report.json")
+
+    def test_earlier_standalone_receipts_cannot_be_scored_after_freezing(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            cases = stage_example(root)
+            store = EvidenceStore(root / "evidence")
+            receipts = []
+            for case in cases:
+                result = verify(Contract.load(root / case["contract"]),
+                                before=root / case["before"], after=root / case["after"])
+                receipts.append({"id": case["id"], "evidence_sha256": store.write(result)})
+            frozen = freeze(root, "draft.json", "manifest.json")
+            index = write_document(root / "receipts.json", {
+                "schema_version": 1, "manifest_sha256": frozen, "cases": receipts,
+            })
+            with self.assertRaisesRegex(VerifyAnythingError, "precede freeze"):
+                score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "report.json")
+
+    def test_false_acceptance_and_unjustified_exact_gate_block_thresholds(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root, false_accept=True, design=thresholds(upper=0.02))
+            frozen, index = run_example(root)
+            outcome = score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "report.json")
+            report = read_json((root / "report.json").read_bytes())
+            self.assertFalse(outcome["thresholds_met"])
+            self.assertEqual(report["gates"]["maximum_false_acceptance"]["status"], "FAIL")
+            self.assertEqual(report["gates"]["zero_critical_false_acceptance"]["status"], "FAIL")
+            self.assertEqual(report["gates"]["maximum_false_acceptance_upper95"]["status"], "NOT_EVALUABLE")
+
+    def test_zero_events_with_only_one_independent_case_fail_exact_upper_gate(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root, independence="independent-cases", design=thresholds(upper=0.02))
+            frozen, index = run_example(root)
+            outcome = score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "report.json")
+            report = read_json((root / "report.json").read_bytes())
+            gate = report["gates"]["maximum_false_acceptance_upper95"]
+            self.assertFalse(outcome["thresholds_met"])
+            self.assertEqual(gate["status"], "FAIL")
+            self.assertAlmostEqual(gate["value"], 0.95)
+
+    def test_revoked_or_tampered_evidence_blocks_scoring(self):
+        for mode, message in (("revoked", "revoked"), ("tampered", "digest mismatch")):
+            with self.subTest(mode=mode), TemporaryDirectory() as temporary:
+                root = private_root(temporary)
+                stage_example(root)
+                frozen, index = run_example(root)
+                receipts = read_json((root / "receipts.json").read_bytes())
+                address = receipts["cases"][0]["evidence_sha256"]
+                if mode == "revoked":
+                    EvidenceStore(root / "evidence").revoke(address, "synthetic reviewer revocation")
+                else:
+                    resource = next((root / "evidence" / address / "blobs").iterdir())
+                    resource.write_bytes(b"!" * resource.stat().st_size)
+                with self.assertRaisesRegex(VerifyAnythingError, message):
+                    score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "report.json")
+                self.assertFalse((root / "report.json").exists())
+
+    def test_renamed_public_fixture_does_not_qualify_as_reviewer_held(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            public = generate_cases()[0]
+            case = make_case(
+                root, "renamed-public", public.expected, b"",
+                declaration={**public.contract, "id": "renamed-contract", "version": "2"},
+                family=public.contract["family"], risk=public.contract["risk"],
+                before=public.before, after=public.after, directories=public.directories,
+            )
+            make_draft(root, [case], classification="reviewer-held")
+            with self.assertRaisesRegex(VerifyAnythingError, "known public development"):
+                freeze(root, "draft.json", "manifest.json")
+
+    def test_checkers_and_reference_paths_are_bounded(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            cases = stage_example(root)
+            path = root / cases[0]["contract"]
+            contract = read_json(path.read_bytes())
+            check = contract["checks"][0]
+            check["type"] = "custom_checker"
+            path.unlink()
+            write_document(path, contract)
+            with self.assertRaisesRegex(VerifyAnythingError, "unknown checker"):
+                freeze(root, "draft.json", "manifest.json")
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            cases = stage_example(root)
+            target = root / cases[0]["before"]
+            displaced = target.with_name("original")
+            target.rename(displaced)
+            target.symlink_to(displaced, target_is_directory=True)
+            with self.assertRaisesRegex(VerifyAnythingError, "symbolic"):
+                freeze(root, "draft.json", "manifest.json")
+
+
+if __name__ == "__main__":
+    unittest.main()

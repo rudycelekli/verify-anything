@@ -1,0 +1,103 @@
+# Private reviewer evaluation kit
+
+The reviewer kit freezes labeled cases and quantitative thresholds, binds exact local inputs to the evaluation, and scores one complete set of content-addressed evidence receipts. It runs built-in data checks and can replay receipts with the original staging directories absent. The included fixtures validate the kit with synthetic data. Independent protected evaluation and release approval remain open.
+
+## Reviewer custody
+
+Use a reviewer-owned working directory with mode `0700` outside Git worktrees for a `reviewer-held` suite. Keep case labels, frozen manifests, receipt indexes, reports, and the evidence store in that directory. Evidence bundles contain raw snapshots. The producer should receive only the task and inputs they are authorized to see. Keep protected labels, scoring thresholds, and oracle implementation in the reviewer's custody according to the evaluation plan.
+
+Preregister the candidate selection and grouping rules, label adjudication, planned comparisons, acceptance thresholds, and verifier artifact fingerprint before the evaluation. Give independent reviewers separate access to the protected cases and labels. Record adjudication, ambiguous labels, exclusions, and any corrections in the private review record. Freeze again under a new suite version when the case set, labels, thresholds, engine version, or inputs change. Preserve prior manifests, evidence, and failures.
+
+The kit checks observed inputs against public development IDs, exact before-and-after snapshot pairs, and public contract rule fingerprints. A known rule fingerprint stays the same when only a contract ID or version changes. This blocks direct reuse from the packaged development matrices. Reviewers still establish repository, task-template, and underlying-rule separation. Near-duplicates, outside corpora, reviewer independence, confidentiality, and access control require review outside the kit.
+
+## Draft and freeze
+
+A draft uses `schema_version: 1` and includes `suite_id`, `suite_version`, `reviewer`, `classification`, `independence`, `thresholds`, and `cases`. Select `reviewer-held` for a privately administered suite or `synthetic-validation` for a demonstration. Record the reviewer as a stable local identifier. A reviewer identifier and classification are attestations supplied by the suite author.
+
+Each case has a stable `id`, dependence `group`, `family`, `risk`, `expected` label, and three paths under `inputs/`. Use the same group for correlated cases such as alternate implementations of one task rule. Supported families are `software`, `data`, and `filesystem`. Risk values are `low`, `medium`, `high`, and `critical`. Mark valid, invalid, and deliberately unverifiable outcomes `ACCEPTED`, `REJECTED`, and `INCONCLUSIVE` respectively. A known-invalid label stays invalid even if the evaluator abstains. Inputs are quiescent local state snapshots. Provide separate before and after directories even when their captured contents match.
+
+The example below defines one case within a synthetic draft.
+
+```json
+{
+  "id": "archive-state-example",
+  "group": "synthetic-archive-family",
+  "family": "filesystem",
+  "risk": "critical",
+  "expected": "REJECTED",
+  "contract": "inputs/archive-example/contract.json",
+  "before": "inputs/archive-example/before",
+  "after": "inputs/archive-example/after"
+}
+```
+
+The reviewer records all thresholds in the draft, including positive minimum sample counts. The acceptance specification proposes a maximum false acceptance rate of 0.02 for MVP and 0.01 for research v1. The research v1 proposal also calls for a one-sided 95% upper bound of 0.02 and at least 300 protected invalid and 300 protected valid cases. Reviewers set the minimum critical-invalid and unverifiable counts before evaluation. Set `maximum_false_acceptance_upper95` to JSON `null` when the preregistered plan omits that gate. `docs/ACCEPTANCE.md` records the proposed project thresholds and release limits.
+
+```json
+{
+  "maximum_false_acceptance": 0.02,
+  "maximum_false_rejection": 0.10,
+  "minimum_conclusive_coverage": 0.85,
+  "minimum_valid_acceptance_recall": 0.85,
+  "minimum_unverifiable_abstention": 0.95,
+  "minimum_known_invalid": 1,
+  "minimum_known_valid": 1,
+  "minimum_unverifiable": 1,
+  "minimum_critical_invalid": 1,
+  "maximum_false_acceptance_upper95": null
+}
+```
+
+These minimum counts are for the three-case synthetic demonstration. Set counts and rate criteria for the real preregistered study. For an exact false-acceptance upper-bound gate, the scorer requires `independence: "independent-cases"` and distinct groups for the known-invalid rows. Otherwise the gate is `NOT_EVALUABLE`. Use `independence: "clustered"` whenever cases share an underlying task, rule, repository, or source.
+
+Freeze validates the contracts using built-in types; pins the exact original contract file SHA-256 and canonical contract SHA-256; binds before and after snapshot digests; and records UTC freeze time and verifier version. The snapshot profile includes observed file contents, modes, paths, and directory entries. Record the returned manifest SHA-256 contemporaneously in a separate reviewer-controlled log. A digest binds to selected bytes. Clock accuracy and the time at which an independent reviewer adopted the manifest depend on that log.
+
+## Run and score
+
+Operate from the repository root with the package installed or `PYTHONPATH=src`. All command paths other than the private root are relative to that root. The manifest and evidence remain separate from candidate trees. Output files use exclusive creation.
+
+```sh
+python -m benchmarks.reviewer --root "$review_root" freeze \
+  --draft draft.json --out manifest.json
+
+python -m benchmarks.reviewer --root "$review_root" run \
+  --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+  --evidence evidence --index receipts.json
+
+python -m benchmarks.reviewer --root "$review_root" score \
+  --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+  --evidence evidence --index receipts.json --index-sha256 "$index_sha" \
+  --out report.json
+```
+
+Record `manifest_sha` from the separately logged freeze and `index_sha` from the completed run. Before writing the receipt index, `run` preflights every case, verifies the staged trees against the frozen input digests, evaluates the built-in checks, and persists a content-addressed evidence bundle for each case. Contracts cannot select a command runner or Python adapter through this route. Process isolation for a producer's work is managed separately from this data-only evaluation.
+
+For standalone scoring, transfer the whole evidence store, including its revocation state, and the receipt index through the private reviewer channel. The version 1 index contains `schema_version`, `manifest_sha256`, and a `cases` array of case `id` and `evidence_sha256` pairs. Original staged directories are optional during scoring. For each case the scorer replays the evidence manifest and blobs, verifies the original execution followed the freeze, and binds the canonical contract and snapshot identities back to the frozen manifest. Record the origin and custody of supplied evidence separately. Pre-freeze receipts, extra or omitted cases, duplicate identities, changed content, and revoked evidence prevent report creation. Mark interrupted runs as incomplete and preserve their artifacts in the private audit log.
+
+The scorer returns 0 when the preregistered thresholds are met, 1 when any gate fails or cannot be evaluated, and 2 when intake or replay fails. A qualified local exercise has a verified case set and report. Every report leaves `release_qualified` false pending independent adjudication, representative competitor baselines, security and reproducibility checks, and release approval.
+
+## Reading the report
+
+The private report includes a three-label confusion matrix with inconclusive and error columns, aggregate and family/risk slices, and content-addressed evidence references. False acceptance includes every known-invalid case in the denominator, including abstentions. The scorer also reports false rejection, conclusive coverage, valid acceptance recall, and abstention on deliberately unverifiable outcomes. It vetoes any acceptance of a critical invalid or mandatory-evidence-unavailable outcome, regardless of the aggregate false acceptance rate.
+
+Clopper–Pearson intervals in the report are conditional on independent sampling. Distinct group identifiers document the design assumption. The kit uses a deterministic, 1,000-draw group bootstrap as a descriptive diagnostic and retains the group count. A small number of groups or zero observed errors can produce a narrow or degenerate bootstrap interval. Independent reviewer sign-off should justify the sampling assumptions before using the intervals for promotion.
+
+## Synthetic validation
+
+The following commands generate the same three synthetic cases used by the integration tests. They create a separate validation suite with no independent reviewer or protected cases.
+
+```sh
+export PYTHONPATH=src
+review_root=$(mktemp -d)
+python - "$review_root" <<'PY'
+from pathlib import Path
+import sys
+from benchmarks.test_reviewer import stage_example
+
+stage_example(Path(sys.argv[1]))
+PY
+
+python -m unittest benchmarks.test_reviewer -v
+```
+
+Use the freeze, run, and score commands above on the generated root. One accepted, one rejected, and one inconclusive synthetic case exercise the report. Tests also cover altered candidates and receipts, mismatched and incomplete indexes, pre-freeze evidence, public-corpus overlap, and false-acceptance vetoes.

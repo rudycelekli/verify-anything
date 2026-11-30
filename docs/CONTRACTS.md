@@ -43,14 +43,14 @@ If your integration controls the producer lifecycle, use a one-shot session to c
 from verify_anything import Contract, VerificationSession
 
 contract = Contract.load("contract.json")
-session = VerificationSession(contract, directory="reviewer-staged-workspace")
-if session.ready:
-    # Run the separately authorized producer operation and wait for it to finish.
-    run_producer()
-result = session.finish()
+with VerificationSession(contract, directory="reviewer-staged-workspace") as session:
+    if session.ready:
+        # Run the separately authorized producer operation and wait for it to finish.
+        run_producer()
+    result = session.finish()
 ```
 
-The session records the observation timestamps and checks the root identity across both captures. Call `finish()` after the producer has stopped writing. The verifier reports its own work time apart from time spent running the producer. The operation is external to the SDK and belongs to the integration's execution policy.
+The session records the observation timestamps and holds the initial workspace descriptor until it observes the final state or the operator closes the session. Call `finish()` after the producer has stopped writing. The verifier reports its own work time apart from time spent running the producer. Use the integration's execution policy or the explicit [Docker candidate runner](RUNNER.md).
 
 ## Checker extensions
 

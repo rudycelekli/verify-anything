@@ -162,17 +162,38 @@ def _validate_result(result, contract, snapshots):
         raise VerifyAnythingError("evidence environment digest mismatch")
     provenance = result["provenance"]
     session_fields = ("before_observation_finished_at", "after_observation_started_at")
-    fields(provenance, ("observer", "engine"), session_fields)
+    candidate_fields = (
+        "candidate_image", "candidate_observer_image", "candidate_argv_sha256",
+        "candidate_config_sha256", "candidate_status",
+    )
+    fields(provenance, ("observer", "engine"), (*session_fields, *candidate_fields))
     if (
-        provenance["observer"] not in ("local-directory-snapshot/v1", "local-directory-session/v1")
+        provenance["observer"] not in (
+            "local-directory-snapshot/v1", "local-directory-session/v1", "docker-candidate/v1",
+        )
         or not token(provenance["engine"]) or environment.get("engine") != provenance["engine"]
     ):
         raise VerifyAnythingError("invalid evidence provenance")
-    if provenance["observer"] == "local-directory-session/v1":
+    if provenance["observer"] == "docker-candidate/v1":
+        fields(provenance, ("observer", "engine", *candidate_fields))
+        for name in ("candidate_image", "candidate_observer_image"):
+            image = provenance[name]
+            if type(image) is not str or not image.startswith("sha256:") or not digest(image[7:]):
+                raise VerifyAnythingError("invalid observed Docker image ID")
+        status = provenance["candidate_status"]
+        complete = snapshots["before"] is not None and snapshots["after"] is not None
+        if (
+            not digest(provenance["candidate_argv_sha256"]) or not digest(provenance["candidate_config_sha256"])
+            or not token(status) or (status == "completed") != complete
+            or (snapshots["after"] is not None and snapshots["before"] is None)
+        ):
+            raise VerifyAnythingError("invalid candidate execution provenance")
+    elif provenance["observer"] == "local-directory-session/v1":
+        fields(provenance, ("observer", "engine"), session_fields)
         if any(not _utc(provenance.get(key)) for key in session_fields):
             raise VerifyAnythingError("invalid evidence observation timestamp")
-    elif any(key in provenance for key in session_fields):
-        raise VerifyAnythingError("unexpected evidence observation timestamp")
+    else:
+        fields(provenance, ("observer", "engine"))
     timing = result["timing_ns"]
     fields(timing, ("total", "checks", "overhead"))
     if (
@@ -287,21 +308,41 @@ class EvidenceStore:
         document, _, _ = self._load(run_id)
         return document
 
+    def inspect(self, run_id: str) -> dict:
+        """Read a manifest and its current revocation from the same store."""
+        if not digest(run_id):
+            raise VerifyAnythingError("invalid run ID")
+        try:
+            with _directory(self.path) as root:
+                document, _, _ = self._load_from(root, run_id)
+                return {
+                    "run_id": run_id, "manifest": document,
+                    "revocation": self._revocation_from(root, run_id),
+                }
+        except OSError as exc:
+            raise VerifyAnythingError("evidence or its revocation policy is unreadable") from exc
+
     def replay(self, run_id: str, *, checkers=None) -> Result:
         """Re-evaluate a bundle and require agreement with its original decision."""
-        document, contract, snapshots = self._load(run_id)
-        if self.revocation(run_id) is not None:
-            raise VerifyAnythingError("evidence run has been revoked")
-        result = _replay(contract, snapshots["before"], snapshots["after"], checkers, run_id)
-        previous, current = document["result"], result.to_dict()
-        for field in (
-            "contract", "verdict", "checks", "changed_paths", "missing_required_paths", "issues",
-        ):
-            if previous[field] != current[field]:
-                raise VerifyAnythingError(f"evidence replay disagrees on {field}")
-        if self.revocation(run_id) is not None:
-            raise VerifyAnythingError("evidence run has been revoked")
-        return result
+        if not digest(run_id):
+            raise VerifyAnythingError("invalid run ID")
+        try:
+            with _directory(self.path) as root:
+                if self._revocation_from(root, run_id) is not None:
+                    raise VerifyAnythingError("evidence run has been revoked")
+                document, contract, snapshots = self._load_from(root, run_id)
+                result = _replay(contract, snapshots["before"], snapshots["after"], checkers, run_id)
+                previous, current = document["result"], result.to_dict()
+                for field in (
+                    "contract", "verdict", "checks", "changed_paths", "missing_required_paths", "issues",
+                ):
+                    if previous[field] != current[field]:
+                        raise VerifyAnythingError(f"evidence replay disagrees on {field}")
+                if self._revocation_from(root, run_id) is not None:
+                    raise VerifyAnythingError("evidence run has been revoked")
+                return result
+        except OSError as exc:
+            raise VerifyAnythingError("evidence or its revocation policy is unreadable") from exc
 
     def revoke(self, run_id: str, reason: str) -> dict:
         """Append one terminal revocation to the local trust ledger."""
@@ -309,10 +350,12 @@ class EvidenceStore:
 
         if type(reason) is not str or not reason.strip() or len(reason) > 1_024:
             raise VerifyAnythingError("revocation requires a reason of at most 1024 characters")
-        self.read(run_id)
+        if not digest(run_id):
+            raise VerifyAnythingError("invalid run ID")
         event = {"schema_version": 1, "run_id": run_id, "reason": reason, "revoked_at": _timestamp()}
         try:
             with _directory(self.path) as root:
+                self._load_from(root, run_id)
                 try:
                     os.mkdir("_revocations", mode=0o700, dir_fd=root)
                 except FileExistsError:
@@ -344,13 +387,26 @@ class EvidenceStore:
         if not digest(run_id):
             raise VerifyAnythingError("invalid run ID")
         try:
-            with _directory(self.path) as root, _directory("_revocations", root) as ledger:
-                event = read_json(_resource(ledger, run_id, 8_192))
+            with _directory(self.path) as root:
+                return self._revocation_from(root, run_id)
         except FileNotFoundError:
             return None
         except OSError as exc:
             raise VerifyAnythingError("revocation ledger is unreadable") from exc
+
+    @staticmethod
+    def _revocation_from(root, run_id):
+        try:
+            with _directory("_revocations", root) as ledger:
+                event = read_json(_resource(ledger, run_id, 8_192))
+        except FileNotFoundError:
+            return None
         fields(event, ("schema_version", "run_id", "reason", "revoked_at"))
-        if event["schema_version"] != 1 or event["run_id"] != run_id:
+        reason = event["reason"]
+        if (
+            type(event["schema_version"]) is not int or event["schema_version"] != 1
+            or event["run_id"] != run_id or type(reason) is not str or not reason.strip()
+            or len(reason) > 1_024 or not _utc(event["revoked_at"])
+        ):
             raise VerifyAnythingError("invalid revocation event")
         return event

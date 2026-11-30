@@ -48,13 +48,15 @@ jobs:
           python -m unittest discover -s tests -v
           python -m unittest discover -s benchmarks -p 'test_*.py' -v
           sh examples/replay.sh
-      - name: Test experimental MCP over stdio
+      - name: Test optional MCP and signing interfaces
         if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.13'
         run: |
-          requirements="$RUNNER_TEMP/verify-anything-mcp.txt"
-          uv export --locked --extra mcp --no-emit-project --output-file "$requirements" >/dev/null
+          requirements="$RUNNER_TEMP/verify-anything-optional.txt"
+          uv export --locked --extra mcp --extra signing --no-emit-project --output-file "$requirements" >/dev/null
           python -m pip install --require-hashes -r "$requirements"
           python -m unittest discover -s tests -p test_interfaces.py -v
+          python -m unittest discover -s tests -p test_signing.py -v
+          python examples/attested_replay.py
       - name: Test opt-in shell isolation
         if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.13'
         run: |
@@ -64,7 +66,10 @@ jobs:
           VERIFY_ANYTHING_DOCKER="$(command -v docker)"
           export VERIFY_ANYTHING_SHELL_IMAGE VERIFY_ANYTHING_DOCKER
           export VERIFY_ANYTHING_DOCKER_SOCKET=/var/run/docker.sock
+          export VERIFY_ANYTHING_RUNNER_IMAGE="$VERIFY_ANYTHING_SHELL_IMAGE"
+          export VERIFY_ANYTHING_RUNNER_OBSERVER_IMAGE="$VERIFY_ANYTHING_SHELL_IMAGE"
           python -m unittest discover -s tests -p test_shell.py -v
+          python -m unittest discover -s tests -p 'test_runner*.py' -v
 
   distribution:
     runs-on: ubuntu-24.04
