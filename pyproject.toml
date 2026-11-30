@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "verify-anything"
-version = "0.1.0a2"
+version = "0.1.0a3"
 description = "Independent, replayable verification of local outcomes against versioned contracts"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -18,6 +18,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Quality Assurance",
 ]
 

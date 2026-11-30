@@ -136,6 +136,32 @@ Run from the repository root with the package installed or `PYTHONPATH=src`. The
 
 The November 30, 2026 runs used Verify Anything 0.1.0a2 on Darwin CPython 3.11.15 with SQLite 3.50.4 and Linux CPython 3.12.16 with SQLite 3.46.1. Both generated the same verdicts and manifest SHA-256 `5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72`. All ten benchmark tests passed in both environments. SDK verification and receipt serialization took 2.34 ms p95 on Darwin and 1.03 ms p95 on Linux, excluding fixture staging and evidence-store writes. The paired matrix is six authored workflow clusters and supports regression detection. Population error rates and release thresholds require independent, protected evaluation.
 
+### Local LLM-only baseline
+
+The 36-case workflow experiment also compares a frozen, label-blind judge using an already-installed Ollama 0.13.0 model. The selected Qwen3 4B GGUF uses the `qwen3:4b-instruct-2507-q4_K_M` tag and full local model digest `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0`. The client uses only direct connections to `127.0.0.1:11434`, without a proxy or redirects. The model identity is checked before and after the run. The protocol fixes the exact system instruction, output JSON schema, order seed, temperature 0, inference seed 20261130, 8,192-token context and a 64-token generation limit. Each case gets one attempt. Each raw response and recorded transport or output error is retained.
+
+The model receives a contract and exhaustive before and after path inventories. File observations include mode, byte count, SHA-256 and printable UTF-8 content. The wheel is represented by the observed file digest and size. SQLite observations add read-only values for `user_version`, the selected member rows and the columns of the `members_status` index. The model has the migration rule text needed to interpret these projections. Other database tables, archive contents and binary bytes are outside its observation. The frozen request records contain no fixture verdict labels, variant IDs or descriptions, Verify Anything outputs, or reference outputs. The local evaluator joins the blinded responses to the label map after inference.
+
+```sh
+python -m unittest benchmarks.test_ollama_baseline -v
+python -m benchmarks.ollama_baseline \
+  --paired-report .verify-anything/benchmark/workflows/report.json \
+  --out-dir .verify-anything/benchmark/workflows/ollama-qwen3-4b
+```
+
+The paired report must match the frozen workflow corpus. The baseline requires the exact model and runtime to be available locally. The command writes to a new receipt directory and stores the frozen requests, label map, protocol, raw responses, and paired confusion metrics. All external provider API charges for this run are zero. Local compute and energy cost are unmeasured.
+
+| Method | Valid accepted out of 12 | Invalid accepted out of 18 | Missing-evidence inconclusive out of 6 | Correct out of 36 |
+| --- | ---: | ---: | ---: | ---: |
+| Verify Anything | 12 | 0 | 6 | 36 |
+| Task-visible tests | 12 | 11 | 0 | 19 |
+| Frozen Qwen3 4B | 7 | 7 | 1 | 19 |
+| Deterministic domain reference | 12 | 0 | 6 | 36 |
+
+Qwen3 was conclusive on all 30 binary-labeled outcomes. It rejected five valid outcomes, accepted seven invalid outcomes including four of nine critical-risk invalid outcomes, and rejected five of the six missing-evidence cases. The methods were paired by fixture ID and Verify Anything matched the expected label on the 17 cases where Qwen3 missed. Ollama returned 36 schema-valid responses with no recorded errors or model identity drift. It reported 58,454 prompt evaluation tokens and 433 generated tokens. Summed loopback HTTP wall time was 154.34 seconds with p95 7.67 seconds. The first request included approximately 4.05 seconds of model load.
+
+The frozen request file SHA-256 was `59525845fc74936103cc00679278ab790c4050686161b6e7c42e174ca789117a`. The paired report SHA-256 was `a6dd55bee702a90bee5c44f1f40d3a73241a1146f961575e50bd886b205df28f`. The receipt directory retained the as-run script. The repository script subsequently added an error receipt for a malformed non-object envelope. That case did not occur in the measured run. These results describe one local model, one frozen protocol, and six authored workflow clusters. Protected performance and model-to-model generalization remain open.
+
 ## Protected release evaluation
 
 Keep the development generator available to producers and commission new task families, cases, labels, and reference implementations under independent review. Split by repository, task template, and underlying rule before creating candidate variants. Freeze the protected manifest, checks, and evaluation plan ahead of candidate execution. Restrict access to cases and adjudication records to the reviewer and evaluator owner. Include ambiguous cases alongside both known-valid and known-invalid cases, and report abstentions separately.

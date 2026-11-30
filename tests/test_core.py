@@ -6,6 +6,8 @@ from itertools import product
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -16,6 +18,7 @@ from verify_anything import (
     VerifyAnythingError, verify,
 )
 from verify_anything.engine import CheckResult, _verdict
+from verify_anything.common import sha256
 from verify_anything.snapshot import ObservationError, capture
 
 
@@ -386,9 +389,15 @@ class EvidenceTests(unittest.TestCase):
         self.assertIs(self.store.replay(run_id).verdict, Verdict.ACCEPTED)
 
     def test_inconsistent_result_is_never_promoted_to_evidence(self):
-        inconsistent = replace(self.result, verdict=Verdict.REJECTED)
-        with self.assertRaisesRegex(VerifyAnythingError, "verdict disagrees"):
-            self.store.write(inconsistent)
+        checks = self.result.checks
+        for inconsistent, reason in (
+            (replace(self.result, verdict=Verdict.REJECTED), "verdict disagrees"),
+            (replace(self.result, checks=(replace(checks[0], mandatory=1), *checks[1:])),
+             "policy checks mismatch"),
+            (replace(self.result, observer="local-directory-session/v1"), "observation timestamp"),
+        ):
+            with self.subTest(reason=reason), self.assertRaisesRegex(VerifyAnythingError, reason):
+                self.store.write(inconsistent)
         self.assertFalse(self.store.path.exists())
 
     def test_atomic_fault_and_concurrent_retry(self):
@@ -401,6 +410,57 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(len(set(addresses)), 1)
         self.assertEqual(len(list(self.store.path.iterdir())), 1)
         self.assertIs(self.store.replay(addresses[0]).verdict, Verdict.ACCEPTED)
+
+    def test_process_exit_at_publication_boundary(self):
+        definition = self.root / "contract.json"
+        definition.write_text(json.dumps(self.contract.to_dict()))
+        script = """
+import os
+from pathlib import Path
+import sys
+from unittest.mock import patch
+from verify_anything import Contract, EvidenceStore, verify
+from verify_anything import evidence
+
+root = Path(sys.argv[1])
+stage = sys.argv[2]
+store = EvidenceStore(root / stage)
+result = verify(Contract.load(root / "contract.json"), before=root / "before", after=root / "after")
+
+if stage == "before-rename":
+    write_file = evidence._write_file
+    def write_then_exit(directory, name, data):
+        write_file(directory, name, data)
+        if name == "manifest.json":
+            os._exit(74)
+    with patch.object(evidence, "_write_file", write_then_exit):
+        store.write(result)
+else:
+    rename = evidence.os.rename
+    def rename_then_exit(*args, **kwargs):
+        rename(*args, **kwargs)
+        os._exit(74)
+    with patch.object(evidence.os, "rename", rename_then_exit):
+        store.write(result)
+"""
+        for phase in ("before-rename", "after-rename"):
+            with self.subTest(phase=phase):
+                child = subprocess.run(
+                    [sys.executable, "-c", script, str(self.root), phase], timeout=10, check=False,
+                )
+                self.assertEqual(child.returncode, 74)
+                store = EvidenceStore(self.root / phase)
+                entries = list(store.path.iterdir())
+                self.assertEqual(len(entries), 1)
+                entry = entries[0]
+                if phase == "before-rename":
+                    self.assertTrue(entry.name.startswith(".staging-"))
+                    staged_address = sha256((entry / "manifest.json").read_bytes())
+                    with self.assertRaises(VerifyAnythingError):
+                        store.read(staged_address)
+                else:
+                    self.assertIs(store.replay(entry.name).verdict, Verdict.ACCEPTED)
+                self.assertIs(store.replay(store.write(self.result)).verdict, Verdict.ACCEPTED)
 
     def test_unavailable_evidence_read_is_nonmutating(self):
         with self.assertRaises(VerifyAnythingError):

@@ -188,8 +188,11 @@ def _evaluate(
     prior_work_ns=0, observer="local-directory-snapshot/v1", provenance_details=(),
 ):
     declarations = contract.to_dict()
-    context = CheckContext(before, after) if before is not None and after is not None else None
     changed_paths, missing_paths, results = _snapshot_policy(declarations, before, after)
+    context = (
+        CheckContext(before, after, frozenset(changed_paths))
+        if before is not None and after is not None else None
+    )
     checks_ns = 0
     budget = snapshot_limits(declarations)["max_evaluation_bytes"]
     observed = {}

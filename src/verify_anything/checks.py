@@ -27,6 +27,7 @@ class CheckOutcome:
 class CheckContext:
     before: Snapshot
     after: Snapshot
+    _changed_paths: frozenset[str] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +66,8 @@ def _exists(context, params):
 
 def _changed(context, params):
     path = params["path"]
+    if context._changed_paths is not None:
+        return _compare(path in context._changed_paths)
     return _compare(context.before.entries.get(path) != context.after.entries.get(path))
 
 

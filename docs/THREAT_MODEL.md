@@ -20,6 +20,8 @@ The store is operator-owned local storage. A new store is created with owner-onl
 
 Successful atomic writes publish a complete directory. The CLI reports inconclusive if requested persistence fails. A well-formed manifest can be retained for incomplete observations. The store has append-once per-run revocation and supports re-verification with a corrected contract into a new bundle. Revocation is local to the operator's store and does not propagate to copied bundles. Centralized transparency, signer identity and multi-tenant access policy remain release qualification work.
 
+A process exit before atomic publication can leave a private staging directory. Its contents cannot be opened by run ID. Store operators should account for orphaned staging space when planning retention. A process exit following successful rename can leave a complete bundle that is readable even though the caller received no completion response. Process-exit tests exercise these cases separately from host power-loss behavior.
+
 ## Isolation qualification
 
 The shell adapter uses a non-root UID, read-only staged mounts and root filesystem, no network, dropped capabilities, no privilege escalation, bounded CPU and memory, process limits, disabled Docker logs and explicit cleanup. The Docker API is privileged and must remain under verifier operator control. Candidate execution, tenant segmentation, protected corpora, hostile-runtime qualification and distributed release attestations require separate qualification before a release gate can pass.

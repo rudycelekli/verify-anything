@@ -33,6 +33,8 @@ Limits hold for the entire observed tree, even when the contract checks a small 
 
 The `max_evaluation_bytes` budget counts the file bytes each built-in content check would examine. Repeated byte checks count separately. Mandatory checks receive budget before optional checks, within each group's declared order. A check without enough remaining budget reports `evaluation_byte_budget_exhausted` and is inconclusive. Trusted SDK adapters manage their own resources.
 
+The default evaluation byte limit was introduced in 0.1.0a2. An older receipt that exceeded the current limit remains inspectable. Replay reports a disagreement if the new limit changes a recorded check.
+
 ## Observing an operation
 
 If your integration controls the producer lifecycle, use a one-shot session to capture the same staged directory before and after the operation.

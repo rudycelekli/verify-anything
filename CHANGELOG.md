@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0a3
+
+- Added a reproducible local-model baseline over the authored workflow matrix.
+- Added a process-exit regression at both edges of evidence publication.
+- Limited the experimental MCP server to one active evidence verification operation.
+
 ## 0.1.0a2
 
 - Added a one-shot SDK session to capture the same staged workspace before and after an operation.

@@ -2,7 +2,7 @@
 
 **Decision as of November 30, 2026**
 
-Engineering alpha 0.1.0a2 extends the local verifier and release qualification. Specification approval, MVP promotion, research v1 qualification and public release remain pending.
+Engineering alpha 0.1.0a3 adds a local model comparison and process-exit qualification to the local verifier. Specification approval, MVP promotion, research v1 qualification and public release remain pending.
 
 This record maps the source acceptance specification to evidence collected in the implementation workspace. Outcomes from generated fixtures are development measurements. The corpus shares ten templates and its labels and checks are visible to producers. The acceptance thresholds remain proposals for the independent reviewer.
 
@@ -26,11 +26,11 @@ A separate development matrix adds six multi-artifact workflows and 36 visible c
 | V-14 Isolation | Separate identities, read-only snapshots, CPU/memory/time, no network, hostile tests | Data-only snapshot engine and trusted shell adapter exercised with non-root, read-only mounts, timeout and an isolated network namespace | INCONCLUSIVE. Candidate execution and comprehensive boundary qualification open. |
 | V-15 Evidence integrity | Canonical manifests and tamper detection, access and redaction controls | Content-addressed manifests and blobs, receipt consistency validation, tamper tests, private store and replay | INCONCLUSIVE. Retention and sanitization belong to the staging operator. Multi-tenant access and signatures are outside this alpha. |
 | V-16 Reproducibility | Two environments and independent operator | Both evaluated the same manifest. An installed Linux wheel also replayed a macOS-created bundle. | INCONCLUSIVE. Independent operator acceptance open. |
-| V-17 Reliability | ≥99% of 1,000 mixed runs and fault handling | 1,000/1,000 structured unique results, controlled injected storage write failure, atomic concurrent retry | INCONCLUSIVE. Worker-process crash qualification open. |
+| V-17 Reliability | ≥99% of 1,000 mixed runs and fault handling | 1,000/1,000 structured unique results, controlled storage fault, concurrent retry, and process exits on both sides of atomic publication | Development target observed. Independent operational qualification remains open. |
 | V-18 Supply chain | License, dependency inventory, threat model and advisory triage | Apache-2.0 candidate license, hash-pinned build dependencies, locked optional dependencies, reproducibility checks, SBOMs, threat model and scoped advisory scan | Development evidence only. Independent release security review remains open. |
 | V-19 Governance | Versioned decisions, revocation, re-verification and rollback | Versioned contracts/checkers, content-addressed receipts and append-once local revocation | Local controls implemented. Independent promotion and distributed policy open. |
 
-The one-sided exact upper bound under the optimistic assumption of independent invalid rows is 2.69% for 0/110. Shared templates limit that diagnostic further. The measured comparison covers producer self-report, a simple visible smoke test and an authored deterministic reference. A frozen LLM-only baseline and a realistic external visible-test suite remain outstanding.
+The one-sided exact upper bound under the optimistic assumption of independent invalid rows is 2.69% for 0/110. Shared templates limit that diagnostic further. The development comparisons cover producer self-report, task-visible tests, deterministic references and a frozen local LLM-only judge. The Qwen3 4B judge matched 19 of the 36 workflow labels, including acceptance of 7 of 18 known-invalid outcomes. A model comparison on protected cases and an external visible-test suite remain outstanding. [Local model protocol and limitations](BENCHMARK.md#local-llm-only-baseline)
 
 ## Reproduction and evidence
 

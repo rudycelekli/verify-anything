@@ -134,7 +134,7 @@ def _validate_result(result, contract, snapshots):
     recorded = result["checks"]
     if (
         type(recorded) is not list or len(recorded) != len(declarations["checks"]) + len(checks)
-        or recorded[:len(checks)] != [check.to_dict() for check in checks]
+        or canonical_json(recorded[:len(checks)]) != canonical_json([check.to_dict() for check in checks])
     ):
         raise VerifyAnythingError("evidence policy checks mismatch")
     for check, declaration in zip(recorded[len(checks):], declarations["checks"]):
@@ -161,19 +161,18 @@ def _validate_result(result, contract, snapshots):
     ):
         raise VerifyAnythingError("evidence environment digest mismatch")
     provenance = result["provenance"]
-    fields(provenance, ("observer", "engine"), (
-        "source_run_id", "before_observation_finished_at", "after_observation_started_at",
-    ))
+    session_fields = ("before_observation_finished_at", "after_observation_started_at")
+    fields(provenance, ("observer", "engine"), session_fields)
     if (
-        type(provenance["observer"]) is not str or not provenance["observer"]
+        provenance["observer"] not in ("local-directory-snapshot/v1", "local-directory-session/v1")
         or not token(provenance["engine"]) or environment.get("engine") != provenance["engine"]
     ):
         raise VerifyAnythingError("invalid evidence provenance")
-    if "source_run_id" in provenance and not digest(provenance["source_run_id"]):
-        raise VerifyAnythingError("invalid source evidence address")
-    for key in ("before_observation_finished_at", "after_observation_started_at"):
-        if key in provenance and not _utc(provenance[key]):
+    if provenance["observer"] == "local-directory-session/v1":
+        if any(not _utc(provenance.get(key)) for key in session_fields):
             raise VerifyAnythingError("invalid evidence observation timestamp")
+    elif any(key in provenance for key in session_fields):
+        raise VerifyAnythingError("unexpected evidence observation timestamp")
     timing = result["timing_ns"]
     fields(timing, ("total", "checks", "overhead"))
     if (
