@@ -2,14 +2,39 @@
 
 import os
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from verify_anything import Contract, Verdict, VerifyAnythingError, verify
 from verify_anything.shell import docker_shell_checker
+from verify_anything.checks import CheckContext
+from verify_anything.snapshot import Snapshot
 
 
 class ShellCheckerTests(unittest.TestCase):
+    def test_cancellation_attempts_cleanup(self):
+        calls = []
+
+        def call(argv, **kwargs):
+            verb = argv[5]
+            calls.append(verb)
+            if verb == "wait":
+                raise KeyboardInterrupt
+            return subprocess.CompletedProcess(argv, 0, stdout=b"{}")
+
+        with patch.object(Path, "is_socket", return_value=True):
+            checker = docker_shell_checker(
+                b"exit 0", image="sha256:" + "1" * 64,
+                docker=Path("/absolute/docker"), socket=Path("/absolute/docker.sock"),
+            )
+        context = CheckContext(Snapshot({}), Snapshot({}))
+        with patch("verify_anything.shell.subprocess.run", side_effect=call):
+            with self.assertRaises(KeyboardInterrupt):
+                checker.evaluate(context, {})
+        self.assertEqual(calls, ["image", "create", "start", "wait", "rm"])
+
     def test_mutable_image_reference_is_invalid(self):
         with self.assertRaisesRegex(VerifyAnythingError, "exact local image"):
             docker_shell_checker(

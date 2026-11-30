@@ -13,7 +13,7 @@ The contract is UTF-8 JSON. [JSON Schema](../src/verify_anything/contract.schema
 | `allowed_changes` | Exact relative paths allowed to be added, removed or changed. Changes include directory creation/removal and file or directory mode changes. The root entry is implicit. |
 | `checks` | One to 1,000 entries. Each takes an `id`, `type`, `mandatory` flag and `params` object. At least one must be mandatory. |
 | `evidence.required_paths` | Paths that must exist in the final snapshot. Optional field. A check can separately require that a given path is a regular file or declare a stronger invariant. |
-| `limits` | Optional per-snapshot budget. Defaults are 1,000 entries, 1 MiB per file and 16 MiB in total. Limits can be increased to at most 10,000 entries, 16 MiB per file and 64 MiB in total. |
+| `limits` | Optional observation and evaluation budgets. Defaults are 1,000 entries, 1 MiB per file, 16 MiB total per snapshot, and 64 MiB of built-in evaluation reads. The respective maxima are 10,000 entries, 16 MiB, 64 MiB, and 256 MiB. |
 
 Paths are exact, case-sensitive, slash-separated NFC Unicode names, without dot segments, control characters or backslashes. The observer measures regular file contents, entries and mode bits. Timestamps influence in-flight consistency checks and do not participate in cross-tree outcome comparison. Tree roots, ownership, ACLs, xattrs, external state and transient effects fall outside the observed outcome.
 
@@ -29,7 +29,26 @@ Paths are exact, case-sensitive, slash-separated NFC Unicode names, without dot 
 | `json_equal` | `path`, `expected`, optional `absolute_tolerance` | Recursive exact structure. Object key order is irrelevant, arrays remain ordered, and numbers compare in decimal arithmetic. A tolerance applies to each numeric leaf. Booleans remain distinct from numbers. |
 | `csv_records` | `path`, `key`, `expected` | UTF-8 CSV with an exact header set and a unique, nonempty key per row. Column and record order are irrelevant. Every expected string cell must match and extra or duplicate records fail. |
 
-Limits hold for the entire observed tree, even when the contract checks a small subset. A symbolic link, hard link, special file, unsupported path, or exhausted observation budget yields an inconclusive snapshot.
+Limits hold for the entire observed tree, even when the contract checks a small subset. A symbolic link, hard link, special file, filesystem boundary, unsupported path, or exhausted observation budget yields an inconclusive snapshot.
+
+The `max_evaluation_bytes` budget counts the file bytes each built-in content check would examine. Repeated byte checks count separately. Mandatory checks receive budget before optional checks, within each group's declared order. A check without enough remaining budget reports `evaluation_byte_budget_exhausted` and is inconclusive. Trusted SDK adapters manage their own resources.
+
+## Observing an operation
+
+If your integration controls the producer lifecycle, use a one-shot session to capture the same staged directory before and after the operation.
+
+```python
+from verify_anything import Contract, VerificationSession
+
+contract = Contract.load("contract.json")
+session = VerificationSession(contract, directory="reviewer-staged-workspace")
+if session.ready:
+    # Run the separately authorized producer operation and wait for it to finish.
+    run_producer()
+result = session.finish()
+```
+
+The session records the observation timestamps and checks the root identity across both captures. Call `finish()` after the producer has stopped writing. The verifier reports its own work time apart from time spent running the producer. The operation is external to the SDK and belongs to the integration's execution policy.
 
 ## Checker extensions
 
@@ -54,4 +73,4 @@ adapter = docker_shell_checker(
 checkers = {"reviewer_shell": adapter}
 ```
 
-The image and Docker daemon belong to the operator's trust boundary. Use a dedicated verifier-owned runtime for sensitive workloads. The shell adapter offers a read-only content view and standardizes file access permissions. Use built-in snapshot metadata or a trusted Python adapter for mode-bit invariants.
+The image and Docker daemon belong to the operator's trust boundary. Use a dedicated verifier-owned runtime for sensitive workloads. The configured timeout covers container start and guest wait. Image inspection, staging, container creation and cleanup have separate overhead. The adapter attempts cleanup even if the runner is interrupted. It offers a read-only content view and standardizes file access permissions. Use built-in snapshot metadata or a trusted Python adapter for mode-bit invariants.

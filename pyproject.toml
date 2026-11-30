@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "verify-anything"
-version = "0.1.0a1"
+version = "0.1.0a2"
 description = "Independent, replayable verification of local outcomes against versioned contracts"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -34,5 +34,5 @@ packages = ["src/verify_anything"]
 include = [
     "/src", "/tests", "/benchmarks", "/examples", "/skills", "/docs",
     "/README.md", "/LICENSE", "/SECURITY.md", "/CONTRIBUTING.md", "/CHANGELOG.md",
-    "/pyproject.toml", "/uv.lock", "/.github/workflows",
+    "/pyproject.toml", "/uv.lock", "/.github",
 ]

@@ -32,6 +32,7 @@ class Snapshot:
     """Observed regular files and directories. The root itself is implicit."""
 
     entries: Mapping[str, Entry]
+    root_identity: tuple[int, int] | None = None
 
     def __post_init__(self):
         object.__setattr__(self, "entries", MappingProxyType(dict(self.entries)))
@@ -49,38 +50,52 @@ class Snapshot:
 
 
 def _identity(info):
-    return (info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_ctime_ns, info.st_mtime_ns)
+    return (
+        info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+        info.st_size, info.st_ctime_ns, info.st_mtime_ns,
+    )
 
 
 def capture(root: Path, limits: dict) -> Snapshot:
     if not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
         raise ObservationError("this platform lacks descriptor-relative observation")
     entries = {}
+    identities = {}
     total_bytes = 0
     directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 
-    def walk(directory, prefix, depth):
+    def walk(directory, prefix, depth, root_device, *, confirm=False):
         nonlocal total_bytes
         if depth > 64:
             raise ObservationError("snapshot directory depth limit exceeded")
         initial = os.fstat(directory)
         with os.scandir(directory) as children:
             for child in children:
-                if len(entries) >= limits["max_files"]:
-                    raise ObservationError("snapshot entry limit exceeded")
                 name = child.name
                 path = relative_path(f"{prefix}{name}")
                 info = child.stat(follow_symlinks=False)
+                if info.st_dev != root_device:
+                    raise ObservationError("entry crosses a filesystem boundary")
+                if confirm:
+                    if identities.pop(path, None) != _identity(info):
+                        raise ObservationError("entry changed during observation")
+                else:
+                    if len(entries) >= limits["max_files"]:
+                        raise ObservationError("snapshot entry limit exceeded")
+                    identities[path] = _identity(info)
                 mode = stat.S_IMODE(info.st_mode)
                 if stat.S_ISDIR(info.st_mode):
-                    entries[path] = Entry(mode, None)
+                    if not confirm:
+                        entries[path] = Entry(mode, None)
                     descriptor = os.open(name, directory_flags, dir_fd=directory)
                     try:
                         if _identity(info) != _identity(os.fstat(descriptor)):
                             raise ObservationError("directory changed during observation")
-                        walk(descriptor, path + "/", depth + 1)
+                        walk(descriptor, path + "/", depth + 1, root_device, confirm=confirm)
                     finally:
                         os.close(descriptor)
+                    continue
+                if confirm:
                     continue
                 if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
                     raise ObservationError("unsupported snapshot entry type")
@@ -104,10 +119,19 @@ def capture(root: Path, limits: dict) -> Snapshot:
     try:
         descriptor = os.open(root, directory_flags)
         try:
-            walk(descriptor, "", 0)
+            initial = os.fstat(descriptor)
+            walk(descriptor, "", 0, initial.st_dev)
+            # Check metadata again after all bytes have been collected. A child that
+            # changed after its first read cannot silently leave a mixed snapshot.
+            walk(descriptor, "", 0, initial.st_dev, confirm=True)
+            if (
+                identities or _identity(initial) != _identity(os.fstat(descriptor))
+                or _identity(initial) != _identity(os.stat(root, follow_symlinks=False))
+            ):
+                raise ObservationError("snapshot root or entries changed during observation")
         finally:
             os.close(descriptor)
-        snapshot = Snapshot(entries)
+        snapshot = Snapshot(entries, (initial.st_dev, initial.st_ino))
         canonical_json(snapshot.manifest())
         return snapshot
     except ObservationError:

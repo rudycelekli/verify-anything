@@ -1,11 +1,10 @@
 """Versioned built-in checkers and the trusted adapter interface."""
 
 from copy import deepcopy
-import csv
 from dataclasses import dataclass
 from decimal import Decimal, DecimalException, localcontext
 from enum import StrEnum
-import io
+import re
 from typing import Callable, Mapping
 
 from .common import VerifyAnythingError, digest, fields, read_json, relative_path, sha256, token
@@ -183,13 +182,52 @@ def _csv_validate(params):
         keys.add(row[key])
 
 
+_CSV_SEPARATOR = re.compile(r"[,\r\n]")
+
+
+def _csv_rows(text):
+    """Read the fixed comma/quote dialect without process-global parser limits."""
+    row = []
+    cursor = 0
+    while cursor < len(text) or row:
+        if not row and cursor < len(text) and text[cursor] in "\r\n":
+            yield []
+        elif text.startswith('"', cursor):
+            start = cursor + 1
+            end = text.find('"', start)
+            while end >= 0 and text.startswith('""', end):
+                end = text.find('"', end + 2)
+            if end < 0:
+                raise ValueError("unterminated quoted CSV field")
+            row.append(text[start:end].replace('""', '"'))
+            cursor = end + 1
+            if cursor < len(text) and text[cursor] not in ",\r\n":
+                raise ValueError("unexpected character after quoted CSV field")
+        else:
+            separator = _CSV_SEPARATOR.search(text, cursor)
+            end = separator.start() if separator else len(text)
+            row.append(text[cursor:end])
+            cursor = end
+
+        if cursor == len(text):
+            yield row
+            return
+        if text[cursor] == ",":
+            cursor += 1
+        else:
+            if row:
+                yield row
+                row = []
+            cursor += 2 if text.startswith("\r\n", cursor) else 1
+
+
 def _csv(context, params):
     data = context.after.read(params["path"])
     if data is None:
         return CheckOutcome(CheckStatus.FAIL, "file_missing")
     expected = {row[params["key"]]: row for row in params["expected"]}
     try:
-        source = csv.reader(io.StringIO(data.decode("utf-8"), newline=""), strict=True)
+        source = _csv_rows(data.decode("utf-8"))
         headers = next(source, [])
         sample = params["expected"][0]
         if len(headers) != len(sample) or set(headers) != sample.keys():
@@ -201,7 +239,7 @@ def _csv(context, params):
             if expected.pop(row[params["key"]], None) != row:
                 return CheckOutcome(CheckStatus.FAIL, "unexpected_csv_record")
         return _compare(not expected)
-    except (csv.Error, UnicodeDecodeError):
+    except ValueError:
         return CheckOutcome(CheckStatus.FAIL, "invalid_csv")
 
 

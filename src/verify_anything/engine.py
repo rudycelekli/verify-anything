@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from enum import StrEnum
 import platform
 from pathlib import Path
+from threading import Lock
 from time import perf_counter_ns
 from typing import Mapping
 from uuid import uuid4
@@ -55,6 +56,8 @@ class Result:
     finished_at: str
     total_ns: int
     checks_ns: int
+    observer: str = "local-directory-snapshot/v1"
+    provenance_details: tuple[tuple[str, str], ...] = ()
 
     def to_dict(self) -> dict:
         value = self.contract.to_dict()
@@ -77,7 +80,9 @@ class Result:
             "issues": list(self.issues),
             "environment": environment,
             "environment_sha256": sha256(canonical_json(environment)),
-            "provenance": {"observer": "local-directory-snapshot/v1", "engine": __version__},
+            "provenance": {
+                "observer": self.observer, "engine": __version__, **dict(self.provenance_details),
+            },
             "started_at": self.started_at,
             "finished_at": self.finished_at,
             "timing_ns": {
@@ -134,18 +139,29 @@ def _check(declaration, checker, context):
     return outcome
 
 
+def _evaluation_bytes(declaration, context):
+    if context is None:
+        return 0
+    params = declaration["params"]
+    if declaration["type"] == "file_equals":
+        return len(context.before.read(params["reference"]) or b"") + len(
+            context.after.read(params["path"]) or b""
+        )
+    if declaration["type"] in ("sha256", "text_contains", "json_equal", "csv_records"):
+        return len(context.after.read(params["path"]) or b"")
+    return 0
+
+
 def _policy_result(name, status, code):
     return CheckResult(name, name, "1", True, status, code)
 
 
-def _evaluate(contract, compiled, before, after, issues, started_at, started_ns):
-    declarations = contract.to_dict()
-    context = CheckContext(before, after) if before is not None and after is not None else None
+def _snapshot_policy(declarations, before, after):
     required_paths = declarations.get("evidence", {}).get("required_paths", [])
     changed_paths = ()
     missing_paths = ()
     results = []
-    if context is None:
+    if before is None or after is None:
         results.append(_policy_result("@allowed_changes", CheckStatus.INCONCLUSIVE, "snapshot_unavailable"))
     else:
         paths = before.entries.keys() | after.entries.keys()
@@ -164,21 +180,41 @@ def _evaluate(contract, compiled, before, after, issues, started_at, started_ns)
         CheckStatus.INCONCLUSIVE if unavailable else CheckStatus.PASS,
         "evidence_unavailable" if unavailable else "matched",
     ))
+    return changed_paths, missing_paths, results
+
+
+def _evaluate(
+    contract, compiled, before, after, issues, started_at, started_ns, *,
+    prior_work_ns=0, observer="local-directory-snapshot/v1", provenance_details=(),
+):
+    declarations = contract.to_dict()
+    context = CheckContext(before, after) if before is not None and after is not None else None
+    changed_paths, missing_paths, results = _snapshot_policy(declarations, before, after)
     checks_ns = 0
-    for declaration, checker in compiled:
+    budget = snapshot_limits(declarations)["max_evaluation_bytes"]
+    observed = {}
+    # Optional predicates can use spare work budget without reducing mandatory coverage.
+    for declaration, checker in sorted(compiled, key=lambda item: not item[0]["mandatory"]):
         check_start = perf_counter_ns()
-        outcome = _check(declaration, checker, context)
+        cost = _evaluation_bytes(declaration, context)
+        if cost > budget:
+            outcome = CheckOutcome(CheckStatus.INCONCLUSIVE, "evaluation_byte_budget_exhausted")
+        else:
+            budget -= cost
+            outcome = _check(declaration, checker, context)
         checks_ns += perf_counter_ns() - check_start
-        results.append(CheckResult(
+        observed[declaration["id"]] = CheckResult(
             declaration["id"], declaration["type"], checker.version, declaration["mandatory"],
             outcome.status, outcome.code,
-        ))
+        )
+    results.extend(observed[declaration["id"]] for declaration, _ in compiled)
     verdict = _verdict(results)
     environment = _environment()
     finished_at = _timestamp()
     return Result(
         uuid4().hex, contract, verdict, tuple(results), before, after, changed_paths, missing_paths,
-        tuple(issues), environment, started_at, finished_at, perf_counter_ns() - started_ns, checks_ns,
+        tuple(issues), environment, started_at, finished_at,
+        prior_work_ns + perf_counter_ns() - started_ns, checks_ns, observer, provenance_details,
     )
 
 
@@ -200,7 +236,60 @@ def verify(
     return _evaluate(contract, compiled, initial, final, issues, started_at, started_ns)
 
 
-def _replay(contract, before, after, checkers):
+class VerificationSession:
+    """Observe the same staged directory before and after an externally managed operation."""
+
+    def __init__(
+        self, contract: Contract, *, directory: str | Path,
+        checkers: Mapping[str, Checker] | None = None,
+    ):
+        self._started_at = _timestamp()
+        started_ns = perf_counter_ns()
+        if not isinstance(contract, Contract):
+            raise VerifyAnythingError("expected a Contract")
+        declarations = contract.to_dict()
+        self._contract = contract
+        self._compiled = compile_checks(declarations["checks"], checkers)
+        self._limits = snapshot_limits(declarations)
+        self._directory = Path(directory).absolute()
+        self._issues = []
+        self._before = _observe(self._directory, self._limits, "before", self._issues)
+        self._before_finished = _timestamp()
+        self._prior_work_ns = perf_counter_ns() - started_ns
+        self._finished = False
+        self._lock = Lock()
+
+    @property
+    def ready(self) -> bool:
+        """Whether a complete initial snapshot was captured."""
+        return self._before is not None
+
+    def finish(self) -> Result:
+        """Observe the final state and issue the only result for this session."""
+        with self._lock:
+            if self._finished:
+                raise VerifyAnythingError("verification session was already finished")
+            self._finished = True
+        started_ns = perf_counter_ns()
+        after_started = _timestamp()
+        after = _observe(self._directory, self._limits, "after", self._issues)
+        if (
+            self._before is not None and after is not None
+            and self._before.root_identity != after.root_identity
+        ):
+            after = None
+            self._issues.append("after_observation_incomplete")
+        return _evaluate(
+            self._contract, self._compiled, self._before, after, self._issues, self._started_at,
+            started_ns, prior_work_ns=self._prior_work_ns, observer="local-directory-session/v1",
+            provenance_details=(
+                ("before_observation_finished_at", self._before_finished),
+                ("after_observation_started_at", after_started),
+            ),
+        )
+
+
+def _replay(contract, before, after, checkers, run_id):
     started_at = _timestamp()
     started_ns = perf_counter_ns()
     compiled = compile_checks(contract.to_dict()["checks"], checkers)
@@ -208,4 +297,7 @@ def _replay(contract, before, after, checkers):
         f"{name}_observation_incomplete"
         for name, snapshot in (("before", before), ("after", after)) if snapshot is None
     ]
-    return _evaluate(contract, compiled, before, after, issues, started_at, started_ns)
+    return _evaluate(
+        contract, compiled, before, after, issues, started_at, started_ns,
+        observer="evidence-replay/v1", provenance_details=(("source_run_id", run_id),),
+    )

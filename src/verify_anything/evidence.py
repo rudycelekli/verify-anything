@@ -1,15 +1,19 @@
 """Atomic local evidence bundles addressed by their canonical manifest SHA-256."""
 
 from contextlib import contextmanager
+from datetime import datetime, timedelta
+from errno import EEXIST, ENOTEMPTY
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
-import tempfile
+from uuid import uuid4
 
-from .common import VerifyAnythingError, canonical_json, digest, fields, read_json, relative_path, sha256
+from .checks import CheckStatus
+from .common import VerifyAnythingError, canonical_json, digest, fields, read_json, relative_path, sha256, token
 from .contract import Contract, snapshot_limits
-from .engine import Result, _replay
+from .engine import CheckResult, Result, _replay, _snapshot_policy, _verdict
 from .snapshot import Entry, Snapshot
 
 _MAX_MANIFEST = 33_554_432
@@ -39,8 +43,9 @@ def _resource(directory, name, maximum):
     return data
 
 
-def _write_file(path, content):
-    with path.open("xb") as file:
+def _write_file(directory, name, content):
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+    with os.fdopen(os.open(name, flags, 0o600, dir_fd=directory), "wb") as file:
         file.write(content)
         file.flush()
         os.fsync(file.fileno())
@@ -87,6 +92,97 @@ def _restore(entries, blobs, limits, cache):
     return Snapshot(result)
 
 
+def _utc(value):
+    if type(value) is not str or len(value) > 40:
+        return False
+    try:
+        return datetime.fromisoformat(value).utcoffset() == timedelta(0)
+    except ValueError:
+        return False
+
+
+def _validate_result(result, contract, snapshots):
+    fields(result, (
+        "schema_version", "execution_id", "verdict", "contract", "checks", "snapshots",
+        "changed_paths", "missing_required_paths", "issues", "environment",
+        "environment_sha256", "provenance", "started_at", "finished_at", "timing_ns",
+    ))
+    if (
+        type(result["schema_version"]) is not int or result["schema_version"] != 1
+        or type(result["execution_id"]) is not str
+        or re.fullmatch("[0-9a-f]{32}", result["execution_id"]) is None
+        or not _utc(result["started_at"]) or not _utc(result["finished_at"])
+    ):
+        raise VerifyAnythingError("invalid evidence execution identity or timestamps")
+    declarations = contract.to_dict()
+    contract_summary = {key: declarations[key] for key in ("id", "version", "family", "risk")}
+    if result["contract"] != (contract_summary | {"sha256": contract.sha256}):
+        raise VerifyAnythingError("evidence contract summary mismatch")
+    if result["snapshots"] != {
+        name: snapshot.sha256 if snapshot is not None else None
+        for name, snapshot in snapshots.items()
+    }:
+        raise VerifyAnythingError("evidence snapshot digest mismatch")
+    if result["issues"] != [
+        f"{name}_observation_incomplete"
+        for name in ("before", "after") if snapshots[name] is None
+    ]:
+        raise VerifyAnythingError("evidence observation issues mismatch")
+    changed, missing, checks = _snapshot_policy(declarations, snapshots["before"], snapshots["after"])
+    if result["changed_paths"] != list(changed) or result["missing_required_paths"] != list(missing):
+        raise VerifyAnythingError("evidence snapshot policy mismatch")
+    recorded = result["checks"]
+    if (
+        type(recorded) is not list or len(recorded) != len(declarations["checks"]) + len(checks)
+        or recorded[:len(checks)] != [check.to_dict() for check in checks]
+    ):
+        raise VerifyAnythingError("evidence policy checks mismatch")
+    for check, declaration in zip(recorded[len(checks):], declarations["checks"]):
+        fields(check, ("id", "type", "version", "mandatory", "status", "code"))
+        if (
+            check["id"] != declaration["id"] or check["type"] != declaration["type"]
+            or check["mandatory"] is not declaration["mandatory"]
+            or not token(check["version"]) or not token(check["code"])
+        ):
+            raise VerifyAnythingError("invalid evidence check identity")
+        try:
+            status = CheckStatus(check["status"])
+        except ValueError as exc:
+            raise VerifyAnythingError("invalid evidence check status") from exc
+        checks.append(CheckResult(
+            check["id"], check["type"], check["version"], check["mandatory"], status, check["code"],
+        ))
+    if _verdict(checks).value != result["verdict"]:
+        raise VerifyAnythingError("evidence verdict disagrees with its checks")
+    environment = result["environment"]
+    if (
+        type(environment) is not dict or not all(type(value) is str for value in environment.values())
+        or result["environment_sha256"] != sha256(canonical_json(environment))
+    ):
+        raise VerifyAnythingError("evidence environment digest mismatch")
+    provenance = result["provenance"]
+    fields(provenance, ("observer", "engine"), (
+        "source_run_id", "before_observation_finished_at", "after_observation_started_at",
+    ))
+    if (
+        type(provenance["observer"]) is not str or not provenance["observer"]
+        or not token(provenance["engine"]) or environment.get("engine") != provenance["engine"]
+    ):
+        raise VerifyAnythingError("invalid evidence provenance")
+    if "source_run_id" in provenance and not digest(provenance["source_run_id"]):
+        raise VerifyAnythingError("invalid source evidence address")
+    for key in ("before_observation_finished_at", "after_observation_started_at"):
+        if key in provenance and not _utc(provenance[key]):
+            raise VerifyAnythingError("invalid evidence observation timestamp")
+    timing = result["timing_ns"]
+    fields(timing, ("total", "checks", "overhead"))
+    if (
+        any(type(value) is not int or value < 0 for value in timing.values())
+        or timing["total"] != timing["checks"] + timing["overhead"]
+    ):
+        raise VerifyAnythingError("invalid evidence timing")
+
+
 class EvidenceStore:
     """Private operator-owned local storage. Bundles include raw snapshot bytes."""
 
@@ -97,6 +193,8 @@ class EvidenceStore:
         """Persist a bundle atomically and return its manifest SHA-256."""
         if not isinstance(result, Result):
             raise VerifyAnythingError("expected a verification Result")
+        if result.observer == "evidence-replay/v1":
+            raise VerifyAnythingError("persist the original observation, not a replay of its evidence")
         snapshots = {"before": result.before, "after": result.after}
         document = {
             "schema_version": 1,
@@ -107,87 +205,83 @@ class EvidenceStore:
                 for name, snapshot in snapshots.items()
             },
         }
+        _validate_result(document["result"], result.contract, snapshots)
         payload = canonical_json(document)
         if len(payload) > _MAX_MANIFEST:
             raise VerifyAnythingError("evidence manifest size limit exceeded")
         run_id = sha256(payload)
-        temporary = None
         try:
             self.path.mkdir(mode=0o700, parents=True, exist_ok=True)
-            with _directory(self.path):
-                temporary = Path(tempfile.mkdtemp(prefix=".staging-", dir=self.path))
-                blobs = temporary / "blobs"
-                blobs.mkdir(mode=0o700)
-                seen = set()
-                for snapshot in snapshots.values():
-                    if snapshot is None:
-                        continue
-                    for entry in snapshot.entries.values():
-                        if entry.data is None:
-                            continue
-                        identity = sha256(entry.data)
-                        if identity not in seen:
-                            _write_file(blobs / identity, entry.data)
-                            seen.add(identity)
-                _write_file(temporary / "manifest.json", payload)
-                with _directory(blobs) as blob_directory, _directory(temporary) as staging_directory:
-                    os.fsync(blob_directory)
-                    os.fsync(staging_directory)
-                # Rename is atomic for readers and never replaces an existing nonempty bundle.
+            with _directory(self.path) as root:
+                temporary = f".staging-{uuid4().hex}"
+                os.mkdir(temporary, mode=0o700, dir_fd=root)
                 try:
-                    temporary.rename(self.path / run_id)
-                except OSError:
-                    self.read(run_id)
-                with _directory(self.path) as store_directory:
-                    os.fsync(store_directory)
+                    with _directory(temporary, root) as staging:
+                        os.mkdir("blobs", mode=0o700, dir_fd=staging)
+                        with _directory("blobs", staging) as blobs:
+                            self._write_blobs(blobs, snapshots)
+                            os.fsync(blobs)
+                        _write_file(staging, "manifest.json", payload)
+                        os.fsync(staging)
+                    try:
+                        os.rename(temporary, run_id, src_dir_fd=root, dst_dir_fd=root)
+                    except OSError as exc:
+                        if exc.errno not in (EEXIST, ENOTEMPTY):
+                            raise
+                        self._load_from(root, run_id)
+                    os.fsync(root)
+                finally:
+                    shutil.rmtree(temporary, dir_fd=root, ignore_errors=True)
             return run_id
         except OSError as exc:
             raise VerifyAnythingError("evidence could not be stored") from exc
-        finally:
-            if temporary is not None:
-                shutil.rmtree(temporary, ignore_errors=True)
+
+    @staticmethod
+    def _write_blobs(blobs, snapshots):
+        seen = set()
+        for snapshot in snapshots.values():
+            if snapshot is None:
+                continue
+            for entry in snapshot.entries.values():
+                if entry.data is None:
+                    continue
+                identity = sha256(entry.data)
+                if identity not in seen:
+                    _write_file(blobs, identity, entry.data)
+                    seen.add(identity)
 
     def _load(self, run_id):
         if not digest(run_id):
             raise VerifyAnythingError("expected a 64-character lowercase hexadecimal run ID")
         try:
-            with _directory(self.path) as root, _directory(run_id, root) as bundle:
-                payload = _resource(bundle, "manifest.json", _MAX_MANIFEST)
-                if sha256(payload) != run_id:
-                    raise VerifyAnythingError("evidence manifest digest mismatch")
-                document = read_json(payload)
-                if canonical_json(document) != payload:
-                    raise VerifyAnythingError("evidence manifest encoding mismatch")
-                fields(document, ("schema_version", "contract", "result", "snapshots"))
-                if type(document["schema_version"]) is not int or document["schema_version"] != 1:
-                    raise VerifyAnythingError("unsupported evidence schema_version")
-                contract = Contract.from_dict(document["contract"])
-                fields(document["snapshots"], ("before", "after"))
-                limits = snapshot_limits(document["contract"])
-                cache = {}
-                with _directory("blobs", bundle) as blobs:
-                    snapshots = {
-                        key: _restore(entries, blobs, limits, cache)
-                        for key, entries in document["snapshots"].items()
-                    }
-                result = document["result"]
-                fields(result, (
-                    "schema_version", "execution_id", "verdict", "contract", "checks", "snapshots",
-                    "changed_paths", "missing_required_paths", "issues", "environment",
-                    "environment_sha256", "provenance", "started_at", "finished_at", "timing_ns",
-                ))
-                if type(result["contract"]) is not dict or result["contract"].get("sha256") != contract.sha256:
-                    raise VerifyAnythingError("evidence contract digest mismatch")
-                if result["snapshots"] != {
-                    name: snapshot.sha256 if snapshot is not None else None
-                    for name, snapshot in snapshots.items()
-                }:
-                    raise VerifyAnythingError("evidence snapshot digest mismatch")
-                if result["environment_sha256"] != sha256(canonical_json(result["environment"])):
-                    raise VerifyAnythingError("evidence environment digest mismatch")
-                return document, contract, snapshots
+            with _directory(self.path) as root:
+                return self._load_from(root, run_id)
         except OSError as exc:
             raise VerifyAnythingError("evidence is unavailable or unreadable") from exc
+
+    @staticmethod
+    def _load_from(root, run_id):
+        with _directory(run_id, root) as bundle:
+            payload = _resource(bundle, "manifest.json", _MAX_MANIFEST)
+            if sha256(payload) != run_id:
+                raise VerifyAnythingError("evidence manifest digest mismatch")
+            document = read_json(payload)
+            if canonical_json(document) != payload:
+                raise VerifyAnythingError("evidence manifest encoding mismatch")
+            fields(document, ("schema_version", "contract", "result", "snapshots"))
+            if type(document["schema_version"]) is not int or document["schema_version"] != 1:
+                raise VerifyAnythingError("unsupported evidence schema_version")
+            contract = Contract.from_dict(document["contract"])
+            fields(document["snapshots"], ("before", "after"))
+            limits = snapshot_limits(document["contract"])
+            cache = {}
+            with _directory("blobs", bundle) as blobs:
+                snapshots = {
+                    key: _restore(entries, blobs, limits, cache)
+                    for key, entries in document["snapshots"].items()
+                }
+            _validate_result(document["result"], contract, snapshots)
+            return document, contract, snapshots
 
     def read(self, run_id: str) -> dict:
         """Return the original manifest after verifying its address and snapshot bytes."""
@@ -199,7 +293,7 @@ class EvidenceStore:
         document, contract, snapshots = self._load(run_id)
         if self.revocation(run_id) is not None:
             raise VerifyAnythingError("evidence run has been revoked")
-        result = _replay(contract, snapshots["before"], snapshots["after"], checkers)
+        result = _replay(contract, snapshots["before"], snapshots["after"], checkers, run_id)
         previous, current = document["result"], result.to_dict()
         for field in (
             "contract", "verdict", "checks", "changed_paths", "missing_required_paths", "issues",
@@ -218,30 +312,33 @@ class EvidenceStore:
             raise VerifyAnythingError("revocation requires a reason of at most 1024 characters")
         self.read(run_id)
         event = {"schema_version": 1, "run_id": run_id, "reason": reason, "revoked_at": _timestamp()}
-        directory = self.path / "_revocations"
-        temporary = None
         try:
-            directory.mkdir(mode=0o700, exist_ok=True)
-            with _directory(directory) as parent:
-                descriptor, name = tempfile.mkstemp(prefix=".staging-", dir=directory)
-                temporary = Path(name)
-                with os.fdopen(descriptor, "wb") as target:
-                    target.write(canonical_json(event))
-                    target.flush()
-                    os.fsync(target.fileno())
+            with _directory(self.path) as root:
                 try:
-                    os.link(temporary.name, run_id, src_dir_fd=parent, dst_dir_fd=parent)
-                except FileExistsError as exc:
-                    raise VerifyAnythingError("evidence run already revoked") from exc
-                # The ledger is fail-closed while the staging hard link still exists.
-                temporary.unlink()
-                os.fsync(parent)
+                    os.mkdir("_revocations", mode=0o700, dir_fd=root)
+                except FileExistsError:
+                    pass
+                with _directory("_revocations", root) as ledger:
+                    os.fsync(root)
+                    temporary = f".staging-{uuid4().hex}"
+                    try:
+                        _write_file(ledger, temporary, canonical_json(event))
+                        try:
+                            os.link(
+                                temporary, run_id, src_dir_fd=ledger, dst_dir_fd=ledger,
+                                follow_symlinks=False,
+                            )
+                        except FileExistsError as exc:
+                            raise VerifyAnythingError("evidence run already revoked") from exc
+                    finally:
+                        try:
+                            os.unlink(temporary, dir_fd=ledger)
+                        except FileNotFoundError:
+                            pass
+                    os.fsync(ledger)
             return event
         except OSError as exc:
             raise VerifyAnythingError("revocation could not be stored") from exc
-        finally:
-            if temporary is not None:
-                temporary.unlink(missing_ok=True)
 
     def revocation(self, run_id: str) -> dict | None:
         """Read the operator's revocation for a run, if present."""

@@ -12,11 +12,13 @@ _DEFAULT_LIMITS = {
     "max_files": 1_000,
     "max_file_bytes": 1_048_576,
     "max_total_bytes": 16_777_216,
+    "max_evaluation_bytes": 67_108_864,
 }
 _MAX_LIMITS = {
     "max_files": 10_000,
     "max_file_bytes": 16_777_216,
     "max_total_bytes": 67_108_864,
+    "max_evaluation_bytes": 268_435_456,
 }
 
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0a2
+
+- Added a one-shot SDK session to capture the same staged workspace before and after an operation.
+- Added a second metadata pass to detect snapshot changes during capture and a byte budget for built-in checks.
+- Made CSV field parsing independent of process-wide settings and added large-cell and multiline coverage.
+- Validated stored receipts against their contracts, snapshots and verdict, linked replay output to its source, and made first revocation publication durable.
+- Made Docker shell cleanup run on interruption and applied the timeout to guest start and wait.
+- Added six multi-artifact benchmark workflows, hashed build dependency constraints and reproducible distribution checks.
+
 ## 0.1.0a1
 
 - Introduced the version-one contract, Python SDK and CLI with three verification outcomes.

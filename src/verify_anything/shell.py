@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import subprocess
 from tempfile import TemporaryDirectory
+from time import monotonic
 from uuid import uuid4
 
 from .checks import Checker, CheckOutcome, CheckStatus
@@ -82,8 +83,12 @@ def docker_shell_checker(
                     "--user=65534:65534", "--workdir=/", "--entrypoint=/bin/sh",
                     *mounts, image, "/check.sh", "/before", "/after",
                 )
-                call("start", name)
-                exit_code = call("wait", name, timeout=timeout_seconds)
+                deadline = monotonic() + timeout_seconds
+                call("start", name, timeout=min(5, timeout_seconds))
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired("Docker shell check", timeout_seconds)
+                exit_code = call("wait", name, timeout=remaining)
                 state = call("inspect", "--format", "{{.State.Status}} {{.State.OOMKilled}} {{json .State.Error}}", name)
                 if state == b'exited false ""':
                     if exit_code == b"0":
@@ -98,10 +103,11 @@ def docker_shell_checker(
                 outcome = CheckOutcome(CheckStatus.INCONCLUSIVE, "script_timeout")
             except (OSError, subprocess.CalledProcessError):
                 outcome = CheckOutcome(CheckStatus.INCONCLUSIVE, "container_unavailable")
-            try:
-                call("rm", "--force", name)
-            except (OSError, subprocess.SubprocessError):
-                return CheckOutcome(CheckStatus.INCONCLUSIVE, "container_cleanup_unconfirmed")
+            finally:
+                try:
+                    call("rm", "--force", name)
+                except (OSError, subprocess.SubprocessError):
+                    outcome = CheckOutcome(CheckStatus.INCONCLUSIVE, "container_cleanup_unconfirmed")
             return outcome
 
     return Checker(version, validate, evaluate)

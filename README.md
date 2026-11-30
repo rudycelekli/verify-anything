@@ -52,10 +52,12 @@ if result.verdict is Verdict.ACCEPTED:
 
 1. The reviewer defines allowed path changes, required evidence, and domain invariants in a versioned contract.
 2. The verifier reads reviewer-selected before and after trees into bounded, immutable snapshots.
-3. Versioned checkers evaluate the bytes and metadata independently of the producer's status messages.
+3. Versioned checkers evaluate the bytes and metadata independently of the producer's status messages. A per-contract evaluation budget bounds repeated reads of large artifacts.
 4. An optional content-addressed bundle holds the original snapshots, contract and report. Replay checks the hashes and recomputes the decision.
 
 The reviewer controls the contract, initial state and verifier runtime. Snapshot trees must be quiescent while observed. Use the returned manifest hash as the evidence identity and exchange it through a trusted channel. Evidence stores contain raw input and output bytes. Stage only data you are authorized to retain and share.
+
+Integrations that control the producer lifecycle can use `VerificationSession` to capture one staged directory before and after an operation. The session records both observation boundaries and detects replacement of the observed root. See [session usage](docs/CONTRACTS.md#observing-an-operation).
 
 ## Reference
 

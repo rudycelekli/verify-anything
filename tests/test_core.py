@@ -1,4 +1,6 @@
 import copy
+import csv
+from dataclasses import replace
 from importlib.resources import files
 from itertools import product
 import json
@@ -10,9 +12,11 @@ from unittest.mock import patch
 from concurrent.futures import ThreadPoolExecutor
 
 from verify_anything import (
-    Checker, CheckOutcome, CheckStatus, Contract, EvidenceStore, Verdict, VerifyAnythingError, verify,
+    Checker, CheckOutcome, CheckStatus, Contract, EvidenceStore, Verdict, VerificationSession,
+    VerifyAnythingError, verify,
 )
 from verify_anything.engine import CheckResult, _verdict
+from verify_anything.snapshot import ObservationError, capture
 
 
 def declaration(check_type, params, *, identifier="check", mandatory=True):
@@ -173,6 +177,90 @@ class VerificationTests(unittest.TestCase):
                 (self.after / "out").write_text(raw)
                 self.assertIs(self.evaluate(check).verdict, expected)
 
+    def test_csv_quotes_and_large_cells_ignore_ambient_csv_limits(self):
+        cell = 'x' * 150_000 + ',\r\n"quoted"'
+        check = declaration("csv_records", {
+            "path": "out", "key": "id", "expected": [{"id": "1", "value": cell}],
+        })
+        (self.after / "out").write_bytes(
+            ('id,value\r\n1,"' + cell.replace('"', '""') + '"\r\n').encode()
+        )
+        previous = csv.field_size_limit(16)
+        try:
+            self.assertIs(self.evaluate(check).verdict, Verdict.ACCEPTED)
+            (self.after / "out").write_text('id,value\n1,"no closing quote\n')
+            self.assertIs(self.evaluate(check).verdict, Verdict.REJECTED)
+        finally:
+            csv.field_size_limit(previous)
+
+    def test_optional_byte_checks_cannot_deplete_mandatory_budget(self):
+        (self.after / "out").write_text("fresh")
+        params = {"path": "out", "text": "fresh"}
+        raw = document(
+            declaration("text_contains", params, identifier="optional", mandatory=False),
+            declaration("text_contains", params),
+        )
+        raw["limits"] = {"max_evaluation_bytes": 5}
+        result = verify(Contract.from_dict(raw), before=self.before, after=self.after)
+        self.assertIs(result.verdict, Verdict.ACCEPTED)
+        self.assertEqual(result.checks[-2].code, "evaluation_byte_budget_exhausted")
+        raw["limits"]["max_evaluation_bytes"] = 4
+        result = verify(Contract.from_dict(raw), before=self.before, after=self.after)
+        self.assertIs(result.verdict, Verdict.INCONCLUSIVE)
+
+    def test_capture_detects_edit_after_a_file_read(self):
+        path = self.after / "out"
+        path.write_text("first")
+        original = os.scandir
+        scans = 0
+
+        def scan(descriptor):
+            nonlocal scans
+            scans += 1
+            if scans == 2:
+                path.write_text("changed")
+            return original(descriptor)
+
+        limits = {"max_files": 10, "max_file_bytes": 20, "max_total_bytes": 20}
+        with patch("verify_anything.snapshot.os.scandir", side_effect=scan):
+            with self.assertRaises(ObservationError):
+                capture(self.after, limits)
+
+    def test_session_spans_operation_once_and_replays(self):
+        target = self.after / "out"
+        target.write_text("old")
+        contract = Contract.from_dict(document(declaration("changed", {"path": "out"})))
+        session = VerificationSession(contract, directory=self.after)
+        self.assertTrue(session.ready)
+        target.write_text("new")
+        result = session.finish()
+        self.assertIs(result.verdict, Verdict.ACCEPTED)
+        self.assertEqual(result.before.read("out"), b"old")
+        self.assertEqual(result.after.read("out"), b"new")
+        provenance = result.to_dict()["provenance"]
+        self.assertEqual(provenance["observer"], "local-directory-session/v1")
+        self.assertLessEqual(
+            provenance["before_observation_finished_at"], provenance["after_observation_started_at"],
+        )
+        store = EvidenceStore(self.root / "evidence")
+        run_id = store.write(result)
+        replay = store.replay(run_id)
+        self.assertEqual(replay.to_dict()["provenance"]["source_run_id"], run_id)
+        with self.assertRaisesRegex(VerifyAnythingError, "original observation"):
+            store.write(replay)
+        with self.assertRaisesRegex(VerifyAnythingError, "already finished"):
+            session.finish()
+
+    def test_session_refuses_replacement_root(self):
+        contract = Contract.from_dict(document(declaration("exists", {"path": "out"})))
+        session = VerificationSession(contract, directory=self.after)
+        self.after.rename(self.root / "old-root")
+        self.after.mkdir()
+        (self.after / "out").touch()
+        result = session.finish()
+        self.assertIs(result.verdict, Verdict.INCONCLUSIVE)
+        self.assertIn("after_observation_incomplete", result.issues)
+
     def test_no_follow_and_bounded_observation(self):
         external = self.root / "outside"
         external.write_text("example")
@@ -277,6 +365,31 @@ class EvidenceTests(unittest.TestCase):
             self.store.replay(run_id)
         with self.assertRaises(VerifyAnythingError):
             self.store.revoke(run_id, "duplicate")
+
+    def test_root_directory_is_synced_before_first_revocation(self):
+        run_id = self.store.write(self.result)
+        original = os.fsync
+        root_identity = self.store.path.stat().st_ino
+        syncs = []
+
+        def sync(descriptor):
+            syncs.append(os.fstat(descriptor).st_ino)
+            if syncs[-1] == root_identity:
+                raise OSError("root sync fault")
+            return original(descriptor)
+
+        with patch("verify_anything.evidence.os.fsync", side_effect=sync):
+            with self.assertRaisesRegex(VerifyAnythingError, "could not be stored"):
+                self.store.revoke(run_id, "corrected oracle")
+        self.assertEqual(syncs, [root_identity])
+        self.assertIsNone(self.store.revocation(run_id))
+        self.assertIs(self.store.replay(run_id).verdict, Verdict.ACCEPTED)
+
+    def test_inconsistent_result_is_never_promoted_to_evidence(self):
+        inconsistent = replace(self.result, verdict=Verdict.REJECTED)
+        with self.assertRaisesRegex(VerifyAnythingError, "verdict disagrees"):
+            self.store.write(inconsistent)
+        self.assertFalse(self.store.path.exists())
 
     def test_atomic_fault_and_concurrent_retry(self):
         with patch("verify_anything.evidence._write_file", side_effect=OSError("fault injection")):

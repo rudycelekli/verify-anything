@@ -1,0 +1,35 @@
+name: Bug report
+description: Report an unexpected verdict, evidence problem, or broken interface
+body:
+  - type: markdown
+    attributes:
+      value: Report suspected security issues privately using the repository security policy. Use synthetic fixtures in public issues and omit credentials, raw evidence, and protected cases.
+  - type: input
+    id: environment
+    attributes:
+      label: Version and environment
+      description: Include the Verify Anything version, Python version, OS, and interface.
+      placeholder: "0.1.0a1, Python 3.13, Linux, CLI"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: Describe the relevant contract rule and the verdict or behavior you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed result
+      description: Include the verdict, exit code, or structured error with sensitive values removed.
+    validations:
+      required: true
+  - type: textarea
+    id: reproducer
+    attributes:
+      label: Minimal synthetic reproduction
+      description: Share the command or SDK call and the smallest synthetic inputs that reproduce the issue.
+    validations:
+      required: true

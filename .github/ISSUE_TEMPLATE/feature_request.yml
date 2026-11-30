@@ -1,0 +1,22 @@
+name: Feature request
+description: Propose a verification workflow, checker, or interface improvement
+body:
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Use case
+      description: Describe the outcome you need to verify and where the current workflow stops.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Decision and evidence
+      description: Describe the observable inputs that would distinguish accepted, rejected, and inconclusive outcomes.
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Compatibility or trust boundaries
+      description: Note relevant platforms, evaluator permissions, or effects on existing evidence and contracts.

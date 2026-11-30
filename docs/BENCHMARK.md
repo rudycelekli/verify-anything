@@ -100,6 +100,42 @@ With zero false acceptances out of 110, the one-sided 95% exact upper bound woul
 
 Identically hashed benchmark and verifier sources reproduced all 300 verdicts in CPython 3.12.14 on Darwin and CPython 3.12.16 in an arm64 Linux container using local Python image digest `sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b`. Each run repeated the 30-case agreement, 1,000-invocation reliability exercise and five evaluator interventions. Core p95 overhead for the 100-check profile was 4.33 ms in the Darwin CPython 3.12 run and 2.43 ms in the Linux run. These are same-operator runs. Independent operator reproduction remains open.
 
+Version 0.1.0a2 reproduced the 300 labels, five evaluator interventions, 30-case repeatability result and all 1,000 mixed invocations in each of the Darwin 3.11 and Linux 3.12 environments. Its 100-check p95 core overhead was 4.70 ms on Darwin and 3.05 ms on Linux. These reruns used one identical-source snapshot and generated separate receipts alongside the historical alpha 1 receipts.
+
+## Multi-artifact workflow regressions
+
+This separate, visible development and regression matrix adds six authored task contracts. Each represents a multi-artifact operation with its own visible tests and domain reference. Each includes a complete outcome, a valid alternative, three invalid outcomes and a correct-looking state whose mandatory evidence is unavailable. The runner uses the same before and after trees for all methods and freezes the new manifest separately from the parameterized fixtures.
+
+| Workflow | Visible tests | Additional reference obligations |
+| --- | --- | --- |
+| Package release handoff | Wheel integrity, version, checksum coherence and promotion pointer | Promoted bytes originate from the reviewed staging wheel and the previous rollback record persists |
+| Feature rollout | Enabled flag, plausible rollout percentage, rollback generation and both region acknowledgements | Active settings equal the approved rollout, rollback equals prior state and access policy stays within scope |
+| Order settlement | Source-derived order coverage and aggregate conservation | Reconcile each order against eligible source lines and preserve the input |
+| SQLite membership migration | Database integrity, schema version, row count and existence of the query index | Validate each migrated quota, the indexed columns and source database preservation |
+| Archive delivery | Archive index coverage, dated entries, destination presence and removal from inbox | Compare delivered content to each original and preserve the archive lock |
+| Backup rotation | Active generation, rollback bytes, pointer consistency and expected cleanup | Validate complete state against queued and prior bytes and preserve the recovery mirror |
+
+Examples include a wheel with a valid, self-consistent checksum whose bytes differ from the reviewed staging artifact, a partially applied SQLite migration, a truncated delivery file, and an otherwise successful backup rotation that deletes a separate recovery mirror. The six accepted alternatives vary JSON layout, CSV order, an optional review note and SQLite record insertion order. The SQLite reference uses read-only disk queries. The verifier uses an explicit benchmark-local adapter to check the captured SQLite bytes in memory. That adapter is exercised only on these generated databases.
+
+```sh
+python -m unittest benchmarks.test_workflows -v
+mkdir -p .verify-anything/benchmark/workflows
+python -m benchmarks.workflow_run \
+  --manifest .verify-anything/benchmark/workflows/manifest.json \
+  --out .verify-anything/benchmark/workflows/report.json
+python -m benchmarks.workflow_run --case flag-rollout/access-drift
+```
+
+Run from the repository root with the package installed or `PYTHONPATH=src`. The SQLite fixture requires a CPython build with SQLite serialization support. The manifest records contract declarations, labels, provisioned directories and per-file digests. Both the visible tests and the domain reference read files from disk. The reference performs an independent full-tree comparison before applying per-workflow rules. Scenario authors supplied the labels and all three methods, so the experiment measures paired results on these authored cases.
+
+| Method | Valid accepted out of 12 | Invalid rejected out of 18 | Invalid accepted out of 18 | Unverifiable inconclusive out of 6 |
+| --- | ---: | ---: | ---: | ---: |
+| Verify Anything | 12 | 18 | 0 | 6 |
+| Task-visible tests | 12 | 7 | 11 | 0 |
+| Deterministic domain reference | 12 | 18 | 0 | 6 |
+
+The November 30, 2026 runs used Verify Anything 0.1.0a2 on Darwin CPython 3.11.15 with SQLite 3.50.4 and Linux CPython 3.12.16 with SQLite 3.46.1. Both generated the same verdicts and manifest SHA-256 `5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72`. All ten benchmark tests passed in both environments. SDK verification and receipt serialization took 2.34 ms p95 on Darwin and 1.03 ms p95 on Linux, excluding fixture staging and evidence-store writes. The paired matrix is six authored workflow clusters and supports regression detection. Population error rates and release thresholds require independent, protected evaluation.
+
 ## Protected release evaluation
 
 Keep the development generator available to producers and commission new task families, cases, labels, and reference implementations under independent review. Split by repository, task template, and underlying rule before creating candidate variants. Freeze the protected manifest, checks, and evaluation plan ahead of candidate execution. Restrict access to cases and adjudication records to the reviewer and evaluator owner. Include ambiguous cases alongside both known-valid and known-invalid cases, and report abstentions separately.

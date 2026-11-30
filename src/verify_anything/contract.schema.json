@@ -88,6 +88,12 @@
           "minimum": 1,
           "maximum": 67108864,
           "default": 16777216
+        },
+        "max_evaluation_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 268435456,
+          "default": 67108864
         }
       }
     },
