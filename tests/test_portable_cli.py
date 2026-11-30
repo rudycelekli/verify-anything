@@ -14,7 +14,7 @@ from verify_anything import Contract, EvidenceStore, attest_evidence, verify
 class DemoCliTests(unittest.TestCase):
     def test_installed_demo_runs_all_three_verdicts(self):
         result = subprocess.run(
-            [sys.executable, "-m", "verify_anything.cli", "demo"], capture_output=True, check=False, timeout=10,
+            [sys.executable, "-m", "verify_anything", "demo"], capture_output=True, check=False, timeout=10,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         demonstration = json.loads(result.stdout)

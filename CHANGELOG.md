@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0a7
+
+- Added `python -m verify_anything` as an entry point for the installed CLI and demo.
+- Added a PyPI Trusted Publishing workflow that uploads only bytes matching a successful tagged GitHub CI build.
+
 ## 0.1.0a6
 
 - Aligned the onboarding benchmark with the explicit signature algorithm field in portable replay receipts.
