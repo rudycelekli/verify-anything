@@ -1,0 +1,98 @@
+{
+  "comparison_schemas_replayed": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "distributions": {
+    "verify_anything-0.1.0a9-py3-none-any.whl": "0cf8ac74f60bb4bab1ddd5a4218b78cb02430560f2c03d1f949971bf9e6b6ff5",
+    "verify_anything-0.1.0a9.tar.gz": "c208a5144061d1035329b3e9189b3fed1721b91e6becf0e22c09830ccb50ae71"
+  },
+  "hosted": {
+    "artifact_id": 15521842890,
+    "distribution_archive_sha256": "a1a994ed37f093934e9a702508b0e3b06c263f6ff0f233ce39f29a3bf0987737",
+    "installed_package_checks": {
+      "test (macos-15, 3.11)": {
+        "job_id": 142878508702,
+        "log_sha256": "26fb17ebf4d3cb8865ebd251e3ef2e09e72830b65e510231f5766c70ba7ec349"
+      },
+      "test (macos-15, 3.12)": {
+        "job_id": 142878508922,
+        "log_sha256": "645bf4fb052ad1d0a83b63415089380e96e800e23e23848b4be673a46d7440e6"
+      },
+      "test (macos-15, 3.13)": {
+        "job_id": 142878508943,
+        "log_sha256": "f4ed84328a6432d86f1821c3aa9196fb2acacb912ac3d7d4c8ded82b9964bfd8"
+      },
+      "test (macos-15, 3.14)": {
+        "job_id": 142878508752,
+        "log_sha256": "b00b027ca37ff39bd5b087c67751d6ef25a77323a087175cf77cbc108b43eebb"
+      },
+      "test (ubuntu-24.04, 3.11)": {
+        "job_id": 142878508961,
+        "log_sha256": "8bf94044c8c389adb3ebf8bceb7dcee4a670791c1983d0db48a84684435df342"
+      },
+      "test (ubuntu-24.04, 3.12)": {
+        "job_id": 142878508363,
+        "log_sha256": "1e51e143cd5ab5efa5de54518ef6765a8d598d3a6e5160eada18ed1aea5c4860"
+      },
+      "test (ubuntu-24.04, 3.13)": {
+        "job_id": 142878508941,
+        "log_sha256": "2afa4c631feddedd2d59cfbfdc25ec5ca258e04e95420a0875786103cc5542a0"
+      },
+      "test (ubuntu-24.04, 3.14)": {
+        "job_id": 142878508789,
+        "log_sha256": "3c53a3e22bb35ede556c1d39a249a607e1238e06bb0da9620a7988c2448da179"
+      }
+    },
+    "jobs_passed": 13,
+    "matches_local_rebuild": true,
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46713325938"
+  },
+  "metric_contributions_checked_against_full_delta": true,
+  "protected_outcomes_measured": false,
+  "public_alpha8_control": {
+    "case_count": 3,
+    "classified": "synthetic-validation",
+    "comparison_sha256": "ece38fd6e084bd66a373146b2de32a714165a7bba482048f934da447add6e0f8",
+    "metrics": {
+      "conclusive_coverage": {
+        "all_case_delta": 0.5,
+        "both_returned": {
+          "baseline_events": 1,
+          "contribution_to_all_case_delta": 0.0,
+          "observations": 1,
+          "verify_anything_events": 1
+        },
+        "missing_verdict": {
+          "baseline_events": 0,
+          "contribution_to_all_case_delta": 0.5,
+          "observations": 1,
+          "verify_anything_events": 1
+        }
+      },
+      "false_rejection": {
+        "all_case_delta": -1.0,
+        "both_returned": {
+          "baseline_events": 1,
+          "contribution_to_all_case_delta": -1.0,
+          "observations": 1,
+          "verify_anything_events": 0
+        },
+        "missing_verdict": {
+          "baseline_events": 0,
+          "contribution_to_all_case_delta": 0.0,
+          "observations": 0,
+          "verify_anything_events": 0
+        }
+      }
+    },
+    "review_packet_sha256": "0c30be67acc27a41592aa203c8772f4bfc81d4225686faa354549f3a8d655674",
+    "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+  },
+  "schema_version": 1,
+  "scope": "Synthetic check of the paired metric partition and report replay.",
+  "source_revision": "d6849aee0d151a3c809e991e18987b9a2d56df69",
+  "version": "0.1.0a9"
+}

@@ -236,7 +236,14 @@ The resulting private report pairs each method against Verify Anything, retains 
 
 Comparison reports repeat these summaries for each represented family and risk level. Case counts and rate denominators are calculated within each slice. An empty denominator has no rate. Since schema 3, `answer_states` pairs the candidate's correct, incorrect, and missing verdicts with the baseline's corresponding states. `both_returned` reports a sensitivity analysis on the cases where both returned a verdict. Those conditional rates can reflect differences in which cases each method answered. Use the complete planned set for the primary results.
 
-Schema 4 adds `paired_metric_contributions`. For each metric it records the eligible cases and each method's events in two groups, cases where both returned verdicts and cases where either verdict is missing. Each group's event difference uses the full metric denominator. The two contributions add to the full-cohort delta, apart from floating-point rounding. When the full denominator is empty, both contributions are null. Packet replay supports schemas 1 through 4 and reconstructs the summaries from the pinned sources.
+Schema 4 adds `paired_metric_contributions`. For each metric it records the eligible cases and each method's events in two groups, cases where both returned verdicts and cases where either verdict is missing. An `INCONCLUSIVE` result counts as a returned verdict. Each group's event difference uses the full metric denominator. The two contributions add to the full-cohort delta, apart from floating-point rounding. When the full denominator is empty, both contributions are null. Packet replay supports schemas 1 through 4 and reconstructs the summaries from the pinned sources.
+
+In a three-case synthetic control with the published alpha 8 wheel, the scripted baseline left one known-invalid case unanswered. The deltas below compare Verify Anything with that baseline. [Exact wheel, report and packet hashes](release-evidence/0.1.0a9-paired-contributions-d6849ae.json)
+
+| Metric | Eligible cases | Both returned | Missing verdict | Full-cohort delta |
+| --- | ---: | ---: | ---: | ---: |
+| Conclusive coverage | 2 | 0 pp | +50 pp | +50 pp |
+| False rejection | 1 | −100 pp | 0 pp | −100 pp |
 
 The paired bootstrap resamples whole reviewer-defined groups, using the same sampled groups for both methods. Each metric reports the number of groups with relevant cases, the number of draws with a defined denominator, and a descriptive 95% percentile interval when at least two groups contribute. An interval from a small or homogeneous set of groups can be unstable or degenerate. Use these intervals alongside the preregistered gates and independent review. [Field and Welsh on bootstrapping clustered data](https://doi.org/10.1111/j.1467-9868.2007.00593.x)
 
