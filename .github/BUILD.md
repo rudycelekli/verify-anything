@@ -66,7 +66,9 @@ Keep the inventory, scan time, advisory reports, and tool version together. Conf
 
 ## Publish a GitHub alpha to PyPI
 
-Create a public GitHub prerelease for the exact `main` commit that passed the release CI run. Attach the tested wheel, source distribution, and `SHA256SUMS` from that run. Keep the source commit, release tag, and CI run ID together in the release record.
+Prepare a draft GitHub prerelease targeting the exact `main` commit that passed the release CI run. Attach the tested wheel, source distribution, and `SHA256SUMS` from that run. Keep the source commit, release tag, and CI run ID together in the release record. [GitHub CLI draft release options](https://cli.github.com/manual/gh_release_create)
+
+Before publishing, download the draft's three assets with an authenticated checkout. Compare each file directly with the corresponding CI artifact, verify that the draft targets the qualified source commit, and run the packaged demo against the downloaded wheel in a clean environment. Once publication is approved, verify the public tag resolves to that commit and exercise the public download workflow. [Release approval and verification](../docs/PUBLIC_RELEASE.md#open-release-gates) · [Public download workflow](workflows/release-consumer.yml)
 
 When install instructions improve after publication, link the release notes to the README revision exercised against the published wheel. Verify the rendered links on the public release page and check the original tag and asset digests. [Alpha 8 release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8) · [Installation evidence](../docs/release-evidence/0.1.0a8-offline-after-exhaustion-d3b8f63.json)
 
@@ -74,10 +76,10 @@ Use `mode=verify-candidate` to check the CI distributions before creating the Gi
 
 ```sh
 gh workflow run pypi-publish.yml --repo rudycelekli/verify-anything --ref main \
-  -f tag=v0.1.0a9 -f ci_run=46704097844 -f qualification_run=46704907440 -f mode=verify-candidate
+  -f tag=v0.1.0a9 -f ci_run=46745155347 -f qualification_run=46745673019 -f mode=verify-candidate
 ```
 
-The current alpha 9 preflight matched the distribution hashes and full compatibility audit for build `5826c7c`. Its PyPI upload and public-install jobs were skipped. [Exact candidate and preflight evidence](../docs/release-evidence/0.1.0a9-5826c7c-late-withdrawal.json)
+The alpha 9 preflight matched the distribution hashes and full compatibility audit for build `6af980d`. Its PyPI upload and public-install jobs were skipped. [Exact candidate and preflight evidence](../docs/release-evidence/0.1.0a9-6af980d-candidate-qualification.json)
 
 Earlier hosted checks accepted the matching alpha 9 audit, rejected it against a different successful build, and matched the published alpha 8 GitHub files to their verified build. All three checks skipped the PyPI jobs. [Preflight runs and artifact hashes](../docs/release-evidence/pypi-preflight-9873f7c.json)
 
