@@ -131,6 +131,14 @@ def _check_install_retry(directory, environment, wheel, install, replay):
             "unrelated_evidence_path_preserved": True, "run_id": accepted["run_id"]}
 
 
+def _with_shadowed_module(directory, environment):
+    shadow = directory / "other-checkout"
+    shadow.mkdir()
+    (shadow / "verify_anything.py").write_text('raise RuntimeError("unexpected verifier import from PYTHONPATH")\n',
+                                               encoding="utf-8")
+    return environment | {"PYTHONPATH": str(shadow)}
+
+
 def _check_offline_install(directory, environment, document, wheel, offline_wheel, replay):
     directory.mkdir()
     blocks = _shell_blocks(document, "### Offline fallback")
@@ -141,7 +149,7 @@ def _check_offline_install(directory, environment, document, wheel, offline_whee
     if sha256(approved).hexdigest() != wheel.digest:
         raise ValueError("offline test requires the exact published wheel")
     path = directory / wheel.name
-    env = environment | OFFLINE_PROXIES
+    env = _with_shadowed_module(directory, environment | OFFLINE_PROXIES)
     missing = subprocess.run(["sh", "-c", install], cwd=directory, env=env, capture_output=True, timeout=30)
     if missing.returncode == 0 or b"Wheel not found" not in missing.stderr or (directory / ".venv").exists():
         raise ValueError("the offline instructions must report a missing wheel before creating an environment")
@@ -156,7 +164,7 @@ def _check_offline_install(directory, environment, document, wheel, offline_whee
     check_demo_replay(output, accepted)
     _check_installed_wheel(directory, env, wheel, ".venv", source_url=path.as_uri())
     return {"missing_wheel_reported_before_setup": True, "changed_wheel_rejected_before_setup": True,
-            "installed_from_local_file": True,
+            "installed_from_local_file": True, "shadowed_module_ignored": True,
             "accepted_replay": True, "run_id": accepted["run_id"]}
 
 
@@ -199,18 +207,20 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
             study_pin = prepare(observer, wheel, study_wheel, document, supplied_wheel=supplied_wheel)
         started_at = datetime.now(timezone.utc).isoformat()
         study_started = perf_counter_ns()
-        output, install_ms = _run(install_command, directory, environment)
+        run_environment = _with_shadowed_module(directory, environment) if check_retry else environment
+        output, install_ms = _run(install_command, directory, run_environment)
         accepted = _accepted_demo(output)
         manual_run_id = "RUN_ID" in replay_command
         if manual_run_id:
             replay_command = replay_command.replace("RUN_ID", accepted["run_id"])
-        output, replay_ms = _run(replay_command, directory, environment)
+        output, replay_ms = _run(replay_command, directory, run_environment)
         finished_at = datetime.now(timezone.utc).isoformat()
         elapsed_seconds = (perf_counter_ns() - study_started) / 1e9
         check_demo_replay(output, accepted)
         source_url = (directory / wheel.name).as_uri() if supplied_wheel else None
         _check_installed_wheel(directory, environment, wheel, ".venv", source_url=source_url)
         if check_retry:
+            captured["shadowed_module_ignored"] = True
             captured["transient_install_retry"] = _check_transient_install_retry(
                 directory / "transient-install-failure", environment, wheel, install_command, replay_command,
             )

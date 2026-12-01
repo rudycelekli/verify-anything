@@ -21,7 +21,7 @@ verify_anything_url='https://github.com/rudycelekli/verify-anything/releases/dow
     printf '%s\n' 'The wheel install failed. Retrying once with the same SHA-256 pin.' >&2
     "$verify_anything_env/bin/python" -m pip install --no-deps --no-cache-dir --force-reinstall "$verify_anything_url"
   }) &&
-  "$verify_anything_env/bin/verify-anything" demo --evidence-dir "$verify_anything_env/demo-evidence" > "$verify_anything_env/demo.json" &&
+  "$verify_anything_env/bin/python" -I -m verify_anything demo --evidence-dir "$verify_anything_env/demo-evidence" > "$verify_anything_env/demo.json" &&
   cat "$verify_anything_env/demo.json"
 ```
 
@@ -30,12 +30,12 @@ Replay the `ACCEPTED` case. This reads its run ID from the saved demo output.
 ```sh
 verify_anything_env="${VERIFY_ANYTHING_DEMO_ENV:-.venv}"
 verify_anything_run_id=$("$verify_anything_env/bin/python" -I -c 'import json, sys; [run_id] = [case["run_id"] for case in json.load(open(sys.argv[1]))["cases"] if case["verdict"] == "ACCEPTED"]; print(run_id)' "$verify_anything_env/demo.json") &&
-  "$verify_anything_env/bin/verify-anything" replay "$verify_anything_run_id" --evidence-dir "$verify_anything_env/demo-evidence"
+  "$verify_anything_env/bin/python" -I -m verify_anything replay "$verify_anything_run_id" --evidence-dir "$verify_anything_env/demo-evidence"
 ```
 
 If the pip command fails, the quick start reruns it once with the same wheel hash. If `.venv` already exists or the retry fails, run `export VERIFY_ANYTHING_DEMO_ENV=.venv-retry` and rerun both blocks, or use the offline fallback below. Choose an environment name that does not already exist. Each environment holds its own demo JSON and replay evidence.
 
-The equivalent module commands start with `python -m verify_anything`. Tell us what happened on your first run, including successful replays and steps where you got stuck. [First-use feedback](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml)
+The demo and replay commands use Python's isolated mode so they load the verifier from the fresh environment even when `PYTHONPATH` points to another checkout. Tell us what happened on your first run, including successful replays and steps where you got stuck. [First-use feedback](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml)
 
 ### Offline fallback
 
@@ -53,7 +53,7 @@ verify_anything_sha=fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173
   "$verify_anything_python" -m venv "$verify_anything_env" &&
   (printf '%s --hash=sha256:%s\n' "$verify_anything_wheel" "$verify_anything_sha" |
     "$verify_anything_env/bin/python" -m pip --isolated --disable-pip-version-check install --no-index --no-deps --require-hashes -r /dev/stdin) &&
-  "$verify_anything_env/bin/verify-anything" demo --evidence-dir "$verify_anything_env/demo-evidence" > "$verify_anything_env/demo.json" &&
+  "$verify_anything_env/bin/python" -I -m verify_anything demo --evidence-dir "$verify_anything_env/demo-evidence" > "$verify_anything_env/demo.json" &&
   cat "$verify_anything_env/demo.json"
 ```
 
