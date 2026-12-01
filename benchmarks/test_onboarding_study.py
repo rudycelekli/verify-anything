@@ -7,6 +7,7 @@ from shutil import copytree
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+from uuid import UUID
 
 from verify_anything import EvidenceStore, VerifyAnythingError, __version__
 from verify_anything.common import read_json, sha256
@@ -273,7 +274,7 @@ class OnboardingStudyTests(unittest.TestCase):
         write_document(self.root / "additions.json", remaining)
         observations = write_document(self.root / "observations.json", [])
         with (patch("benchmarks.onboarding_study.verify_installed_wheel"),
-              patch("benchmarks.onboarding_study._outcome", return_value=("success", None))):
+              patch("benchmarks.onboarding_study._outcome", return_value=("success", None, None))):
             first = freeze_plan(self.root, draft="draft.json", protocol="protocol.md", out="plan-0.json")
             result = score(self.root, plan="plan-0.json", plan_sha=first, observations="observations.json",
                            observations_sha=observations, out="interim.json")
@@ -564,3 +565,20 @@ class OnboardingStudyTests(unittest.TestCase):
         with self.assertRaisesRegex(VerifyAnythingError, "reused study evidence"):
             self.report(["p1", "p2"], [first, first | {"participant": "p2"}])
         self.assertFalse((self.root / "report.json").exists())
+
+    def test_distinct_bundles_with_same_execution_are_ineligible_for_success(self):
+        with patch("verify_anything.engine.uuid4", return_value=UUID(int=1)):
+            first = self.attempt("p1")
+            second = self.attempt("p2", assisted=True)
+        self.assertNotEqual(first["run_id"], second["run_id"])
+        unique = self.attempt("p3")
+
+        report = self.report(["p1", "p2", "p3"], [first, second, unique])
+
+        result = report["platforms"][self.platform]
+        self.assertEqual(result["attempts_preregistered"], 3)
+        self.assertEqual(result["unassisted_on_time"], 1)
+        self.assertEqual(result["outcomes"], {"evidence_reused": 2, "success": 1})
+        self.assertEqual(report["participant_outcomes"], {
+            "p1": "evidence_reused", "p2": "evidence_reused", "p3": "success",
+        })

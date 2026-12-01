@@ -408,18 +408,18 @@ def _observed_timing(row, frozen_at, original, replay_window, scored_at):
 
 def _outcome(root, platform, architecture, row, study, contract_sha, *, observer_recorded, frozen_at, scored_at):
     if row is None:
-        return "missing", None
+        return "missing", None, None
     if row["status"] != "completed":
-        return row["status"], None
+        return row["status"], None, None
     if "capture_issue" in row:
-        return row["capture_issue"], None
+        return row["capture_issue"], None, None
     if row["wheel_sha256"] != study["wheel"]["sha256"]:
-        return "wheel_mismatch", None
+        return "wheel_mismatch", None, None
     if "install_report_sha256" in row:
         if not _installation_matches(root, platform, architecture, row, study):
-            return "install_unverified", None
+            return "install_unverified", None, None
     elif observer_recorded:
-        return "install_unverified", None
+        return "install_unverified", None, None
     run_id = row["run_id"]
     try:
         evidence_path = _participant_files(root, row["participant"])[2]
@@ -427,31 +427,31 @@ def _outcome(root, platform, architecture, row, study, contract_sha, *, observer
         original = store.read(run_id)["result"]
         replay = store.replay(run_id)
     except (VerifyAnythingError, OSError):
-        return "replay_unverified", None
+        return "replay_unverified", None, None
     if frozen_at is not None:
         started = datetime.fromisoformat(original["started_at"])
         finished = datetime.fromisoformat(original["finished_at"])
         if not frozen_at <= started <= finished:
-            return "receipt_time_unverified", None
+            return "receipt_time_unverified", None, None
     if not _receipt_identity_matches(original, replay, platform, architecture, row["python"], contract_sha):
-        return "replay_unverified", None
+        return "replay_unverified", None, None
     replay_window = None
     if "replay_output_sha256" in row:
         replay_window = _verified_replay_window(root, platform, architecture, row, original, replay)
         if replay_window is None:
-            return "replay_output_unverified", None
+            return "replay_output_unverified", None, None
     elif observer_recorded and frozen_at is not None:
-        return "replay_output_unverified", None
+        return "replay_output_unverified", None, None
     duration = row["elapsed_seconds"]
     phases = None
     if study["schema_version"] >= TIMED_STUDY_SCHEMA:
         phases = _observed_timing(row, frozen_at, original, replay_window, scored_at)
         if phases is None:
-            return "timing_unverified", None
+            return "timing_unverified", None, None
         duration = max(duration, phases["total"])
     if row["assisted"]:
-        return "assisted", phases
-    return ("success" if duration <= DEADLINE_SECONDS else "late"), phases
+        return "assisted", phases, original["execution_id"]
+    return ("success" if duration <= DEADLINE_SECONDS else "late"), phases, original["execution_id"]
 
 
 def _load_study(root, plan, plan_sha):
@@ -513,11 +513,16 @@ def evaluate(root, *, plan, plan_sha, observations, observations_sha, scored_at)
     rows = _observations(_read_pinned(root, observations, observations_sha), roster)
     contract_sha = _demo_contract().sha256
     wheel_sha = study["wheel"]["sha256"]
-    attempts = {
+    evaluated = {
         participant: _outcome(root, platform, architecture, rows.get(participant), study, contract_sha,
                               observer_recorded=observer_recorded,
                               frozen_at=frozen_at if enrolled is None else enrolled[participant], scored_at=scored_at)
         for participant, (platform, architecture) in roster.items()
+    }
+    executions = Counter(execution_id for _, _, execution_id in evaluated.values() if execution_id is not None)
+    attempts = {
+        participant: ("evidence_reused", None) if executions[execution_id] > 1 else (outcome, timing)
+        for participant, (outcome, timing, execution_id) in evaluated.items()
     }
     outcomes = {participant: outcome for participant, (outcome, _) in attempts.items()}
     results = {}
