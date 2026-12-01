@@ -8,19 +8,21 @@ Verify Anything is an Apache-2.0 engineering alpha. It covers local software con
 
 ## Quick start
 
-On Linux or macOS with Python 3.11 or newer, create a fresh virtual environment and install the exact `0.1.0a8` wheel. The URL pins the published wheel's SHA-256. [GitHub alpha release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8)
+Run this in a fresh working directory on Linux or macOS with Python 3.11 or newer. If `python3 --version` reports an older version, run `export VERIFY_ANYTHING_PYTHON=python3.12` or use the path to another installed Python 3.11 or newer. The install URL pins the exact `0.1.0a8` wheel's SHA-256. [GitHub alpha release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8)
 
 ```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install 'https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify_anything-0.1.0a8-py3-none-any.whl#sha256=fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24'
-verify-anything demo --evidence-dir demo-evidence
+verify_anything_python="${VERIFY_ANYTHING_PYTHON:-python3}"
+"$verify_anything_python" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else f"Python {sys.version.split()[0]} is too old. Select Python 3.11 or newer with VERIFY_ANYTHING_PYTHON.")' &&
+  mkdir .venv &&
+  "$verify_anything_python" -m venv .venv &&
+  .venv/bin/python -m pip install 'https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify_anything-0.1.0a8-py3-none-any.whl#sha256=fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24' &&
+  .venv/bin/verify-anything demo --evidence-dir demo-evidence
 ```
 
 Copy the `run_id` from the `ACCEPTED` case and replay it.
 
 ```sh
-verify-anything replay RUN_ID --evidence-dir demo-evidence
+.venv/bin/verify-anything replay RUN_ID --evidence-dir demo-evidence
 ```
 
 The equivalent module commands start with `python -m verify_anything`. For offline installation, download the wheel and `SHA256SUMS` on a connected machine, verify the wheel against the published checksum, and install it with `python -m pip install --no-index ./verify_anything-0.1.0a8-py3-none-any.whl`. Tell us what happened on your first run, including successful replays and steps where you got stuck. [Release downloads](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8) · [First-use feedback](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml)
