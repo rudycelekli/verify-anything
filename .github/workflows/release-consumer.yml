@@ -344,7 +344,7 @@ jobs:
               "$os/onboarding-report.json" >/dev/null
           done
           if [[ "$RELEASE_TAG" == v0.1.0a8 ]]; then
-            pin=$(jq -er '.archive_sha256' docs/release-evidence/0.1.0a8-offline-demo-1016698.json)
+            pin=$(jq -er '.archive_sha256' "$GITHUB_WORKSPACE/docs/release-evidence/0.1.0a8-offline-demo-1016698.json")
             jq -se --arg wheel "$WHEEL_SHA" --arg archive "$pin" '
               length == 2 and all(.[]; .wheel.sha256 == $wheel and .archive_sha256 == $archive and
                 .public_archive_matches_rebuild and .accepted_replay and .changed_wheel_rejected and .existing_environment_preserved) and
