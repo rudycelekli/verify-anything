@@ -1,0 +1,63 @@
+{
+  "control": {
+    "fresh_score_attempt_denominator": 2,
+    "fresh_score_successes": 1,
+    "historical_deferral_works": true,
+    "score_written_after_inflight_withdrawal": false
+  },
+  "distributions": {
+    "verify_anything-0.1.0a9-py3-none-any.whl": "877738d29c7a7ea1921ca9712f7c99a6c35f4b946b6efce12bbf1072442f4d62",
+    "verify_anything-0.1.0a9.tar.gz": "538f562fa8282361507163eb133bac5a574aa5d0d2bb232ea025bca88d3dcead"
+  },
+  "hosted": {
+    "artifact_id": 15523540601,
+    "distribution_archive_sha256": "64dd391dadc60babf08bd568f8de3e6561b0c2f0bc4f0c932c1c072591e31e8a",
+    "installed_package_controls": {
+      "test (macos-15, 3.11)": {
+        "job_id": 142868396461,
+        "log_sha256": "6ed807d6103ff19a3c2066549a97bf699cd67e9f3ed5b9cfcb48e2cae40740dd"
+      },
+      "test (macos-15, 3.12)": {
+        "job_id": 142868396217,
+        "log_sha256": "9323008bf3b39a02fe5d50ab37630d7dea2f26157fc0690bf6b7259bdd2f61b8"
+      },
+      "test (macos-15, 3.13)": {
+        "job_id": 142868396222,
+        "log_sha256": "bb2e206cdc9139c93d7f754696520ca6dc36b43893f989092e5d37e8aa576abf"
+      },
+      "test (macos-15, 3.14)": {
+        "job_id": 142868396545,
+        "log_sha256": "408dfd650cd0822080768bf67df426014aef0200cd6716b89fd12e682e8d7a01"
+      },
+      "test (ubuntu-24.04, 3.11)": {
+        "job_id": 142868396233,
+        "log_sha256": "135d8af49d570eddf77e8be9ebb24746436c53907dfa23c37dab169c003bb7b2"
+      },
+      "test (ubuntu-24.04, 3.12)": {
+        "job_id": 142868396553,
+        "log_sha256": "6a017a6589e51700ec519599008277cb2d2581f2a404704e5891dfd303a65f2a"
+      },
+      "test (ubuntu-24.04, 3.13)": {
+        "job_id": 142868396307,
+        "log_sha256": "8cf064e5744a1100766d40247fc7680d596adb5ff350b16ee900bda01c7a0618"
+      },
+      "test (ubuntu-24.04, 3.14)": {
+        "job_id": 142868396262,
+        "log_sha256": "da00e9cacbaaaa0930972169a6dad168943f510e0b2996d9b7ac031b7f38c537"
+      }
+    },
+    "jobs_passed": 13,
+    "matches_local_rebuild": true,
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46710518025"
+  },
+  "independent_onboarding_measured": false,
+  "previous_regression_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46710269631",
+  "published_alpha8_local_score_replay": {
+    "public-download": "23ff4a71eb590633161ae65f47c0fddb5a28ca820caac67599f8273869d5bc20",
+    "supplied-wheel": "94fb67925deb6e3c77c4e0bfdd17f20451c1d6aee999b5720cbb5d7f44cee513"
+  },
+  "schema_version": 1,
+  "scope": "Synthetic onboarding withdrawal regression and historical deferral compatibility.",
+  "source_revision": "942fa389290a7eaa132720870863a77c19701d6b",
+  "version": "0.1.0a9"
+}
