@@ -15,7 +15,9 @@ from verify_anything.demo import run_demo
 
 from benchmarks.onboarding_intake import intake
 from benchmarks.onboarding_review import CHECKS, record
-from benchmarks.onboarding_study import capture_observations, extend_plan, freeze_plan, inspect_plan, inspect_progress, score
+from benchmarks.onboarding_study import (
+    capture_observations, extend_plan, freeze_plan, inspect_plan, inspect_progress, prepare_session, score,
+)
 from benchmarks.release_studies import write_status
 from benchmarks.reviewer_manifest import write_document
 
@@ -197,6 +199,46 @@ class OnboardingStudyTests(unittest.TestCase):
             withdrawn = read_json((self.root / "withdrawn-report.json").read_bytes())
             self.assertEqual(withdrawn["participant_outcomes"], {"fixture": "replay_unverified"})
             self.assertEqual(withdrawn["platforms"][self.platform]["attempts_preregistered"], 1)
+
+    def test_session_export_requires_current_unused_enrollment_and_preserves_protocol(self):
+        draft = {
+            "schema_version": 5, "study_id": "session-control", "classification": "synthetic-validation",
+            "delivery_route": "supplied-wheel", "wheel": {"path": "test.whl", "sha256": self.wheel_sha},
+            "enrollment_targets": {"Linux": 30, "macOS": 30}, "roster": [],
+        }
+        instructions = b"Exact frozen participant instructions\n"
+        write_document(self.root / "draft.json", draft)
+        (self.root / "protocol.md").write_bytes(instructions)
+        row = {"participant": "fixture", "platform": self.platform, "architecture": self.architecture}
+        write_document(self.root / "additions.json", [row])
+        with patch("benchmarks.onboarding_study.verify_installed_wheel"):
+            initial = freeze_plan(self.root, draft="draft.json", protocol="protocol.md", out="plan-0.json")
+            first = extend_plan(self.root, plan="plan-0.json", plan_sha=initial, additions="additions.json", out="plan-1.json")
+            write_document(self.root / "more.json", [row | {"participant": "other"}])
+            latest = extend_plan(self.root, plan="plan-1.json", plan_sha=first, additions="more.json", out="plan-2.json")
+            options = {"participant": "fixture", "out": "session.md"}
+            with self.assertRaisesRegex(VerifyAnythingError, "plan is stale"):
+                prepare_session(self.root, plan="plan-1.json", plan_sha=first, **options)
+            self.assertFalse((self.root / "session.md").exists())
+            current = {"plan": "plan-2.json", "plan_sha": latest}
+            summary = prepare_session(self.root, **current, **options)
+            self.assertEqual((self.root / "session.md").read_bytes(), instructions)
+            self.assertEqual(summary["protocol_sha256"], sha256(instructions))
+            self.assertEqual((summary["platform"], summary["architecture"]), (self.platform, self.architecture))
+            self.assertEqual(summary["deadline_seconds"], 300)
+            with self.assertRaises(FileExistsError):
+                prepare_session(self.root, **current, **options)
+            write_document(self.root / "observer-log.json", [
+                {"participant": "fixture", "status": "abandoned", "elapsed_seconds": 15,
+                 "assisted": False, "failure_stage": "setup"},
+            ])
+            with self.assertRaisesRegex(VerifyAnythingError, "already has an observer record"):
+                prepare_session(self.root, **current, participant="fixture", out="repeat.md")
+            (self.root / "intake" / "other" / "evidence").mkdir(parents=True)
+            with self.assertRaisesRegex(VerifyAnythingError, "participant has a handoff"):
+                prepare_session(self.root, **current, participant="other", out="other.md")
+            self.assertFalse((self.root / "other.md").exists())
+            self.assertFalse((self.root / "repeat.md").exists())
 
     def test_rolling_enrollment_preserves_attempt_windows_and_checks_parent_history(self):
         draft = {

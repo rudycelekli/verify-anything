@@ -343,6 +343,8 @@ jobs:
             jq -se --arg sha "$WHEEL_SHA" '
               length == 2 and all(.[]; .passed and .existing_environment_preserved and .wheel.sha256 == $sha and
                 .scope == "automated-participant-protocol" and .manual_run_id_required == true and .shadowed_module_ignored == true and
+                .session_preparation.protocol_sha256 == .protocol_sha256 and .session_preparation.wheel_sha256 == $sha and
+                .session_preparation.delivery_route == "public-download" and .session_preparation.deadline_seconds == 300 and
                 .custom_pip_settings_ignored and .study_retry.induced_failure and .study_retry.pip_attempts == 2 and
                 .study_retry.same_pinned_url and
                 (.install_report_sha256 | test("^[0-9a-f]{64}$")) and
@@ -360,6 +362,8 @@ jobs:
             jq -se --arg sha "$WHEEL_SHA" '
               length == 2 and all(.[]; .passed and .existing_environment_preserved and .wheel.sha256 == $sha and
                 .scope == "automated-supplied-wheel-protocol" and .shadowed_module_ignored == true and
+                .session_preparation.protocol_sha256 == .protocol_sha256 and .session_preparation.wheel_sha256 == $sha and
+                .session_preparation.delivery_route == "supplied-wheel" and .session_preparation.deadline_seconds == 300 and
                 .handoff.completion_outcome == "success" and .handoff.targets_met == false and
                 .handoff.wrong_wheel_rejected and .handoff.wrong_route_rejected and .handoff.late_withdrawal_rejected and
                 .handoff.retry_hashes_match and .handoff.recovery_hashes_match) and

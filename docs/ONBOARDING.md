@@ -188,6 +188,16 @@ python -m benchmarks.onboarding_study --root "$study_root" \
   --inspect-plan --plan plan.json --plan-sha "$plan_sha"
 ```
 
+After consent and enrollment, export the exact frozen instructions for that participant. Use a new output filename inside the private study directory. The command checks the current plan, verifies the protocol and installed wheel, and refuses a participant with an existing observer record or handoff. It reads `observer-log.json` if present. Pass `--observer-log` if you store the current log under another name.
+
+```sh
+python -m benchmarks.onboarding_study --root "$study_root" \
+  --plan plan.json --plan-sha "$plan_sha" \
+  --prepare-session p001 --out session-p001.md
+```
+
+The command prints the participant's enrolled platform and architecture, delivery route, and protocol hash. Keep this summary private. Show the exported instructions to the participant when timing begins. Exporting leaves the roster and observation log untouched and does not start the clock. For a supplied-wheel session, give the participant the pinned wheel before timing.
+
 When resuming a study after a handoff or interruption, preview the current roster against the private draft observer log.
 
 ```sh

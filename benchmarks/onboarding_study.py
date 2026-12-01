@@ -17,7 +17,7 @@ from verify_anything.demo import _demo_contract
 
 from .reviewer_manifest import (
     now, private_path, private_root, read_bytes, replace_document, require, require_untracked_root,
-    sync_directory, verify_installed_wheel, write_document,
+    sync_directory, verify_installed_wheel, write_bytes, write_document,
 )
 from .reviewer_manifest import parse_utc as _utc
 from .run import binomial_diagnostic
@@ -559,6 +559,34 @@ def _pending_observation(root, participant):
     return "awaiting_session"
 
 
+def prepare_session(root, *, plan, plan_sha, participant, out, observer_log=None):
+    """Export the exact frozen instructions for an enrolled first-time session."""
+    study, roster, frozen_at, enrolled, genesis_sha = _load_study(root, plan, plan_sha)
+    require(frozen_at is not None and token(participant) and participant in roster,
+            "session preparation needs a participant on the frozen roster")
+    _require_current_head(root, genesis_sha, plan, plan_sha)
+    log = private_path(root, observer_log or "observer-log.json")
+    if observer_log is not None or log.exists():
+        rows = _capture_draft(root, read_bytes(log), roster)
+        require(participant not in rows, "participant already has an observer record")
+    require(_pending_observation(root, participant) == "awaiting_session",
+            "participant has a handoff or an unusable handoff path")
+    protocol = study["protocol"]
+    instructions = _pinned_bytes(root, protocol["path"], protocol["sha256"])
+    destination = private_path(root, out)
+    _require_current_head(root, genesis_sha, plan, plan_sha)
+    write_bytes(destination, instructions)
+    platform, architecture = roster[participant]
+    return {
+        "schema_version": 1, "study_id": study["study_id"], "classification": study["classification"],
+        "participant": participant, "platform": platform, "architecture": architecture,
+        "plan_sha256": plan_sha, "protocol_sha256": protocol["sha256"], "protocol_path": out,
+        "wheel_sha256": study["wheel"]["sha256"], "delivery_route": study["delivery_route"],
+        "eligible_from": (frozen_at if enrolled is None else enrolled[participant]).isoformat(),
+        "deadline_seconds": DEADLINE_SECONDS,
+    }
+
+
 def inspect_progress(root, *, plan, plan_sha, observer_log=None):
     """Summarize the frozen roster and draft evidence without publishing study files."""
     study, roster, frozen_at, enrolled, genesis_sha = _load_study(root, plan, plan_sha)
@@ -695,14 +723,15 @@ def main() -> int:
     actions.add_argument("--inspect-plan", action="store_true", help="verify plan pins and display enrollment counts")
     actions.add_argument("--inspect-progress", action="store_true",
                          help="verify the current plan and preview pending handoffs and observed outcomes")
+    actions.add_argument("--prepare-session", metavar="PARTICIPANT", help="export the verified frozen session instructions")
     parser.add_argument("--protocol", help="private file with the participant instructions and observer protocol")
-    parser.add_argument("--observer-log", help="private draft log for --inspect-progress")
+    parser.add_argument("--observer-log", help="private draft log for progress inspection or session preparation")
     for name in ("plan", "plan-sha", "observations", "observations-sha"):
         parser.add_argument(f"--{name}")
     args = parser.parse_args()
     scoring = (args.plan, args.plan_sha, args.observations, args.observations_sha)
-    if args.observer_log is not None and not args.inspect_progress:
-        parser.error("--observer-log requires --inspect-progress")
+    if args.observer_log is not None and not (args.inspect_progress or args.prepare_session is not None):
+        parser.error("--observer-log requires --inspect-progress or --prepare-session")
     if args.inspect_plan or args.inspect_progress:
         if not all(scoring[:2]) or any(scoring[2:]) or args.protocol or args.out:
             parser.error("inspection requires --root, --plan and --plan-sha without scoring or output flags")
@@ -711,9 +740,9 @@ def main() -> int:
     elif args.freeze_draft:
         if not args.protocol or any(scoring):
             parser.error("--freeze-draft requires --protocol and cannot be used with scoring flags")
-    elif args.capture_observations or args.enroll:
+    elif args.capture_observations or args.enroll or args.prepare_session is not None:
         if not all(scoring[:2]) or any(scoring[2:]) or args.protocol:
-            parser.error("--capture-observations and --enroll require --plan and --plan-sha without other inputs")
+            parser.error("capture, enrollment and session preparation require --plan and --plan-sha")
     elif args.protocol or not all(scoring):
         parser.error("scoring requires --plan, --plan-sha, --observations, and --observations-sha")
     try:
@@ -724,6 +753,11 @@ def main() -> int:
             return 1 if report["matches_published_head"] is False else 0
         if args.inspect_progress:
             report = inspect_progress(root, plan=args.plan, plan_sha=args.plan_sha, observer_log=args.observer_log)
+            sys.stdout.buffer.write(canonical_json(report) + b"\n")
+            return 0
+        if args.prepare_session is not None:
+            report = prepare_session(root, plan=args.plan, plan_sha=args.plan_sha, participant=args.prepare_session,
+                                     observer_log=args.observer_log, out=args.out)
             sys.stdout.buffer.write(canonical_json(report) + b"\n")
             return 0
         if args.freeze_draft:

@@ -344,9 +344,19 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
             raise ValueError("README install must preserve an existing environment")
         if study_wheel is not None:
             from .onboarding_handoff_check import exercise_intake, prepare
+            from .onboarding_study import prepare_session
 
             observer = directory / "observer"
             study_pin = prepare(observer, wheel, study_wheel, document, supplied_wheel=supplied_wheel)
+            session = prepare_session(observer, plan="plan.json", plan_sha=study_pin,
+                                      participant="fixture", out="session-protocol.md")
+            if (observer / session["protocol_path"]).read_bytes() != document:
+                raise ValueError("session export differs from the participant protocol")
+            captured["session_preparation"] = {
+                "protocol_sha256": session["protocol_sha256"], "wheel_sha256": session["wheel_sha256"],
+                "delivery_route": session["delivery_route"], "platform": session["platform"],
+                "deadline_seconds": session["deadline_seconds"],
+            }
         started_at = datetime.now(timezone.utc).isoformat()
         study_started = perf_counter_ns()
         if check_retry or check_module_isolation or check_study_retry:
