@@ -32,6 +32,7 @@ class OnboardingTests(unittest.TestCase):
                 'timestamp https://release-assets.githubusercontent.com:443 "GET /path?token=fixture-secret HTTP/1.1" 200 214\n'
                 'timestamp https://release-assets.githubusercontent.com:443 "GET /path?token=fixture-secret HTTP/1.1" 618 None\n'
                 'timestamp Downloading https://github.com/wheel?token=fixture-secret (430 bytes)\n'
+                'timestamp Downloading verify_anything-0.1.0a8-py3-none-any.whl (431 bytes)\n'
                 'timestamp Downloading https://github.com/wheel (48 kB)\n'
                 'timestamp Downloading https://example.org/private (99 bytes)\n'
                 'timestamp https://example.org:443 "GET /private HTTP/1.1" 200 15\n'
@@ -43,7 +44,7 @@ class OnboardingTests(unittest.TestCase):
                 {"host": "release-assets.githubusercontent.com", "status": 200, "content_length": 214},
                 {"host": "release-assets.githubusercontent.com", "status": 618, "content_length": None},
             ])
-            self.assertEqual(report["reported_download_bytes"], [430])
+            self.assertEqual(report["reported_download_bytes"], [430, 431])
             self.assertEqual(report["hash_mismatch"], {"expected_sha256": expected, "observed_sha256": observed})
             for secret in (b"fixture-secret", b"/path", b"example.org"):
                 self.assertNotIn(secret, canonical(report))

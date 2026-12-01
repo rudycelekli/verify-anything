@@ -68,6 +68,14 @@ python -m benchmarks.plot_release_installs \
 
 The 18 failed first attempts all rejected a wheel hash mismatch. Failures appeared on every runner type and Python version. Each cell below had 12 first attempts. These counts describe the observed failures, and the available traces leave the cause unresolved. [Per-run failure records](release-evidence/0.1.0a8-install-reliability-summary.json)
 
+The retained pip output records **18 distinct rejected SHA-256 digests**. Pip printed exact sizes for 15 responses, all between **429 and 431 bytes**. The published wheel is **48,179 bytes**. The remaining three failures exposed a digest without an exact size. The records do not establish what generated those responses. [Reconstructed failure evidence](release-evidence/0.1.0a8-download-failures.json)
+
+```sh
+python -m benchmarks.public_download_failures \
+  --evidence docs/release-evidence/0.1.0a8-install-reliability-summary.json \
+  --out alpha8-download-failures.json
+```
+
 | Runner | 3.11 | 3.12 | 3.13 | 3.14 | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Linux x86-64 | 2 | 1 | 1 | 2 | 6 |

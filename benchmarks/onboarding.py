@@ -27,7 +27,9 @@ PIP_HTTP_GET = re.compile(
     r'"GET [^"\r\n]* HTTP/\d(?:\.\d)?" ([1-9][0-9]{2}) (None|[0-9]{1,12})[ \t]*$'
 )
 PIP_DOWNLOAD_BYTES = re.compile(
-    rf"(?<!\S)Downloading https://(?:{PIP_DOWNLOAD_HOST})(?::443)?/\S+ \(([0-9]{{1,12}}) bytes?\)[ \t]*$"
+    rf"(?<!\S)Downloading (?:https://(?:{PIP_DOWNLOAD_HOST})(?::443)?/\S+"
+    r"|verify_anything-[0-9]+\.[0-9]+\.[0-9]+a[0-9]+-py3-none-any\.whl)"
+    r" \(([0-9]{1,12}) bytes?\)[ \t]*$"
 )
 PIP_HASH_MISMATCH = re.compile(
     r"Expected sha256[ \t]+([0-9a-f]{64})[ \t]*\r?\n"
