@@ -55,6 +55,8 @@ Use `json_pointer_equal` when the contract cares about a specific field in a con
 
 Use `""` to select the root value. Encode `/` as `~1` and `~` as `~0` inside a key. An unresolved pointer fails with `json_pointer_unresolved`. An existing JSON `null` can match an expected `null`. The entire file must parse as strict JSON, and its full size counts toward the evaluation budget for each check. The contract's allowed-path policy still applies to the entire snapshot.
 
+JSON checks use a fixed decimal context. A number outside the parser's supported numeric range anywhere in the file produces an inconclusive check with `numeric_work_limit`, including outside the selected pointer. An older receipt created under a customized decimal context can report a replay disagreement if that context affected its recorded result.
+
 ## Observing an operation
 
 If your integration controls the producer lifecycle, use a one-shot session to capture the same staged directory before and after the operation.

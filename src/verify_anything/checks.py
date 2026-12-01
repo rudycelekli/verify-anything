@@ -2,7 +2,9 @@
 
 from copy import deepcopy
 from dataclasses import dataclass
-from decimal import Decimal, DecimalException, localcontext
+from decimal import (
+    Context, Decimal, DecimalException, DivisionByZero, InvalidOperation, Overflow, ROUND_HALF_EVEN, localcontext,
+)
 from enum import StrEnum
 import re
 from typing import Callable, Mapping
@@ -180,16 +182,23 @@ def _equivalent(actual, expected, tolerance, depth=0):
     return actual == expected
 
 
+_JSON_DECIMAL_CONTEXT = Context(
+    prec=28, rounding=ROUND_HALF_EVEN, Emin=-999_999, Emax=999_999, capitals=1, clamp=0,
+    flags=[], traps=[InvalidOperation, DivisionByZero, Overflow],
+)
+
+
 def _json(context, params):
     data = context.after.read(params["path"])
     if data is None:
         return CheckOutcome(CheckStatus.FAIL, "file_missing")
     try:
-        observed = read_json(data, parse_float=Decimal)
-        if "pointer" in params:
-            observed = _resolve_json_pointer(observed, params["pointer"])
-        tolerance = _as_decimal(params.get("absolute_tolerance", 0))
-        return _compare(_equivalent(observed, params["expected"], tolerance))
+        with localcontext(_JSON_DECIMAL_CONTEXT):
+            observed = read_json(data, parse_float=Decimal)
+            if "pointer" in params:
+                observed = _resolve_json_pointer(observed, params["pointer"])
+            tolerance = _as_decimal(params.get("absolute_tolerance", 0))
+            return _compare(_equivalent(observed, params["expected"], tolerance))
     except LookupError:
         return CheckOutcome(CheckStatus.FAIL, "json_pointer_unresolved")
     except VerifyAnythingError:

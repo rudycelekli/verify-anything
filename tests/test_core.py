@@ -228,6 +228,26 @@ class VerificationTests(unittest.TestCase):
         store = EvidenceStore(self.root / "evidence")
         self.assertEqual(store.replay(store.write(verdict)).checks, verdict.checks)
 
+    def test_json_checks_and_replay_ignore_caller_decimal_traps(self):
+        (self.after / "out").write_text('{"value":1e-9999999999999999999999999,"status":"ready"}')
+        checks = (
+            declaration("json_equal", {"path": "out", "expected": {"value": 0, "status": "ready"}}),
+            declaration("json_pointer_equal", {"path": "out", "pointer": "/status", "expected": "ready"}),
+        )
+        store = EvidenceStore(self.root / "evidence")
+        for check in checks:
+            with self.subTest(check=check["type"]):
+                original = self.evaluate(check)
+                run_id = store.write(original)
+                with localcontext() as context:
+                    context.traps[InvalidOperation] = False
+                    context.clear_flags()
+                    outcome = self.evaluate(check)
+                    self.assertIs(outcome.verdict, Verdict.INCONCLUSIVE)
+                    self.assertEqual(outcome.checks[-1].code, "numeric_work_limit")
+                    self.assertEqual(store.replay(run_id).checks, original.checks)
+                    self.assertFalse(context.flags[InvalidOperation])
+
     def test_json_pointer_resolves_exact_values_and_distinguishes_missing_from_null(self):
         path = self.after / "out"
         observed = '{"items":[{"a/b":{"~1":0.11},"ok":true}],"":null,"01":2,"é":3,"noise":"ignored"}'
