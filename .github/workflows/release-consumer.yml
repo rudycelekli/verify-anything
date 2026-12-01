@@ -122,11 +122,6 @@ jobs:
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
         python: ["3.11", "3.12", "3.13", "3.14"]
-        exclude:
-          - os: ubuntu-24.04
-            python: "3.12"
-          - os: macos-15
-            python: "3.12"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:
@@ -169,13 +164,15 @@ jobs:
         with:
           pattern: published-alpha-*
           path: ${{ runner.temp }}/release-platforms
-      - name: Download the other Python versions' reports
+      - name: Download all direct public-install reports
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: published-smoke-*
           path: ${{ runner.temp }}/release-platforms
       - name: Check artifact and fixture agreement
         env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
           WHEEL_SHA: ${{ inputs.wheel_sha }}
         shell: bash
         run: |
@@ -196,22 +193,46 @@ jobs:
               '.core_wheel.sha256 == $sha and .passed == true and (.attempts | length == 5 and all(.[]; .passed == true))' \
               "$os/onboarding-report.json" >/dev/null
           done
-          while read -r os system machine versions; do
-            for python in $versions; do
-              jq -e --arg sha "$WHEEL_SHA" --arg system "$system" --arg machine "$machine" --arg python "$python." \
-                '.core_wheel.sha256 == $sha and .host.system == $system and .host.machine == $machine and
-                 (.host.benchmark_python | startswith($python)) and .passed == true and
-                 .first_demo_replay.samples == 1 and
-                 (.attempts | length == 1 and all(.[]; .passed == true and
-                    (.pip_install_report.install | length == 1 and .[0].is_direct == true and
-                      .[0].download_info.archive_info.hashes.sha256 == $sha)))' \
-                "published-smoke-$os-$python/install-replay.json" >/dev/null
+          version=${RELEASE_TAG#v}
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/verify_anything-$version-py3-none-any.whl"
+          rows="$RUNNER_TEMP/public-install-rows.jsonl"
+          while read -r os system machine; do
+            for python in 3.11 3.12 3.13 3.14; do
+              jq -ce --arg sha "$WHEEL_SHA" --arg url "$url" --arg runner "$os" \
+                --arg system "$system" --arg machine "$machine" --arg python "$python." '
+                if .core_wheel.sha256 == $sha and .core_wheel.url == $url and
+                   .host.system == $system and .host.machine == $machine and
+                   (.host.benchmark_python | startswith($python)) and .passed == true and
+                   .first_demo_replay.samples == 1 and (.first_demo_replay.p50_ms | type == "number" and . >= 0) and
+                   (.attempts | length == 1 and all(.[]; .passed == true and
+                      .environment.python == .pip_install_report.environment.python_full_version and
+                      .pip_install_report.environment.platform_system == $system and
+                      .pip_install_report.environment.platform_machine == $machine and
+                      (.pip_install_report.install | length == 1 and .[0].is_direct == true and
+                        .[0].download_info.url == $url and .[0].download_info.archive_info.hashes.sha256 == $sha)))
+                then {runner: $runner, system: .host.system, machine: .host.machine, python: .host.benchmark_python,
+                      time_to_first_replay_ms: .first_demo_replay.p50_ms}
+                else error("invalid direct public-install report for \($runner) Python \($python)")
+                end' "published-smoke-$os-$python/install-replay.json" >> "$rows"
             done
           done <<'MATRIX'
-          ubuntu-24.04 Linux x86_64 3.11 3.13 3.14
-          ubuntu-24.04-arm Linux aarch64 3.11 3.12 3.13 3.14
-          macos-15 Darwin arm64 3.11 3.13 3.14
-          macos-15-intel Darwin x86_64 3.11 3.12 3.13 3.14
+          ubuntu-24.04 Linux x86_64
+          ubuntu-24.04-arm Linux aarch64
+          macos-15 Darwin arm64
+          macos-15-intel Darwin x86_64
           MATRIX
+          jq -se --arg url "$url" --arg tag "$RELEASE_TAG" --arg wheel "$WHEEL_SHA" --arg source "$SOURCE_SHA" '
+            if length == 16 then
+              {schema_version: 1, scope: "automated-public-install-and-replay", release_tag: $tag, wheel_url: $url,
+               wheel_sha256: $wheel, source_sha256: $source, configurations: .}
+            else error("expected 16 public-install configurations")
+            end' "$rows" > "$RUNNER_TEMP/public-install-summary.json"
           cat "$linux/SHA256SUMS"
           shasum -a 256 "$linux/"*-manifest.json
+      - name: Retain the direct public-install summary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: published-direct-install-summary
+          path: ${{ runner.temp }}/public-install-summary.json
+          if-no-files-found: error
+          retention-days: 30
