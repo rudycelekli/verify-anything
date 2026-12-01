@@ -718,6 +718,9 @@ class EvidenceTests(unittest.TestCase):
                 error = json.loads(process.stdout)["error"]
                 self.assertEqual(error["code"], "INVALID_TRANSITION_POLICY")
                 self.assertIn(message, error["message"])
+        with self.assertRaisesRegex(VerifyAnythingError, "value is not JSON data"):
+            self.store.compare_contracts([changed, unchanged], proposed,
+                                         expected_transitions=original_policy | {0: True, "extra": True})
 
     def test_complete_replay_and_version_mismatch(self):
         run_id = self.store.write(self.result)

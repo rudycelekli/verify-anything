@@ -35,6 +35,7 @@ def load_policy(path):
 
 def prepare_policy(policy, identifiers, proposed):
     try:
+        policy_sha256 = sha256(canonical_json(policy))
         fields(policy, ("schema_version", "proposed_contract_sha256", "run_ids", "transitions"))
         if type(policy["schema_version"]) is not int or policy["schema_version"] != 1:
             raise VerifyAnythingError("unsupported transition policy schema version")
@@ -57,7 +58,7 @@ def prepare_policy(policy, identifiers, proposed):
             if original not in _VERDICTS or candidate not in _VERDICTS or original == candidate:
                 raise VerifyAnythingError(f"expected two distinct verdicts for run {run_id}")
             result[run_id] = (original, candidate)
-        return result, sha256(canonical_json(policy))
+        return result, policy_sha256
     except VerifyAnythingError as error:
         raise ComparisonPolicyError(str(error)) from error
 
