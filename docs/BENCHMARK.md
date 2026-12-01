@@ -65,6 +65,12 @@ All 32 automated trials reached an accepted replay. Automatic run ID selection a
 | Evaluator interventions | `ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff` |
 | Paired workflows | `5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72` |
 
+### Alpha 0.1.0a9 candidate at `a790488`
+
+The exact candidate passed clean install and replay across 16 combinations of operating system, architecture, and Python version. All 480 optional interface tests passed, including runs that built the pinned cryptography dependency from source on Intel macOS. Apple silicon reproduced the hosted wheel and source archive byte for byte. A contract with an exponent outside the supported numeric range returned `INVALID_CONTRACT` with exit code 3 from the candidate wheel. The same input raised a traceback with exit code 1 in public alpha 8. [Exact artifact and report hashes](release-evidence/0.1.0a9-a790488.json) · [Compatibility run](https://github.com/rudycelekli/verify-anything/actions/runs/46665574878)
+
+Both hosted runners matched 300 development labels, 36 workflow labels, and 192 JSON Pointer relations. Each passed five automated clean installs and replays. The median and p95 from saving demo evidence to the first accepted replay were 159 and 225 ms on Linux x86-64, and 179 and 200 ms on macOS ARM64. The five observations per host are diagnostic. Independent onboarding and protected evaluation remain pending. [Hosted benchmark artifacts](https://github.com/rudycelekli/verify-anything/actions/runs/46665167105)
+
 ### Alpha 0.1.0a9 candidate at `4349ff6`
 
 The unpublished wheel passed clean installation and replay across all 16 combinations of Python 3.11–3.14 with Linux x86-64, Linux ARM64, macOS Intel, and macOS ARM64. Each configuration passed 30 optional MCP, signing, and portable-evidence tests. The four Intel macOS configurations built the pinned cryptography dependency from source. Apple silicon reproduced both distributions byte for byte and installed and replayed the rebuilt wheel in a clean environment. [Exact artifact and report hashes](release-evidence/0.1.0a9-4349ff6.json) · [Compatibility run](https://github.com/rudycelekli/verify-anything/actions/runs/46653014386)

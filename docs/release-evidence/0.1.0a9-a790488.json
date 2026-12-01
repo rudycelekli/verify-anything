@@ -1,0 +1,304 @@
+{
+  "build_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46665167105",
+  "compatibility": {
+    "configurations": [
+      {
+        "architecture": "arm64",
+        "clean_install_replay_passed": true,
+        "extras_report_sha256": "b87f1e42ad4d9f4d8cc19244efd07f6bdc315fbe69628f3498569de511b6852f",
+        "extras_scope": "checked",
+        "extras_tests_passed": 30,
+        "install_report_sha256": "49410eb1ce18f6f08850b0335c838c95542c13286614c7dd9a57fc48eaa0bff1",
+        "python": "3.11.9",
+        "runner": "macos-15",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "arm64",
+        "clean_install_replay_passed": true,
+        "extras_report_sha256": "8432fa7d59d058849a2114c41ab5fea8e70e92c6a500099cdc8a1085b6811153",
+        "extras_scope": "checked",
+        "extras_tests_passed": 30,
+        "install_report_sha256": "fe47fdd05f3efbe3099f44429605aab62e0d791b6f8d98a5a66f987eed39b5ad",
+        "python": "3.12.10",
+        "runner": "macos-15",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "arm64",
+        "clean_install_replay_passed": true,
+        "extras_report_sha256": "3d89aef8938cb401b39a6ecf862152da6dfb6476308496bb481048b526fea8a6",
+        "extras_scope": "checked",
+        "extras_tests_passed": 30,
+        "install_report_sha256": "dc16af677895b9062bfe8ad11de4736ffaa162e6af0a1a0a7170d674c8789d34",
+        "python": "3.13.17",
+        "runner": "macos-15",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "arm64",
+        "clean_install_replay_passed": true,
+        "extras_report_sha256": "bd7e613d674c8c763e1ed91019a6b4e7b49e6e891c3b136ac2a17fdbfacfaefe",
+        "extras_scope": "checked",
+        "extras_tests_passed": 30,
+        "install_report_sha256": "a7748fc540d1d7435a36cc5c6aa83034f41ceb67812e25a18f05d0e3b3224e41",
+        "python": "3.14.10",
+        "runner": "macos-15",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "x86_64",
+        "clean_install_replay_passed": true,
+        "extras_report_sha256": "a66c003d702f0d140cd3a627fc4b22b7d75f9d5e12ec8924be432ebadbcabaff",
+        "extras_scope": "intel-source-probe",
+        "extras_tests_passed": 30,
+        "install_report_sha256": "041492e8050ad56456b54d7d4c09b1930b71a86efb7d952fbf69b9223de549e9",
+        "python": "3.11.9",
+        "runner": "macos-15-intel",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "x86_64",
+        "clean_install_replay_passed": true,
+        "extras_report_sha256": "49e56b01acfad6e4fb02c5e482069996632ca6943aef9d64b525461bd6d623a7",
+        "extras_scope": "intel-source-probe",
+        "extras_tests_passed": 30,
+        "install_report_sha256": "52a256b656ac7be4a6827341d80855306a1f240ccaf44cf28960f25000ea5118",
+        "python": "3.12.10",
+        "runner": "macos-15-intel",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "x86_64",
+        "clean_install_replay_passed": true,
+        "extras_report_sha256": "a6622fae3693e66b428caeb1647ef4de446b64168cfa2194270af1a037bc546f",
+        "extras_scope": "intel-source-probe",
+        "extras_tests_passed": 30,
+        "install_report_sha256": "a3507bc65be6b5ccf293a636efdb630c9ac501b47af776390f4a105214c15827",
+        "python": "3.13.15",
+        "runner": "macos-15-intel",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "x86_64",
+        "clean_install_replay_passed": true,
+        "extras_report_sha256": "3e5e94cd8ab0f045e4c77206a6fc40fadd0d17d6047463de2520635201e06108",
+        "extras_scope": "intel-source-probe",
+        "extras_tests_passed": 30,
+        "install_report_sha256": "82d989ed0d111358f27eb65c754ee23694987e72350ac46897cf5c15b51a446e",
+        "python": "3.14.7",
+        "runner": "macos-15-intel",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "x86_64",
+        "clean_install_replay_passed": true,
+        "extras_report_sha256": "f0a2caa6b5c202cf04dfb53b18aa4a61f01b907b5b70231c164a5e7c13778350",
+        "extras_scope": "checked",
+        "extras_tests_passed": 30,
+        "install_report_sha256": "80b2a503f6c6a2a90d79c828a76f025c0e53b9d40c5708fff03c607ddaec18d4",
+        "python": "3.11.18",
+        "runner": "ubuntu-24.04",
+        "system": "Linux"
+      },
+      {
+        "architecture": "x86_64",
+        "clean_install_replay_passed": true,
+        "extras_report_sha256": "5d588c0010b7fd757d416ff37dc863b547b0944990199c9ffdd7484df0573e36",
+        "extras_scope": "checked",
+        "extras_tests_passed": 30,
+        "install_report_sha256": "4414dba848086094d35560ca9ece1163adc854394f7b50e869591b3299fcb4b1",
+        "python": "3.12.16",
+        "runner": "ubuntu-24.04",
+        "system": "Linux"
+      },
+      {
+        "architecture": "x86_64",
+        "clean_install_replay_passed": true,
+        "extras_report_sha256": "20d14ddfdfe2d1f86d9ba49f3cb182ede06131f820f77bb4c55f922cd34a2a97",
+        "extras_scope": "checked",
+        "extras_tests_passed": 30,
+        "install_report_sha256": "332c4ab44055ab97d42e3ac08ad1a643385a64ef320f9575fa8da3f9896fede4",
+        "python": "3.13.18",
+        "runner": "ubuntu-24.04",
+        "system": "Linux"
+      },
+      {
+        "architecture": "x86_64",
+        "clean_install_replay_passed": true,
+        "extras_report_sha256": "b9103b6ba570412b45793a4215cea36786764bb8aed136b4864778d79c1e3c49",
+        "extras_scope": "checked",
+        "extras_tests_passed": 30,
+        "install_report_sha256": "c6aaae63c03a15cc8d100bde6ff22f0062e55133e6e7d874bafd9eead6afe091",
+        "python": "3.14.10",
+        "runner": "ubuntu-24.04",
+        "system": "Linux"
+      },
+      {
+        "architecture": "aarch64",
+        "clean_install_replay_passed": true,
+        "extras_report_sha256": "da4163ecad97a54b9cee8462d8fbc55753d77d1bea6e4c5ae1a2f637d80c9e9c",
+        "extras_scope": "checked",
+        "extras_tests_passed": 30,
+        "install_report_sha256": "6508c94cc4a9951af2074c0b170fcbcca1926d8925183da7b5aebc6ff871ff0b",
+        "python": "3.11.18",
+        "runner": "ubuntu-24.04-arm",
+        "system": "Linux"
+      },
+      {
+        "architecture": "aarch64",
+        "clean_install_replay_passed": true,
+        "extras_report_sha256": "a81c3c07c643afbacef06b1387ff6375a19269196216deb085dddcbc428355a3",
+        "extras_scope": "checked",
+        "extras_tests_passed": 30,
+        "install_report_sha256": "f80b6e28f1d61873d157de79159868393ff9e7f037c7731de13b848157ff06da",
+        "python": "3.12.16",
+        "runner": "ubuntu-24.04-arm",
+        "system": "Linux"
+      },
+      {
+        "architecture": "aarch64",
+        "clean_install_replay_passed": true,
+        "extras_report_sha256": "a6a57fc7d0b7c1b1ecb3ad803b27326ea24a122c3975153310c1132ff4822586",
+        "extras_scope": "checked",
+        "extras_tests_passed": 30,
+        "install_report_sha256": "3017647a21df2e1581875f0388dae1126291eb8061464cc0127bbbf9152e6897",
+        "python": "3.13.18",
+        "runner": "ubuntu-24.04-arm",
+        "system": "Linux"
+      },
+      {
+        "architecture": "aarch64",
+        "clean_install_replay_passed": true,
+        "extras_report_sha256": "6f716a3eead72bd68a6dda27c99a594622e6e249c338efada0f2a07e6b79ebc9",
+        "extras_scope": "checked",
+        "extras_tests_passed": 30,
+        "install_report_sha256": "70ac1a3f46cb78d51d8836f5edabf4b8da41342bc776dbf9c0d0ab94106f4212",
+        "python": "3.14.10",
+        "runner": "ubuntu-24.04-arm",
+        "system": "Linux"
+      }
+    ],
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46665574878"
+  },
+  "contract_numeric_range_regression": {
+    "candidate_alpha_9": {
+      "error_code": "INVALID_CONTRACT",
+      "exit_code": 3,
+      "traceback": false
+    },
+    "comparison_sha256": "1b153ce4fb439d2840dce29e974849783349fcea4268f5dda733e669cfb2053e",
+    "public_alpha_8": {
+      "exit_code": 1,
+      "traceback": true,
+      "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+    },
+    "scope": "one synthetic contract using an exponent outside the supported numeric range"
+  },
+  "distributions": {
+    "source_archive": {
+      "filename": "verify_anything-0.1.0a9.tar.gz",
+      "sha256": "23af94bb9c60e49d9fdcb6c7bd4386feacbc244c8e6bd265f9695c904091afff"
+    },
+    "wheel": {
+      "filename": "verify_anything-0.1.0a9-py3-none-any.whl",
+      "sha256": "3c5b056868ae5f831d32286543fed5b96b8472855840e121a4fd354e7276529b"
+    }
+  },
+  "hosted_benchmarks": [
+    {
+      "architecture": "arm64",
+      "fresh_install_replays_passed": 5,
+      "median_demo_to_accepted_replay_ms": 178.718,
+      "onboarding_report_sha256": "8408b24c3d7b9444786f7f921af4a2290f80c1eef1f5697cde5a86222a780fa4",
+      "p95_demo_to_accepted_replay_ms": 199.925,
+      "python": "3.12.10",
+      "synthetic_corpora": {
+        "development": {
+          "manifest_sha256": "efe969584bc010d98cba73a126552cd922878c8991fc5fc51b4594a0b8fc504f",
+          "matched": 300,
+          "report_sha256": "3554c919606d2317fa65bbd9640dc8e63813f6e88ada6bbe8bdb7000a168114e",
+          "total": 300
+        },
+        "pointer-relations": {
+          "manifest_sha256": "f65a3338434a2c414a6430297a0876a753324d68a4b3c8a0e19043a64eed0ed4",
+          "matched": 192,
+          "report_sha256": "f855b4ddc39641f182c9c6425ec45423a139d4fa289bfc2c15681627b3478603",
+          "total": 192
+        },
+        "workflow": {
+          "manifest_sha256": "5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72",
+          "matched": 36,
+          "report_sha256": "ec6d0b97324a5f21e6d0fdf915552e6a8092d84606d22e4c9884ff97eb4e08d0",
+          "total": 36
+        }
+      },
+      "system": "Darwin"
+    },
+    {
+      "architecture": "x86_64",
+      "fresh_install_replays_passed": 5,
+      "median_demo_to_accepted_replay_ms": 159.234,
+      "onboarding_report_sha256": "b4afcfd459393cbcaab43215bb73e5752833e590639b481de1d3072c573990d8",
+      "p95_demo_to_accepted_replay_ms": 224.948,
+      "python": "3.12.16",
+      "synthetic_corpora": {
+        "development": {
+          "manifest_sha256": "efe969584bc010d98cba73a126552cd922878c8991fc5fc51b4594a0b8fc504f",
+          "matched": 300,
+          "report_sha256": "7c42e373534f6cd0f34ead4cab4b52f9900d9a915fb9622a5d16be0c512e9f06",
+          "total": 300
+        },
+        "pointer-relations": {
+          "manifest_sha256": "f65a3338434a2c414a6430297a0876a753324d68a4b3c8a0e19043a64eed0ed4",
+          "matched": 192,
+          "report_sha256": "0f980717cf5b5322025cb8e67e003315745908e6125e463d02094d25cb6695e8",
+          "total": 192
+        },
+        "workflow": {
+          "manifest_sha256": "5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72",
+          "matched": 36,
+          "report_sha256": "4a3c40e5fbd57e058d9a9081a42ba747f4f30e138041d84fdf190375dccff671",
+          "total": 36
+        }
+      },
+      "system": "Linux"
+    }
+  ],
+  "independent_onboarding": "pending",
+  "local_rebuild": {
+    "architecture": "arm64",
+    "fresh_install_replays_passed": 1,
+    "matches_both_build_artifacts": true,
+    "onboarding_report_sha256": "7b0986ebd940e43c869f0c49429bc213b6e4ae8b93810725c44a82f12dd1528e",
+    "system": "Darwin",
+    "uv": "0.11.7"
+  },
+  "protected_outcome_evaluation": "pending",
+  "publication_status": "unpublished-candidate",
+  "schema_version": 1,
+  "source_date_epoch": 1796134483,
+  "source_revision": "a7904881869f73d9c5e24fb049fbf78d25ac68aa",
+  "successful_build_jobs": 13,
+  "synthetic_reviewer_handoffs": [
+    {
+      "matching_verdicts": 39,
+      "packet_replay_sha256": "8bbb2d58e48ccea3eda734bca4e160fad2278ece8856b271dc99dc7ac1ee6734",
+      "packet_sha256": "2a2392d98f55335ebc4e70263087ae1d35669019b0e641cf4ba806a3192e52a5",
+      "repeatability_report_sha256": "3aefd504127f2c5425704aa7a3b4ecc95ebc38b821367610a86b8f4a4138fee1",
+      "reproduction_report_sha256": "7c57e44c79013c15634d8496117e4fabba07987a6eef7b924e1f6feb447ddd96",
+      "runner": "macos-15",
+      "verified_repeatability_executions": 300
+    },
+    {
+      "matching_verdicts": 39,
+      "packet_replay_sha256": "3fa6477ab196a03a5ffbaa9379fcb7a0c794f2e0cdaa9da8bac0dc64fada9e62",
+      "packet_sha256": "1447bb637841e031a58b1dc840cc8bdfa81471aa9c32f044457a0d47dd7d2cfa",
+      "repeatability_report_sha256": "252ffcfc4a87b3d84a67a54bcf05d5ae0bfc54f0eeda7b68a650153a118522cc",
+      "reproduction_report_sha256": "d389b44d2c766832a6991bd53214a918eab449cb26055ae37559816b57d500ab",
+      "runner": "ubuntu-24.04",
+      "verified_repeatability_executions": 300
+    }
+  ],
+  "version": "0.1.0a9"
+}
