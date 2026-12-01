@@ -967,7 +967,7 @@ class ReviewerKitTests(unittest.TestCase):
                 compare(root, **options, baselines=baselines[:-1] + [("missing.json", missing)])
             paired_pin = compare(root, **options, baselines=baselines)
             report = read_json((root / "paired.json").read_bytes())
-            self.assertEqual(report["schema_version"], 2)
+            self.assertEqual(report["schema_version"], 3)
             self.assertEqual(report["case_count"], 3)
             self.assertEqual(report["paired"]["independent_reference"]["both_match_expected"], 3)
             self.assertEqual(report["paired"]["task_tests"]["verify_anything_only_matches_expected"], 2)
@@ -982,6 +982,16 @@ class ReviewerKitTests(unittest.TestCase):
                 self.assertEqual(paired_time[method]["samples"], samples)
                 self.assertEqual(paired_time["verify_anything"]["samples"], samples)
             self.assertIsNone(report["paired"]["model_judge"]["time_on_same_correct_cases"]["model_judge"]["p50_ms"])
+            for baseline, (correct, incorrect, missing) in {
+                "independent_reference": (3, 0, 0), "task_tests": (1, 2, 0), "model_judge": (0, 0, 3),
+            }.items():
+                paired = report["paired"][baseline]
+                self.assertEqual(paired["answer_states"]["correct"],
+                                 {"correct": correct, "incorrect": incorrect, "no_verdict": missing})
+                self.assertEqual(sum(sum(cells.values()) for cells in paired["answer_states"].values()), 3)
+                self.assertEqual(paired["both_returned"]["case_count"], correct + incorrect)
+            self.assertIsNone(report["paired"]["model_judge"]["both_returned"]
+                              ["rate_delta_verify_anything_minus_baseline"]["false_acceptance"])
             self.assertFalse(report["release_qualified"])
             for dimension, expected in (("family", {"software", "filesystem", "data"}),
                                         ("risk", {"low", "medium", "critical"})):
@@ -999,12 +1009,20 @@ class ReviewerKitTests(unittest.TestCase):
             old_pin = compare(root, **(options | {"output": "paired-v1.json"}), baselines=baselines, schema_version=1)
             old = read_json((root / "paired-v1.json").read_bytes())
             self.assertEqual(old["methods"], report["methods"])
-            self.assertEqual(old["paired"], report["paired"])
+            self.assertEqual(old["paired"], {
+                method: {key: value for key, value in result.items() if key not in ("answer_states", "both_returned")}
+                for method, result in report["paired"].items()
+            })
             self.assertNotIn("by_family", old)
             self.assertTrue(all("family" not in row for row in old["observations"]))
+            middle_pin = compare(root, **(options | {"output": "paired-v2.json"}), baselines=baselines, schema_version=2)
+            middle = read_json((root / "paired-v2.json").read_bytes())
+            self.assertEqual(middle["paired"], old["paired"])
+            self.assertEqual(middle["by_family"].keys(), report["by_family"].keys())
             packet_inputs = {"manifest_path": "manifest.json", "manifest_sha": manifest_sha,
                              "plans": [("comparison", "plan.json", plan_sha)], "baselines": baselines}
-            for version, path, pin in ((1, "paired-v1.json", old_pin), (2, "paired.json", paired_pin)):
+            for version, path, pin in ((1, "paired-v1.json", old_pin), (2, "paired-v2.json", middle_pin),
+                                       (3, "paired.json", paired_pin)):
                 packet_path = f"review-packet-{version}.json"
                 packet_pin, _ = assemble(root, **packet_inputs, output=packet_path, reports=[
                     ("candidate", "review.json", candidate["report_sha256"]), ("comparison", path, pin),

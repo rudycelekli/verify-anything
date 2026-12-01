@@ -19,7 +19,8 @@ VERDICTS = ("ACCEPTED", "REJECTED", "INCONCLUSIVE", "ERROR")
 METHOD_PINS = ("implementation_sha256", "protocol_sha256")
 ERROR_KINDS = ("timeout", "execution-failed", "invalid-output", "unavailable", "not-run", "interrupted")
 UNTIMED_ERRORS = ("not-run", "interrupted")
-COMPARISON_REPORT_SCHEMAS = (1, 2)
+COMPARISON_REPORT_SCHEMAS = (1, 2, 3)
+ANSWER_STATES = ("correct", "incorrect", "no_verdict")
 
 
 def _read(root, path, identity):
@@ -140,24 +141,41 @@ def _method_report(rows, method):
     }
 
 
-def _paired_report(rows, baseline):
+def _answer_state(row, method):
+    verdict = row["methods"][method]["verdict"]
+    if verdict == "ERROR":
+        return "no_verdict"
+    return "correct" if verdict == row["expected"] else "incorrect"
+
+
+def _paired_report(rows, baseline, *, execution_breakdown):
     matched = [
         row for row in rows
         if row["methods"]["verify_anything"]["verdict"] == row["methods"][baseline]["verdict"] == row["expected"]
     ]
-    return paired_comparison(rows, baseline, bootstrap=BOOTSTRAP_REPLICATES) | {
+    report = paired_comparison(rows, baseline, bootstrap=BOOTSTRAP_REPLICATES) | {
         "time_on_same_correct_cases": {
             method: timings([row["methods"][method]["elapsed_ns"] for row in matched])
             for method in ("verify_anything", baseline)
         },
     }
+    if execution_breakdown:
+        states = Counter((_answer_state(row, "verify_anything"), _answer_state(row, baseline)) for row in rows)
+        jointly_returned = [row for row in rows if all(
+            row["methods"][method]["verdict"] != "ERROR" for method in ("verify_anything", baseline)
+        )]
+        report["answer_states"] = {
+            candidate: {other: states[candidate, other] for other in ANSWER_STATES} for candidate in ANSWER_STATES
+        }
+        report["both_returned"] = {"case_count": len(jointly_returned), **paired_comparison(jointly_returned, baseline)}
+    return report
 
 
-def _summaries(rows):
+def _summaries(rows, *, schema_version):
     return {
         "case_count": len(rows),
         "methods": {name: _method_report(rows, name) for name in ("verify_anything", *BASELINES)},
-        "paired": {name: _paired_report(rows, name) for name in BASELINES},
+        "paired": {name: _paired_report(rows, name, execution_breakdown=schema_version >= 3) for name in BASELINES},
     }
 
 
@@ -198,7 +216,7 @@ def build_comparison(root, *, manifest, manifest_sha, plan_path, plan_sha, candi
         "plan_sha256": plan_sha, "reviewer_report_sha256": candidate_sha,
         "wheel_sha256": candidate.get("wheel_sha256"),
         "baseline_sha256": {name: identity for name, (identity, _) in methods.items()},
-        **_summaries(rows),
+        **_summaries(rows, schema_version=schema_version),
         "observations": rows, "release_qualified": False,
     }
     if schema_version >= 2:
@@ -206,7 +224,9 @@ def build_comparison(root, *, manifest, manifest_sha, plan_path, plan_sha, candi
             buckets = {}
             for row in rows:
                 buckets.setdefault(row[dimension], []).append(row)
-            report[f"by_{dimension}"] = {label: _summaries(subset) for label, subset in buckets.items()}
+            report[f"by_{dimension}"] = {
+                label: _summaries(subset, schema_version=schema_version) for label, subset in buckets.items()
+            }
     return report
 
 
