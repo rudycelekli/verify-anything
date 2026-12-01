@@ -18,6 +18,7 @@ body:
     attributes:
       label: How far did you get?
       options:
+        - Other or still trying
         - Download blocked
         - Installation blocked
         - Demo blocked
