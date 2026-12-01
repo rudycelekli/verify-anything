@@ -1,0 +1,85 @@
+{
+  "direct_public_install": {
+    "artifact_id": 15517453418,
+    "configurations": 16,
+    "first_attempt_passes": 16,
+    "summary_sha256": "450df5ef68baaaf6d9d9faef78a997eeac8b939a906b2a8a90318ca80a9abc3a"
+  },
+  "handoff_previews": {
+    "macos-15": {
+      "artifact_archive_sha256": "8b0f766678c3ad9774488ebf5a90eeb5f9a14aac90d5b839a226ce98c88b291a",
+      "artifact_id": 15515004264,
+      "routes": {
+        "public-download": {
+          "eligible_for_acceptance": false,
+          "progress_preview": {
+            "after_observer_log": {
+              "awaiting_session": 1,
+              "success": 1
+            },
+            "before_observer_log": {
+              "awaiting_session": 1,
+              "handoff_without_observation": 1
+            }
+          },
+          "report_sha256": "569763d54ca6c6f0ae34471eff021893a67015a2c3f62cfa5cf41d89c77bed2e"
+        },
+        "supplied-wheel": {
+          "eligible_for_acceptance": false,
+          "progress_preview": {
+            "after_observer_log": {
+              "awaiting_session": 1,
+              "success": 1
+            },
+            "before_observer_log": {
+              "awaiting_session": 1,
+              "handoff_without_observation": 1
+            }
+          },
+          "report_sha256": "0fceffc1bc6107a1408cb017dbe0b8763471966102133311785760392070c36d"
+        }
+      }
+    },
+    "ubuntu-24.04": {
+      "artifact_archive_sha256": "b56640a36a7c4a16864adc6a91b437b0602ac5dab9bb33046784ce72c84078d8",
+      "artifact_id": 15514934248,
+      "routes": {
+        "public-download": {
+          "eligible_for_acceptance": false,
+          "progress_preview": {
+            "after_observer_log": {
+              "awaiting_session": 1,
+              "success": 1
+            },
+            "before_observer_log": {
+              "awaiting_session": 1,
+              "handoff_without_observation": 1
+            }
+          },
+          "report_sha256": "65eb68ac467306907b866e628133f58924667ea141eea9d405d1c7db7c29004d"
+        },
+        "supplied-wheel": {
+          "eligible_for_acceptance": false,
+          "progress_preview": {
+            "after_observer_log": {
+              "awaiting_session": 1,
+              "success": 1
+            },
+            "before_observer_log": {
+              "awaiting_session": 1,
+              "handoff_without_observation": 1
+            }
+          },
+          "report_sha256": "f4563ee5941d449e7845c9c9edd491f09e034318572c91e8566eeb830fc43b0c"
+        }
+      }
+    }
+  },
+  "harness_revision": "deac203413ae414b1e4873c58143972aca312b1d",
+  "release_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46702492781",
+  "schema_version": 1,
+  "scope": "Automated checks of the published wheel with synthetic handoffs.",
+  "source_ci_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46702429521",
+  "source_sha256": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb",
+  "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+}
