@@ -33,6 +33,8 @@ shasum -a 256 alpha8-results/*-manifest.json
 
 A maintainer-operated macOS rehearsal using those two release downloads matched all 336 authored verdicts, reproduced the three manifest hashes below, and passed five clean-room install and replay attempts. The median time to save the demo evidence and replay the accepted case was 138 ms on that host, after installation.
 
+Maintainers can run the [published-alpha workflow](../.github/workflows/release-consumer.yml) with the release tag and both approved hashes. It fetches the public assets separately on Linux and macOS, repeats the offline benchmark, and compares the reported artifact and fixture identities across the two runners.
+
 | Manifest | SHA-256 |
 | --- | --- |
 | Development | `efe969584bc010d98cba73a126552cd922878c8991fc5fc51b4594a0b8fc504f` |
