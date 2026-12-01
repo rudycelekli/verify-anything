@@ -7,7 +7,6 @@ from decimal import (
 )
 from enum import StrEnum
 import re
-import sys
 from typing import Callable, Mapping
 
 from .common import VerifyAnythingError, digest, fields, read_json, relative_path, token
@@ -146,7 +145,9 @@ def _resolve_json_pointer(value, pointer):
 
 
 def _as_decimal(value):
-    return value if isinstance(value, Decimal) else Decimal(str(value))
+    if isinstance(value, Decimal):
+        return value
+    return Decimal(value) if type(value) is int else Decimal(str(value))
 
 
 def _equivalent(actual, expected, tolerance, depth=0):
@@ -187,17 +188,6 @@ _JSON_DECIMAL_CONTEXT = Context(
     prec=28, rounding=ROUND_HALF_EVEN, Emin=-999_999, Emax=999_999, capitals=1, clamp=0,
     flags=[], traps=[InvalidOperation, DivisionByZero, Overflow],
 )
-_MAX_OBSERVED_JSON_INTEGER_DIGITS = 4_300
-
-
-def _parse_observed_json_int(text):
-    digits = len(text) - text.startswith("-")
-    if digits > _MAX_OBSERVED_JSON_INTEGER_DIGITS:
-        raise VerifyAnythingError("observed JSON integer exceeds 4300 digits")
-    if digits <= sys.int_info.str_digits_check_threshold:
-        return int(text)
-    # Decimal construction preserves every digit without the interpreter's int conversion limit.
-    return Decimal(text)
 
 
 def _json(context, params):
@@ -206,7 +196,7 @@ def _json(context, params):
         return CheckOutcome(CheckStatus.FAIL, "file_missing")
     try:
         with localcontext(_JSON_DECIMAL_CONTEXT):
-            observed = read_json(data, parse_float=Decimal, parse_int=_parse_observed_json_int)
+            observed = read_json(data, parse_float=Decimal)
             if "pointer" in params:
                 observed = _resolve_json_pointer(observed, params["pointer"])
             tolerance = _as_decimal(params.get("absolute_tolerance", 0))

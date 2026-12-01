@@ -280,6 +280,41 @@ class VerificationTests(unittest.TestCase):
                 self.assertEqual(replay_code, expected_exit)
                 self.assertEqual(replay["checks"], observed[-1]["checks"])
 
+    def test_large_contract_integers_keep_the_same_receipt_across_python_settings(self):
+        contract = self.root / "large-integer.json"
+        declaration_json = json.dumps(document(declaration("json_equal", {
+            "path": "out", "expected": {"value": "INTEGER", "label": "é", "active": True},
+        })))
+        literal = "-" + "9" * 700
+        contract.write_text(declaration_json.replace('"INTEGER"', literal))
+        (self.after / "out").write_text('{"value":' + literal + ',"label":"é","active":true}', encoding="utf-8")
+        evidence = self.root / "evidence"
+
+        def cli(limit, *args):
+            return subprocess.run([sys.executable, "-m", "verify_anything", *map(str, args)],
+                                  env=os.environ | {"PYTHONINTMAXSTRDIGITS": str(limit)},
+                                  capture_output=True, check=False, timeout=10)
+
+        invocation = ("verify", contract, "--before", self.before, "--after", self.after, "--evidence-dir", evidence)
+        result = cli(640, *invocation)
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+        run_id = json.loads(result.stdout)["run_id"]
+        blob = (evidence / run_id / "manifest.json").read_bytes()
+        self.assertEqual(sha256(blob), run_id)
+        self.assertEqual(blob, canonical_json(json.loads(blob)))
+        args = (run_id, "--evidence-dir", evidence)
+        strict = cli(640, "inspect", *args)
+        permissive = cli(0, "inspect", *args)
+        self.assertEqual((strict.returncode, permissive.returncode), (0, 0))
+        self.assertEqual(strict.stdout, permissive.stdout)
+        self.assertEqual(json.loads(strict.stdout)["manifest"], json.loads(blob))
+        self.assertEqual(cli(0, "replay", *args).returncode, 0)
+
+        contract.write_text(declaration_json.replace('"INTEGER"', "9" * 4_301))
+        oversized = cli(0, "validate", contract)
+        self.assertEqual(oversized.returncode, 3)
+        self.assertIn("integer exceeds 4300 digits", json.loads(oversized.stdout)["error"]["message"])
+
     def test_json_pointer_resolves_exact_values_and_distinguishes_missing_from_null(self):
         path = self.after / "out"
         observed = '{"items":[{"a/b":{"~1":0.11},"ok":true}],"":null,"01":2,"é":3,"noise":"ignored"}'

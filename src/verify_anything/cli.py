@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 from typing import Any
 
 from . import Contract, DockerCandidate, EvidenceStore, VerifyAnythingError, __version__, verify, verify_candidate
-from .common import digest
+from .common import digest, encode_json
 
 
 _EXIT_CODES = {"ACCEPTED": 0, "REJECTED": 1, "INCONCLUSIVE": 2}
@@ -92,7 +91,7 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _emit(payload: dict[str, Any]) -> None:
-    print(json.dumps(payload, sort_keys=True, allow_nan=False))
+    print(encode_json(payload))
 
 
 def _error(code: str, error: Exception, *, inconclusive: bool = False) -> int:

@@ -5,7 +5,14 @@ import hashlib
 import json
 import math
 import re
+import sys
 import unicodedata
+
+
+_MAX_JSON_INTEGER_DIGITS = 4_300
+_JSON_INTEGER_BOUND = 10 ** _MAX_JSON_INTEGER_DIGITS
+_CANONICAL_JSON_ENCODER = json.JSONEncoder(ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":"))
+_DISPLAY_JSON_ENCODER = json.JSONEncoder(allow_nan=False, sort_keys=True)
 
 
 class VerifyAnythingError(ValueError):
@@ -40,14 +47,23 @@ def _parse_float(text):
     return value
 
 
-def read_json(data, *, parse_float=_parse_float, parse_int=int):
+def _parse_int(text):
+    digits = len(text) - text.startswith("-")
+    if digits > _MAX_JSON_INTEGER_DIGITS:
+        raise VerifyAnythingError("JSON integer exceeds 4300 digits")
+    if digits <= sys.int_info.str_digits_check_threshold:
+        return int(text)
+    return int(Decimal(text))
+
+
+def read_json(data, *, parse_float=_parse_float):
     try:
         return json.loads(
             data.decode("utf-8") if isinstance(data, bytes) else data,
             object_pairs_hook=_unique_pairs,
             parse_constant=_invalid_constant,
             parse_float=parse_float,
-            parse_int=parse_int,
+            parse_int=_parse_int,
         )
     except (ValueError, UnicodeError, TypeError, RecursionError) as exc:
         raise VerifyAnythingError(f"invalid JSON: {exc}") from exc
@@ -56,6 +72,8 @@ def read_json(data, *, parse_float=_parse_float, parse_int=int):
 def _validate_json(value, depth=0):
     if depth > 64:
         raise VerifyAnythingError("JSON nesting exceeds 64 levels")
+    if type(value) is int and abs(value) >= _JSON_INTEGER_BOUND:
+        raise VerifyAnythingError("JSON integer exceeds 4300 digits")
     if type(value) in (str, int, bool, float) or value is None:
         return
     if type(value) is list:
@@ -69,13 +87,33 @@ def _validate_json(value, depth=0):
     raise VerifyAnythingError("value is not JSON data")
 
 
+def _format_json(value, encoder):
+    if type(value) is int:
+        return str(Decimal(value))
+    if type(value) is list:
+        return "[" + encoder.item_separator.join(_format_json(item, encoder) for item in value) + "]"
+    if type(value) is dict:
+        return "{" + encoder.item_separator.join(
+            encoder.encode(key) + encoder.key_separator + _format_json(value[key], encoder) for key in sorted(value)
+        ) + "}"
+    return encoder.encode(value)
+
+
+def encode_json(value, *, compact=False):
+    """Encode sorted JSON even when the interpreter restricts integer formatting."""
+    encoder = _CANONICAL_JSON_ENCODER if compact else _DISPLAY_JSON_ENCODER
+    try:
+        return encoder.encode(value)
+    except ValueError:
+        # The regular encoder can fail for a valid integer under a stricter runtime setting.
+        return _format_json(value, encoder)
+
+
 def canonical_json(value):
     """Canonical encoding within this protocol, with string keys and finite numbers."""
     try:
         _validate_json(value)
-        return json.dumps(
-            value, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":")
-        ).encode("utf-8")
+        return encode_json(value, compact=True).encode("utf-8")
     except (TypeError, ValueError, UnicodeError, RecursionError) as exc:
         raise VerifyAnythingError(f"value cannot be encoded as canonical JSON: {exc}") from exc
 
