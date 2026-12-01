@@ -10,17 +10,18 @@ from verify_anything.common import canonical_json, digest, fields, read_json, sh
 
 from .protected_comparison import BASELINES
 from .reviewer import METHOD, PANEL_GATES, PANEL_GATE_SPECS, _gate, candidate_gate_specs
-from .reviewer_cost import assess_cost_report
+from .reviewer_cost import assess_cost_report, bind_cost_plan
 from .reviewer_manifest import (
     CUSTOM_PROFILE, load_frozen, private_path, private_root, read_bytes, require, write_document,
 )
 from .reviewer_reproduction import technical_status
-from .reviewer_repeatability import assess_repeatability_report
+from .reviewer_repeatability import assess_repeatability_report, bind_repeatability_panel
 
 
 REPORTS = ("lineage", "candidate", "comparison", "repeatability", "cost")
 LABEL_REPORT = "labels"
 REPRODUCTION_REPORT = "reproduction"
+STUDY_PLANS = {"cost": bind_cost_plan, "repeatability": bind_repeatability_panel}
 
 
 def _comparison_status(report, size):
@@ -180,7 +181,7 @@ def _bind_cost_rows(cost, candidate):
                     "routine cost latency is shorter than the recorded candidate execution")
 
 
-def build_packet(root, *, manifest, manifest_sha, reports):
+def build_packet(root, *, manifest, manifest_sha, reports, plans=()):
     loaded, entries = {}, {}
     for role, path, pin in reports:
         require(role in (*REPORTS, LABEL_REPORT, REPRODUCTION_REPORT) and role not in loaded,
@@ -188,6 +189,16 @@ def build_packet(root, *, manifest, manifest_sha, reports):
         report = _load_report(root, path, pin, manifest, manifest_sha, role)
         entries[role] = {"path": path, "sha256": pin, "status": _status(role, report, manifest)}
         loaded[role] = report
+    plan_entries = {}
+    for role, path, pin in plans:
+        require(role in STUDY_PLANS and role not in plan_entries, "unknown or repeated study plan role")
+        require(role in loaded, "study plan requires its corresponding report")
+        STUDY_PLANS[role](root, loaded[role], manifest, manifest_sha, path, pin)
+        plan_entries[role] = {"path": path, "sha256": pin}
+    if manifest["classification"] == "reviewer-held":
+        for role in (STUDY_PLANS.keys() & entries.keys()) - plan_entries.keys():
+            if entries[role]["status"] == "PASS":
+                entries[role]["status"] = "NOT_EVALUABLE"
     if "candidate" in loaded:
         if "cost" in loaded:
             _bind_cost_rows(loaded["cost"], loaded["candidate"])
@@ -216,12 +227,13 @@ def build_packet(root, *, manifest, manifest_sha, reports):
         "acceptance_profile": manifest.get("acceptance_profile", CUSTOM_PROFILE),
         "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "reports": entries, "missing_reports": missing,
         "review_packet_complete": not missing, "unresolved_reports": unresolved, "release_qualified": False,
+        **({"plans": plan_entries} if plan_entries else {}),
     }
 
 
-def assemble(root, *, manifest_path, manifest_sha, reports, output):
+def assemble(root, *, manifest_path, manifest_sha, reports, output, plans=()):
     manifest = load_frozen(root, manifest_path, manifest_sha)
-    document = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports)
+    document = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports, plans=plans)
     address = write_document(private_path(root, output), document)
     return address, document["review_packet_complete"]
 
@@ -232,10 +244,12 @@ def main():
     for name in ("manifest", "manifest-sha256", "out"):
         parser.add_argument(f"--{name}", required=True)
     parser.add_argument("--report", action="append", nargs=3, default=[], metavar=("ROLE", "PATH", "SHA256"))
+    parser.add_argument("--plan", action="append", nargs=3, default=[], metavar=("ROLE", "PATH", "SHA256"))
     args = parser.parse_args()
     try:
         address, complete = assemble(private_root(args.root), manifest_path=args.manifest,
-                                     manifest_sha=args.manifest_sha256, reports=args.report, output=args.out)
+                                     manifest_sha=args.manifest_sha256, reports=args.report, output=args.out,
+                                     plans=args.plan)
         print(address)
         return 0 if complete else 1
     except (VerifyAnythingError, OSError) as error:

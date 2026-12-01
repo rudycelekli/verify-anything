@@ -88,6 +88,14 @@ def _load_panel(root, path, pin, manifest, manifest_sha):
     return manifest | {"cases": selected}
 
 
+def bind_repeatability_panel(root, report, manifest, manifest_sha, path, pin):
+    require(report.get("panel_sha256") == pin, "repeatability report used a different study panel")
+    panel = _load_panel(root, path, pin, manifest, manifest_sha)
+    if "cases" in report:
+        require({case["id"] for case in report["cases"]} == {case["id"] for case in panel["cases"]},
+                "repeatability observations differ from the planned cases")
+
+
 def repeat(root, *, manifest_path, manifest_sha, panel_path, panel_sha, evidence_path, output):
     manifest = load_frozen(root, manifest_path, manifest_sha)
     panel = _load_panel(root, panel_path, panel_sha, manifest, manifest_sha)

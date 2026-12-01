@@ -52,7 +52,12 @@ def record(root, *, manifest_path, packet_path, packet_sha, review_path, review_
     for entry in entries.values():
         fields(entry, ("path", "sha256", "status"))
     reports = [(role, entry["path"], entry["sha256"]) for role, entry in entries.items()]
-    rebuilt = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports)
+    plan_refs = packet.get("plans", {})
+    require(type(plan_refs) is dict, "invalid study plan references")
+    for entry in plan_refs.values():
+        fields(entry, ("path", "sha256"))
+    plans = [(role, entry["path"], entry["sha256"]) for role, entry in plan_refs.items()]
+    rebuilt = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports, plans=plans)
     require(canonical_json(rebuilt) == canonical_json(packet), "review packet differs from its pinned reports")
 
     earliest = parse_utc(manifest["frozen_at"])

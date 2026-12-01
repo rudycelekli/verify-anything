@@ -16,7 +16,7 @@ from benchmarks.json_pointer_relations import fixture_files, fixtures as pointer
 from benchmarks.operator_packet import run_method, seal_report, stage_packet, verify_packet
 from benchmarks.protected_comparison import BASELINES, compare, prepare_plan
 from benchmarks.reviewer import run_cases, score
-from benchmarks.reviewer_cost import score_cost
+from benchmarks.reviewer_cost import cost_statistics, score_cost
 from benchmarks.reviewer_decision import CHECKS as REVIEW_CHECKS, record as record_review
 from benchmarks.reviewer_handoff_cases import handoff_panels
 from benchmarks.reviewer_labels import audit as audit_labels
@@ -372,10 +372,18 @@ class ReviewerKitTests(unittest.TestCase):
             candidate = score(root, "manifest.json", manifest_sha, "evidence", "receipts.json", index_sha, "candidate.json")
             candidate_ref = ("candidate", "candidate.json", candidate["report_sha256"])
             cost_bytes = (root / "full.json").read_bytes()
+            cost_plan = [("cost", "cost-plan.json", plan_sha)]
             assemble(root, **packet_options, output="packet.json",
-                     reports=[candidate_ref, ("cost", "full.json", sha256(cost_bytes))])
-            self.assertEqual(read_json((root / "packet.json").read_bytes())["reports"]["cost"]["status"], "PASS")
+                     reports=[candidate_ref, ("cost", "full.json", sha256(cost_bytes))], plans=cost_plan)
+            packet = read_json((root / "packet.json").read_bytes())
+            self.assertEqual(packet["reports"]["cost"]["status"], "PASS")
+            self.assertEqual(packet["plans"]["cost"], {"path": "cost-plan.json", "sha256": plan_sha})
             cost = read_json(cost_bytes)
+            remaining = cost["observations"][:1]
+            dropped = write_document(root / "dropped.json", cost | cost_statistics(remaining) | {"observations": remaining})
+            with self.assertRaisesRegex(VerifyAnythingError, "cost observations differ from the planned cases"):
+                assemble(root, **packet_options, output="invalid.json",
+                         reports=[candidate_ref, ("cost", "dropped.json", dropped)], plans=cost_plan)
             edits = (
                 ({"paired_verification_cost_micros": 0}, "summary disagrees"),
                 ({"observations": [cost["observations"][0] | {"evidence_sha256": "a" * 64}, *cost["observations"][1:]]},
@@ -644,8 +652,19 @@ class ReviewerKitTests(unittest.TestCase):
             self.assertEqual(evidence.replay(observations[0]["evidence_sha256"]).verdict.value, "ACCEPTED")
             packet_options = dict(manifest_path="manifest.json", manifest_sha=manifest_sha)
             reference = ("repeatability", "repeat.json", outcome["report_sha256"])
-            assemble(root, **packet_options, output="packet.json", reports=[reference])
+            plan_ref = [("repeatability", "panel.json", panel_sha)]
+            assemble(root, **packet_options, output="packet.json", reports=[reference], plans=plan_ref)
             self.assertEqual(read_json((root / "packet.json").read_bytes())["reports"]["repeatability"]["status"], "FAIL")
+            other_panel = write_document(root / "other-panel.json", {
+                "schema_version": 1, "manifest_sha256": manifest_sha, "case_ids": ["positive", "unknown"],
+            })
+            repeat(root, manifest_path="manifest.json", manifest_sha=manifest_sha, panel_path="other-panel.json",
+                   panel_sha=other_panel, evidence_path="other-evidence", output="other-repeat.json")
+            other_report = read_json((root / "other-repeat.json").read_bytes())
+            substitution = write_document(root / "substitution.json", other_report | {"panel_sha256": panel_sha})
+            with self.assertRaisesRegex(VerifyAnythingError, "repeatability observations differ from the planned cases"):
+                assemble(root, **packet_options, output="invalid.json",
+                         reports=[("repeatability", "substitution.json", substitution)], plans=plan_ref)
             for path, edit, message in (
                 ("inflated.json", report | {"repeatability_target_met": True}, "summary disagrees"),
                 ("duplicate.json", report | {"cases": [report["cases"][0] | {
