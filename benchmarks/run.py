@@ -106,13 +106,18 @@ def confusion_for(rows: list[dict], method: str) -> Counter:
     return Counter((row["expected"], row["methods"][method]["verdict"]) for row in rows)
 
 
-def cluster_bootstrap(rows: list[dict], method: str, replicates: int) -> dict | None:
+def _grouped_rows(rows: list[dict]) -> list[list[dict]]:
     groups = defaultdict(list)
     for row in rows:
         groups[row["template"]].append(row)
+    return [groups[name] for name in sorted(groups)]
+
+
+def cluster_bootstrap(rows: list[dict], method: str, replicates: int) -> dict | None:
+    groups = _grouped_rows(rows)
     if len(groups) < 2 or not replicates:
         return None
-    clusters = [confusion_for(groups[name], method) for name in sorted(groups)]
+    clusters = [confusion_for(group, method) for group in groups]
     rng = random.Random(BOOTSTRAP_SEED)
     draws: dict[str, list[float]] = {metric: [] for metric in METRICS}
     for _ in range(replicates):
@@ -335,7 +340,39 @@ def reliability(staged: list[tuple], invocations: int) -> dict:
     }
 
 
-def paired_comparison(rows: list[dict], baseline: str) -> dict:
+def _paired_counts(rows: list[dict], baseline: str) -> dict[str, tuple[int, int]]:
+    candidate = probabilities(confusion_for(rows, "verify_anything"))
+    other = probabilities(confusion_for(rows, baseline))
+    return {metric: (events - other[metric][0], total) for metric, (events, total) in candidate.items()}
+
+
+def paired_cluster_bootstrap(rows: list[dict], baseline: str, replicates: int) -> dict | None:
+    groups = _grouped_rows(rows)
+    if len(groups) < 2 or not replicates:
+        return None
+    clusters = [_paired_counts(group, baseline) for group in groups]
+    rng = random.Random(BOOTSTRAP_SEED)
+    draws: dict[str, list[float]] = {metric: [] for metric in METRICS}
+    for _ in range(replicates):
+        sampled = rng.choices(clusters, k=len(clusters))
+        for metric in METRICS:
+            total = sum(cluster[metric][1] for cluster in sampled)
+            if total:
+                draws[metric].append(sum(cluster[metric][0] for cluster in sampled) / total)
+
+    metrics = {}
+    for metric, values in draws.items():
+        supporting = sum(cluster[metric][1] > 0 for cluster in clusters)
+        metrics[metric] = {
+            "clusters_with_observations": supporting,
+            "defined_replicates": len(values),
+            "interval": [percentile(values, 0.025), percentile(values, 0.975)]
+            if supporting >= 2 and values else None,
+        }
+    return {"clusters": len(clusters), "replicates": replicates, "seed": BOOTSTRAP_SEED, "metrics": metrics}
+
+
+def paired_comparison(rows: list[dict], baseline: str, *, bootstrap: int = 0) -> dict:
     situations = Counter(
         (
             row["methods"]["verify_anything"]["verdict"] == row["expected"],
@@ -343,18 +380,18 @@ def paired_comparison(rows: list[dict], baseline: str) -> dict:
         )
         for row in rows
     )
-    candidate = probabilities(confusion_for(rows, "verify_anything"))
-    other = probabilities(confusion_for(rows, baseline))
-    return {
+    report = {
         "both_match_expected": situations[True, True],
         "verify_anything_only_matches_expected": situations[True, False],
         "baseline_only_matches_expected": situations[False, True],
         "neither_matches_expected": situations[False, False],
         "rate_delta_verify_anything_minus_baseline": {
-            metric: rate(*candidate[metric]) - rate(*other[metric]) if candidate[metric][1] else None
-            for metric in METRICS
+            metric: rate(*counts) for metric, counts in _paired_counts(rows, baseline).items()
         },
     }
+    if bootstrap:
+        report["paired_cluster_bootstrap_descriptive_only"] = paired_cluster_bootstrap(rows, baseline, bootstrap)
+    return report
 
 
 def orchestration_profile(root: Path, iterations: int = 30) -> dict:

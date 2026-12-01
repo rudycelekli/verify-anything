@@ -104,6 +104,8 @@ python -m benchmarks.protected_comparison --root "$review_root" \
 
 The resulting private report pairs each method against Verify Anything, retains errors in the denominators, and reports agreement, disagreement, and per-metric deltas. The reviewer still verifies method provenance, information parity, operator independence, and costs before making a promotion decision.
 
+The paired bootstrap resamples whole reviewer-defined groups, using the same sampled groups for both methods. Each metric reports the number of groups with relevant cases, the number of draws with a defined denominator, and a descriptive 95% percentile interval when at least two groups contribute. An interval from a small or homogeneous set of groups can be unstable or degenerate. Use these intervals alongside the preregistered gates and independent review. [Field and Welsh on bootstrapping clustered data](https://doi.org/10.1111/j.1467-9868.2007.00593.x)
+
 ## Reading the report
 
 The private report includes a three-label confusion matrix with inconclusive and error columns, aggregate and family/risk slices, and content-addressed evidence references. False acceptance includes every known-invalid case in the denominator, including abstentions. The scorer also reports false rejection, conclusive coverage, valid acceptance recall, and abstention on deliberately unverifiable outcomes. It vetoes any acceptance of a critical invalid or mandatory-evidence-unavailable outcome, regardless of the aggregate false acceptance rate.

@@ -8,7 +8,7 @@ import sys
 
 from verify_anything.common import digest, fields, read_json, sha256
 
-from .reviewer import METHOD
+from .reviewer import BOOTSTRAP_REPLICATES, METHOD
 from .reviewer_manifest import load_frozen, private_path, private_root, read_bytes, require, write_document
 from .run import canonical, paired_comparison, summary
 
@@ -134,8 +134,9 @@ def compare(root, *, manifest, manifest_sha, plan_path, plan_sha, candidate_path
         "wheel_sha256": candidate.get("wheel_sha256"),
         "baseline_sha256": {name: identity for name, (identity, _) in methods.items()},
         "case_count": len(rows),
-        "methods": {name: summary(rows, name, bootstrap=1000) for name in ("verify_anything", *BASELINES)},
-        "paired": {name: paired_comparison(rows, name) for name in BASELINES},
+        "methods": {name: summary(rows, name, bootstrap=BOOTSTRAP_REPLICATES)
+                    for name in ("verify_anything", *BASELINES)},
+        "paired": {name: paired_comparison(rows, name, bootstrap=BOOTSTRAP_REPLICATES) for name in BASELINES},
         "observations": rows, "release_qualified": False,
     }
     return write_document(private_path(root, output), report)

@@ -15,7 +15,7 @@ from benchmarks.corpus import generate_cases, manifest
 from benchmarks.evaluator_audit import interventions, witness_manifest
 from benchmarks.json_pointer_relations import evaluate
 from benchmarks.run import (
-    binomial_diagnostic, canonical, cluster_bootstrap, complete_receipt, probabilities,
+    binomial_diagnostic, canonical, cluster_bootstrap, complete_receipt, paired_comparison, probabilities,
 )
 
 
@@ -108,6 +108,34 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(result["clusters"], 2)
         self.assertEqual(result["intervals"]["false_acceptance"], [0.0, 1.0])
         self.assertIsNone(result["intervals"]["false_rejection"])
+
+    def test_paired_bootstrap_keeps_methods_and_dependent_cases_together(self):
+        rows = [
+            {"template": group, "expected": label, "methods": {
+                "verify_anything": {"verdict": candidate}, "baseline": {"verdict": baseline},
+                "identical": {"verdict": candidate},
+            }}
+            for group, label, candidate, baseline in (
+                ("a", "REJECTED", "REJECTED", "ACCEPTED"),
+                ("b", "REJECTED", "ACCEPTED", "REJECTED"),
+                ("a", "ACCEPTED", "ACCEPTED", "REJECTED"),
+            )
+        ]
+        report = paired_comparison(rows, "baseline", bootstrap=200)
+        self.assertEqual(report, paired_comparison(list(reversed(rows)), "baseline", bootstrap=200))
+        deltas = report["rate_delta_verify_anything_minus_baseline"]
+        self.assertEqual(deltas["false_acceptance"], 0.0)
+        self.assertIsNone(deltas["unverifiable_abstention"])
+        diagnostics = report["paired_cluster_bootstrap_descriptive_only"]["metrics"]
+        self.assertEqual(diagnostics["false_acceptance"]["interval"], [-1.0, 1.0])
+        recall = diagnostics["valid_acceptance_recall"]
+        self.assertEqual(recall["clusters_with_observations"], 1)
+        self.assertLess(recall["defined_replicates"], 200)
+        self.assertIsNone(recall["interval"])
+        self.assertEqual(diagnostics["unverifiable_abstention"]["defined_replicates"], 0)
+        identical = paired_comparison(rows, "identical", bootstrap=200)
+        metric = identical["paired_cluster_bootstrap_descriptive_only"]["metrics"]["false_acceptance"]
+        self.assertEqual(metric["interval"], [0.0, 0.0])
 
     def test_missing_proof_or_nonpassing_mandatory_check_invalidates_receipt(self):
         digest = "a" * 64
