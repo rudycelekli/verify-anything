@@ -67,6 +67,12 @@ All 32 automated trials reached an accepted replay. Automatic run ID selection a
 | Evaluator interventions | `ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff` |
 | Paired workflows | `5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72` |
 
+### Alpha 0.1.0a9 candidate at `fa12cdc`
+
+Changing the caller's decimal traps caused public alpha 8 to reject a whole-document check and accept a JSON Pointer check on the same synthetic file. The candidate returned `INCONCLUSIVE` with `numeric_work_limit` for both checks and replayed the original default-context receipts under the changed settings. The wheel and source archive rebuilt byte for byte on Apple silicon. [Exact artifact and report hashes](release-evidence/0.1.0a9-fa12cdc.json)
+
+The exact candidate passed the 16-configuration core install and replay matrix. Both benchmark runners passed five clean install and replay attempts. Median and p95 from saving demo evidence to the first accepted replay were 127 and 129 ms on Linux x86-64 and 220 and 282 ms on macOS ARM64. These timings describe five automated attempts per host. [Core compatibility run](https://github.com/rudycelekli/verify-anything/actions/runs/46673513428) · [Build and benchmark run](https://github.com/rudycelekli/verify-anything/actions/runs/46672984983)
+
 ### Alpha 0.1.0a9 candidate at `162f923`
 
 The candidate wheel distinguishes a missing store, an unknown run ID, and an incomplete bundle. The published alpha 8 wheel produced the same message for all three synthetic failures. Both wheels returned exit code 2 and replayed the original alpha 8 receipt after the missing blob was restored. The candidate wheel and source archive rebuilt byte for byte on Apple silicon. [Exact artifact and report hashes](release-evidence/0.1.0a9-162f923.json)
