@@ -1,0 +1,44 @@
+{
+  "build_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46685878969",
+  "commit": "8f88ddefc9944ed9203671d858dc34fbf5ceb5e1",
+  "files_sha256": {
+    "verify_anything-0.1.0a9-py3-none-any.whl": "8b70a97932b130af8b56722f37495b60a2c78c25785099e0115194b1c5965575",
+    "verify_anything-0.1.0a9.tar.gz": "e1df54e188e8d301749129596bbc1c514af44f863748a2a9aaf54a36433674f1"
+  },
+  "fixture": "The 30 synthetic CSV receipts and two unavailable IDs used for the batch comparison recorded in 0.1.0a9-bd1378e.json.",
+  "manifest_bytes_unchanged": 31,
+  "runtime": "macOS arm64, CPython 3.13.13, fresh install of the locally built wheel. Timings include CLI process startup.",
+  "same_json_bytes_per_scenario": true,
+  "scenarios": {
+    "changed_and_unavailable": {
+      "changed": 20,
+      "compared": 30,
+      "exit": 1,
+      "median_cli_ms": 102.466,
+      "repeats": 5,
+      "report_sha256": "19563ca236256e97ac62149629109788782b629202ff97f4ab820d2e08466e50",
+      "status": "FAIL",
+      "unavailable": 2
+    },
+    "missing_or_revoked": {
+      "changed": 0,
+      "compared": 30,
+      "exit": 2,
+      "median_cli_ms": 106.849,
+      "repeats": 5,
+      "report_sha256": "2ea2f32310c780f3891ac7863afa74231709dfe38c1c400ed5581c1b9f8d3382",
+      "status": "INCONCLUSIVE",
+      "unavailable": 2
+    },
+    "unchanged": {
+      "changed": 0,
+      "compared": 30,
+      "exit": 0,
+      "median_cli_ms": 105.305,
+      "repeats": 5,
+      "report_sha256": "cee2427fcb86cfd8c91ec5512fa3331e83d14b1ef13bb04098f9f97eb21f2948",
+      "status": "PASS",
+      "unavailable": 0
+    }
+  }
+}

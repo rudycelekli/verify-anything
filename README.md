@@ -4,7 +4,7 @@ Verify Anything evaluates an independently owned contract against observed local
 
 Verify Anything is an Apache-2.0 engineering alpha. It covers local software configuration and output, JSON and CSV transformations, and filesystem changes. It works offline with Python 3.11+ on macOS and Linux. The core CLI and SDK have no runtime dependencies. Reviewers can register trusted Python checkers, use an explicit local Docker runner, and exchange signed evidence with another operator.
 
-![Benchmark snapshot showing 30 synthetic rule comparisons, two unavailable receipts, and 15 of 16 public installs passing initially and 16 of 16 after retry](docs/images/benchmark-impact.png)
+![Benchmark snapshot showing 20 of 30 synthetic verdicts changed, two receipts unavailable, three CI gate decisions, and 16 of 16 public install configurations passing after retry](docs/images/benchmark-impact.png)
 
 See the [batch comparison and its benchmark evidence](docs/BENCHMARK.md#batch-contract-comparison), or use the public quick start below.
 

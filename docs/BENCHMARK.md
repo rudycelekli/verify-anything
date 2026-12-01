@@ -77,12 +77,21 @@ All 32 automated trials reached an accepted replay. Automatic run ID selection a
 
 One CSV rule change was tested across 32 requested runs. The candidate compared 30 synthetic alpha 8 receipts and recorded two unavailable runs, one revoked and one missing. Ten changed from accepted to rejected, ten changed from rejected to accepted, and ten stayed rejected. All five Apple silicon CLI runs produced identical JSON without the original input directories. The median was 103 ms including process startup. [Exact candidate evidence](release-evidence/0.1.0a9-bd1378e.json)
 
+The installed alpha 9 candidate ran the CI gate on these receipts in three scenarios. All 15 trials produced the expected exit code and each scenario returned identical JSON across five repetitions. All 31 saved manifests retained their original bytes. These results measure synthetic behavior on one Apple silicon machine. [Gate benchmark evidence](release-evidence/0.1.0a9-8f88dde.json)
+
+| Scenario | Compared | Changed | Unavailable | Gate | Median CLI |
+| --- | ---: | ---: | ---: | --- | ---: |
+| Rerun the original contract | 30 | 0 | 0 | Pass (0) | 105 ms |
+| Rerun with a missing and a revoked receipt | 30 | 0 | 2 | Inconclusive (2) | 107 ms |
+| Apply the changed rule with both unavailable receipts | 30 | 20 | 2 | Fail (1) | 102 ms |
+
 Run `python examples/compare_contracts.py` from an installed checkout to reproduce a smaller three-case example. With Matplotlib installed, regenerate the public figure from the pinned reports.
 
 ```sh
 python -m benchmarks.plot_impact \
   --batch-evidence docs/release-evidence/0.1.0a9-bd1378e.json \
   --release-evidence docs/release-evidence/0.1.0a8.json \
+  --gate-evidence docs/release-evidence/0.1.0a9-8f88dde.json \
   --out docs/images/benchmark-impact.png
 ```
 
