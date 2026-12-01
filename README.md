@@ -6,12 +6,12 @@ Verify Anything is an Apache-2.0 engineering alpha. It covers local software con
 
 ## Quick start
 
-To try the alpha, install the verified GitHub release wheel in a virtual environment and run the demo.
+Download the wheel for the alpha you want to try, then install it in a virtual environment. Replace `WHEEL_FILE` with the downloaded filename. [GitHub releases](https://github.com/rudycelekli/verify-anything/releases)
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a7/verify_anything-0.1.0a7-py3-none-any.whl
+python -m pip install ./WHEEL_FILE
 python -m verify_anything demo
 ```
 
@@ -29,7 +29,7 @@ sh examples/replay.sh
 
 A verified main-branch [CI run](https://github.com/rudycelekli/verify-anything/actions) also retains its exact wheel, source archive, and SHA-256 checksums. Install the downloaded wheel into a fresh virtual environment and run `verify-anything demo` to try the installed commands without a checkout.
 
-The current main-branch wheel can save the demo for replay. Run the first command, copy the `run_id` from the `ACCEPTED` case, and use it in the second command.
+Starting with `0.1.0a8`, the installed demo can save evidence for replay. Run the first command, copy the `run_id` from the `ACCEPTED` case, and use it in the second command.
 
 ```sh
 verify-anything demo --evidence-dir demo-evidence
