@@ -117,8 +117,14 @@ jobs:
           python -m benchmarks.public_quick_start --readme README.md --repository "$GITHUB_REPOSITORY" \
             --version "${RELEASE_TAG#v}" --wheel-sha256 "$WHEEL_SHA" \
             --out "$RUNNER_TEMP/release-results/readme-quick-start.json"
-          python -m benchmarks.public_quick_start --study-protocol docs/FIRST_USE_PROTOCOL.md \
+          wheel="$RUNNER_TEMP/release-assets/verify_anything-${RELEASE_TAG#v}-py3-none-any.whl"
+          observer="$RUNNER_TEMP/study-observer"
+          python -m venv "$observer"
+          "$observer/bin/python" -m pip --isolated --disable-pip-version-check install \
+            --no-index --no-deps "$wheel"
+          "$observer/bin/python" -m benchmarks.public_quick_start --study-protocol docs/FIRST_USE_PROTOCOL.md \
             --repository "$GITHUB_REPOSITORY" --version "${RELEASE_TAG#v}" --wheel-sha256 "$WHEEL_SHA" \
+            --study-wheel "$wheel" \
             --out "$RUNNER_TEMP/release-results/participant-protocol.json"
       - name: Retain published-release evidence
         if: ${{ !cancelled() }}
@@ -236,7 +242,13 @@ jobs:
               length == 2 and all(.[]; .passed and .existing_environment_preserved and .wheel.sha256 == $sha and
                 .scope == "automated-participant-protocol" and
                 (.install_report_sha256 | test("^[0-9a-f]{64}$")) and
-                (.replay_output_sha256 | test("^[0-9a-f]{64}$"))) and
+                (.replay_output_sha256 | test("^[0-9a-f]{64}$")) and
+                .handoff.install_report_sha256 == .install_report_sha256 and
+                .handoff.replay_output_sha256 == .replay_output_sha256 and
+                .handoff.run_id == .accepted_run_id and .handoff.completion_outcome == "success" and
+                .handoff.targets_met == false and .handoff.retained_bundles == 1 and
+                .handoff.retry_hashes_match and .handoff.wrong_wheel_rejected and
+                (.handoff.score_sha256 | test("^[0-9a-f]{64}$"))) and
               (.[0].protocol_sha256 == .[1].protocol_sha256) and
               (map(.host.system) | sort == ["Darwin", "Linux"])
             ' "$linux/participant-protocol.json" "$macos/participant-protocol.json" >/dev/null

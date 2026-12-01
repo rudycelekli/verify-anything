@@ -1,6 +1,7 @@
 """Exercise the public install and replay commands from the README or participant protocol."""
 
 import argparse
+from datetime import datetime, timezone
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -30,7 +31,9 @@ def _run(command, directory, environment):
     return result.stdout, (perf_counter_ns() - started) / 1e6
 
 
-def exercise(document, wheel, *, study_protocol=False):
+def exercise(document, wheel, *, study_protocol=False, study_wheel=None):
+    if study_wheel is not None and not study_protocol:
+        raise ValueError("a study wheel requires the participant protocol")
     install_command, replay_command = _commands(document, wheel, study_protocol=study_protocol)
     captured = {}
     with TemporaryDirectory(prefix="verify-anything-readme-") as work:
@@ -48,6 +51,13 @@ def exercise(document, wheel, *, study_protocol=False):
                 or sentinel.read_text(encoding="utf-8") != "existing environment"
                 or (existing / "demo-evidence").exists()):
             raise ValueError("README install must preserve an existing environment")
+        if study_wheel is not None:
+            from .onboarding_handoff_check import exercise_intake, prepare
+
+            observer = directory / "observer"
+            study_pin = prepare(observer, wheel, study_wheel, document)
+        started_at = datetime.now(timezone.utc).isoformat()
+        study_started = perf_counter_ns()
         output, install_ms = _run(install_command, directory, environment)
         # pip prints status lines before the demo JSON.
         lines = output.splitlines()
@@ -57,6 +67,8 @@ def exercise(document, wheel, *, study_protocol=False):
         demo = check_demo(b"\n".join(lines[first_line:]), with_evidence=True)
         accepted = next(case for case in demo["cases"] if case["verdict"] == "ACCEPTED")
         output, replay_ms = _run(replay_command.replace("RUN_ID", accepted["run_id"]), directory, environment)
+        finished_at = datetime.now(timezone.utc).isoformat()
+        elapsed_seconds = (perf_counter_ns() - study_started) / 1e9
         check_demo_replay(output, accepted)
         provenance = subprocess.check_output([
             directory / ".venv/bin/python", "-I", "-c",
@@ -75,6 +87,10 @@ def exercise(document, wheel, *, study_protocol=False):
                 "install_report_sha256": sha256(install_report.read_bytes()).hexdigest(),
                 "replay_output_sha256": sha256(replay_report).hexdigest(),
             }
+            if study_wheel is not None:
+                captured["handoff"] = exercise_intake(observer, study_pin, directory,
+                                                      started_at=started_at, finished_at=finished_at,
+                                                      elapsed_seconds=elapsed_seconds)
     document_pin = "protocol_sha256" if study_protocol else "readme_sha256"
     return {
         "schema_version": 1,
@@ -93,6 +109,7 @@ def main():
     documents = parser.add_mutually_exclusive_group(required=True)
     documents.add_argument("--readme", type=Path)
     documents.add_argument("--study-protocol", type=Path)
+    parser.add_argument("--study-wheel", type=Path, help="exact wheel already installed in the observer environment")
     parser.add_argument("--repository", required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--wheel-sha256", required=True)
@@ -101,7 +118,7 @@ def main():
     try:
         document = args.study_protocol or args.readme
         report = exercise(document.read_bytes(), GitHubWheel(args.repository, args.version, args.wheel_sha256),
-                          study_protocol=args.study_protocol is not None)
+                          study_protocol=args.study_protocol is not None, study_wheel=args.study_wheel)
         with args.out.open("xb") as handle:
             handle.write(canonical(report) + b"\n")
     except subprocess.CalledProcessError as error:

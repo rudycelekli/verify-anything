@@ -110,6 +110,8 @@ python -m benchmarks.onboarding_intake --root "$study_root" \
 
 The importer checks the pinned wheel, installation route, participant's interpreter and platform, and accepted demo replay. It saves both reports and only the evidence bundle referenced by the accepted replay. A repeated import of the same handoff returns the same hashes. An invalid handoff leaves the study's evidence unchanged. Keep the observer log, timing, consent, and intervention notes in the private study record.
 
+The published-alpha workflow rehearses this import on Linux and macOS using the literal participant commands and the published wheel. It verifies one synthetic completion, an identical retry, and rejection of a pip report naming a different wheel. The `participant-protocol.json` artifact records the intake and scoring hashes. [Published-alpha workflow](../.github/workflows/release-consumer.yml)
+
 For manual filing, copy the replay output bytes to `replay-outputs/<participant>.json` and the demo evidence store to `evidence/<participant>/`. Use one filing method per participant. The observer still records failed or abandoned attempts when a completed handoff is unavailable.
 
 Use the capture command to derive the Python version, wheel hash, replay run ID, and file hashes from the original pip and replay files. It writes a new `observations.json` and prints its hash. Completed attempts with missing or unreadable evidence stay in the file with a capture issue. The scorer validates the captured artifacts before crediting an attempt.
