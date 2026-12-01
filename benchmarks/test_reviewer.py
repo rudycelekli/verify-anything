@@ -90,6 +90,38 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_mutant_panel_keeps_abstention_in_denominator_and_rejects_invalid_pairs(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            make_draft(root, [
+                make_case(root, "control", "ACCEPTED", b"required marker") | {"group": "paired"},
+                make_case(root, "killed", "REJECTED", b"invalid output") | {"group": "paired"},
+                make_case(root, "survived", "REJECTED", b"required marker", proof=False) | {"group": "paired"},
+                make_case(root, "unpaired", "ACCEPTED", b"other required marker"),
+            ])
+            manifest_sha, index_sha = run_example(root)
+            plan = {"schema_version": 1, "manifest_sha256": manifest_sha, "adjudicator": "test-reviewer",
+                    "pairs": [{"mutant": name, "control": "control", "operator": "changed-output"}
+                              for name in ("killed", "survived")]}
+            path = "mutations.json"
+            plan_sha = write_document(root / path, plan)
+            options = ("manifest.json", manifest_sha, "evidence", "receipts.json", index_sha)
+            wrong = write_document(root / "wrong.json", plan | {
+                "pairs": [plan["pairs"][0] | {"control": "unpaired"}],
+            })
+            with self.assertRaisesRegex(VerifyAnythingError, "matching group"):
+                score(root, *options, "unscored.json", mutation_plan="wrong.json", mutation_plan_sha=wrong)
+            self.assertFalse((root / "unscored.json").exists())
+            result = score(root, *options, "report.json", mutation_plan=path, mutation_plan_sha=plan_sha)
+            report = read_json((root / "report.json").read_bytes())
+            self.assertFalse(result["thresholds_met"])
+            self.assertEqual(report["mutations"]["operators"], {"changed-output": {"killed": 1, "total": 2}})
+            self.assertEqual(report["mutations"]["critical_survivors"], ["survived"])
+            self.assertEqual(report["mutations"]["pairs"][1]["mutant_verdict"], "INCONCLUSIVE")
+            self.assertEqual(report["gates"]["minimum_mutant_detection"]["value"], 0.5)
+            self.assertEqual(report["gates"]["zero_critical_mutant_survivors"]["status"], "FAIL")
+            self.assertEqual(report["gates"]["all_mutation_controls_accepted"]["status"], "PASS")
+
     def test_repeatability_keeps_stable_wrong_verdict_separate_from_label_agreement(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)

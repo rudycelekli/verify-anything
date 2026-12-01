@@ -12,6 +12,7 @@ from .reviewer_manifest import (
     SCHEMA, UPPER_GATE, bind_case, exclude_development, freeze, load_frozen, now,
     private_path, private_root, read_bytes, require, rules_sha256, write_document,
 )
+from .reviewer_mutations import evaluate_mutations, load_mutations
 from .run import canonical, summary
 
 METHOD = "reviewer_replayed_verifier"
@@ -190,9 +191,14 @@ def _thresholds_report(manifest: dict, matrix: dict, rows: list[dict]) -> dict:
 
 def score(
     root: Path, manifest_path: str, manifest_sha: str, evidence_path: str,
-    index_path: str, index_sha: str, report_path: str,
+    index_path: str, index_sha: str, report_path: str, *, mutation_plan=None, mutation_plan_sha=None,
 ) -> dict:
     manifest = load_frozen(root, manifest_path, manifest_sha)
+    require((mutation_plan is None) == (mutation_plan_sha is None), "a mutation plan and its SHA-256 are both required")
+    plan = (
+        load_mutations(root, mutation_plan, mutation_plan_sha, manifest, manifest_sha)
+        if mutation_plan is not None else None
+    )
     index = _load_index(root, index_path, index_sha, manifest_sha, manifest)
     output = private_path(root, report_path)
     require(not output.exists(), "review report must use a new file")
@@ -204,6 +210,17 @@ def score(
 
     matrix = describe(rows)
     gates = _thresholds_report(manifest, matrix, rows)
+    mutations = evaluate_mutations(plan, mutation_plan_sha, rows, METHOD) if plan else None
+    if mutations:
+        total = mutations["total"]
+        critical_total = mutations["critical_total"]
+        gates["minimum_mutant_detection"] = _gate(mutations["killed"] / total, ">=", 0.85, observations=total)
+        gates["zero_critical_mutant_survivors"] = _gate(
+            len(mutations["critical_survivors"]) if critical_total else None, "<=", 0, observations=critical_total,
+        )
+        gates["all_mutation_controls_accepted"] = _gate(
+            len(mutations["control_failures"]), "<=", 0, observations=mutations["control_count"],
+        )
     report = {
         "schema_version": SCHEMA, "manifest_sha256": manifest_sha, "receipt_index_sha256": index_sha,
         "suite_id": manifest["suite_id"], "suite_version": manifest["suite_version"],
@@ -231,6 +248,8 @@ def score(
     }
     if "wheel" in manifest:
         report["wheel_sha256"] = manifest["wheel"]["sha256"]
+    if mutations:
+        report["mutations"] = mutations
     return {
         "report_sha256": write_document(output, report),
         "thresholds_met": report["thresholds_met"], "release_qualified": False,
@@ -253,6 +272,8 @@ def main() -> int:
         if action == "score":
             command.add_argument("--index-sha256", required=True)
             command.add_argument("--out", required=True)
+            command.add_argument("--mutation-plan")
+            command.add_argument("--mutation-plan-sha256")
     args = parser.parse_args()
     try:
         root = private_root(args.root)
@@ -263,7 +284,8 @@ def main() -> int:
         if args.action == "run":
             print(f"receipt_index_sha256={run_cases(*common)}")
             return 0
-        outcome = score(*common, args.index_sha256, args.out)
+        outcome = score(*common, args.index_sha256, args.out, mutation_plan=args.mutation_plan,
+                        mutation_plan_sha=args.mutation_plan_sha256)
         sys.stdout.write(canonical(outcome).decode())
         return 0 if outcome["thresholds_met"] else 1
     except (OSError, ValueError) as exc:
