@@ -42,6 +42,11 @@ jobs:
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
+      - name: Set up the release build tool
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          version: "0.11.7"
+          enable-cache: false
       - name: Fetch the public GitHub release assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,7 +60,33 @@ jobs:
           version=${RELEASE_TAG#v}
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/release-assets" \
             --pattern "verify_anything-$version-py3-none-any.whl" --pattern "verify_anything-$version.tar.gz"
-          gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha > "$RUNNER_TEMP/release-revision.txt"
+          gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" > "$RUNNER_TEMP/release-revision.json"
+          jq -er .sha "$RUNNER_TEMP/release-revision.json" > "$RUNNER_TEMP/release-revision.txt"
+          jq -er '.commit.committer.date | fromdateiso8601' "$RUNNER_TEMP/release-revision.json" \
+            > "$RUNNER_TEMP/source-date-epoch.txt"
+      - name: Rebuild the published wheel from the published source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=${RELEASE_TAG#v}
+          wheel="verify_anything-$version-py3-none-any.whl"
+          source="verify_anything-$version.tar.gz"
+          assets="$RUNNER_TEMP/release-assets"
+          build="$RUNNER_TEMP/rebuilt"
+          (
+            cd "$assets"
+            printf '%s  %s\n' "$WHEEL_SHA" "$wheel" "$SOURCE_SHA" "$source" | shasum -a 256 -c -
+          )
+          mkdir "$build"
+          tar -xOzf "$assets/$source" "verify_anything-$version/.github/build-constraints.txt" \
+            > "$build/build-constraints.txt"
+          export SOURCE_DATE_EPOCH
+          SOURCE_DATE_EPOCH=$(cat "$RUNNER_TEMP/source-date-epoch.txt")
+          uv build --no-sources --no-python-downloads --no-create-gitignore --wheel --require-hashes \
+            --python "$(command -v python)" --build-constraints "$build/build-constraints.txt" \
+            --out-dir "$build" "$assets/$source"
+          cmp "$assets/$wheel" "$build/$wheel"
+          shasum -a 256 < "$build/$wheel" | cut -d ' ' -f 1 > "$build/wheel-sha256.txt"
       - name: Reproduce from the pinned downloads
         shell: bash
         run: |
@@ -65,10 +96,12 @@ jobs:
           results="$RUNNER_TEMP/release-results"
           status=0
           sh .github/scripts/reproduce-release.sh \
-            "$assets/verify_anything-$version-py3-none-any.whl" "$WHEEL_SHA" \
+            "$RUNNER_TEMP/rebuilt/verify_anything-$version-py3-none-any.whl" "$WHEEL_SHA" \
             "$assets/verify_anything-$version.tar.gz" "$SOURCE_SHA" "$results" || status=$?
           if [ -d "$results" ]; then
             cp "$RUNNER_TEMP/release-revision.txt" "$results/source-revision.txt"
+            cp "$RUNNER_TEMP/source-date-epoch.txt" "$results/source-date-epoch.txt"
+            cp "$RUNNER_TEMP/rebuilt/wheel-sha256.txt" "$results/rebuilt-wheel-sha256.txt"
             printf '%s\n' "$RELEASE_TAG" > "$results/release-tag.txt"
           fi
           exit "$status"
@@ -149,9 +182,11 @@ jobs:
           cd "$RUNNER_TEMP/release-platforms"
           linux=published-alpha-ubuntu-24.04
           macos=published-alpha-macos-15
-          for name in SHA256SUMS release-tag.txt source-revision.txt development-manifest.json evaluator-manifest.json workflow-manifest.json; do
+          for name in SHA256SUMS release-tag.txt source-revision.txt source-date-epoch.txt rebuilt-wheel-sha256.txt \
+            development-manifest.json evaluator-manifest.json workflow-manifest.json; do
             cmp "$linux/$name" "$macos/$name"
           done
+          test "$(cat "$linux/rebuilt-wheel-sha256.txt")" = "$WHEEL_SHA"
           if [ -e "$linux/pointer-relations-manifest.json" ] || [ -e "$macos/pointer-relations-manifest.json" ]; then
             cmp "$linux/pointer-relations-manifest.json" "$macos/pointer-relations-manifest.json"
           fi

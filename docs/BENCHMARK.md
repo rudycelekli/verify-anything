@@ -33,7 +33,7 @@ shasum -a 256 alpha8-results/*-manifest.json
 
 A maintainer-operated macOS rehearsal using those two release downloads matched all 336 authored verdicts, reproduced the three manifest hashes below, and passed five clean-room install and replay attempts. The median time to save the demo evidence and replay the accepted case was 138 ms on that host, after installation.
 
-Maintainers can run the [published-alpha workflow](../.github/workflows/release-consumer.yml) with the release tag and both approved hashes. It fetches the public assets separately on Linux and macOS, repeats the offline benchmark under Python 3.12, and compares artifact and fixture identities. The same workflow also downloads the exact wheel and exercises a fresh install and all three demo replays on Python 3.11, 3.13, and 3.14 on both systems.
+Maintainers can run the [published-alpha workflow](../.github/workflows/release-consumer.yml) with the release tag and both approved hashes. It fetches the public assets on Linux and macOS, rebuilds the wheel from the hash-pinned source archive using its locked build requirements and release commit timestamp, and compares the wheel byte for byte. Both runners install the rebuilt wheel and repeat the offline benchmark under Python 3.12. The workflow also downloads the published wheel and exercises a fresh install and all three demo replays on Python 3.11, 3.13, and 3.14 on both systems.
 
 | Manifest | SHA-256 |
 | --- | --- |
