@@ -152,7 +152,7 @@ def _evaluation_bytes(declaration, context):
         return len(context.before.read(params["reference"]) or b"") + len(
             context.after.read(params["path"]) or b""
         )
-    if declaration["type"] in ("sha256", "text_contains", "json_equal", "csv_records"):
+    if declaration["type"] in ("sha256", "text_contains", "json_equal", "json_pointer_equal", "csv_records"):
         return len(context.after.read(params["path"]) or b"")
     return 0
 

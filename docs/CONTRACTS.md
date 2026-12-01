@@ -27,6 +27,7 @@ Paths are exact, case-sensitive, slash-separated NFC Unicode names, without dot 
 | `file_equals` | `path`, `reference` | The final regular file has exactly the bytes of the initial reference file. A missing reference yields an unknown. |
 | `text_contains` | `path`, nonempty `text` | A final UTF-8 file contains the substring. Use for literal content requirements. |
 | `json_equal` | `path`, `expected`, optional `absolute_tolerance` | Recursive exact structure. Object key order is irrelevant, arrays remain ordered, and numbers compare in decimal arithmetic. A tolerance applies to each numeric leaf. Booleans remain distinct from numbers. |
+| `json_pointer_equal` | `path`, `pointer`, `expected`, optional `absolute_tolerance` | Apply the `json_equal` comparison to the value selected by a JSON Pointer. |
 | `csv_records` | `path`, `key`, `expected` | UTF-8 CSV with an exact header set and a unique, nonempty key per row. Column and record order are irrelevant. Every expected string cell must match and extra or duplicate records fail. |
 
 Limits hold for the entire observed tree, even when the contract checks a small subset. A symbolic link, hard link, special file, filesystem boundary, unsupported path, or exhausted observation budget yields an inconclusive snapshot.
@@ -34,6 +35,25 @@ Limits hold for the entire observed tree, even when the contract checks a small 
 The `max_evaluation_bytes` budget counts the file bytes each built-in content check would examine. Repeated byte checks count separately. Mandatory checks receive budget before optional checks, within each group's declared order. A check without enough remaining budget reports `evaluation_byte_budget_exhausted` and is inconclusive. Trusted SDK adapters manage their own resources.
 
 The default evaluation byte limit was introduced in 0.1.0a2. An older receipt that exceeded the current limit remains inspectable. Replay reports a disagreement if the new limit changes a recorded check.
+
+### Checking one value in a JSON file
+
+Use `json_pointer_equal` when the contract cares about a specific field in a configuration file or saved response. This check requires the first item in `checks` to report `ready`. [JSON Pointer specification](https://www.rfc-editor.org/rfc/rfc6901.html)
+
+```json
+{
+  "id": "first-check-ready",
+  "type": "json_pointer_equal",
+  "mandatory": true,
+  "params": {
+    "path": "response.json",
+    "pointer": "/checks/0/status",
+    "expected": "ready"
+  }
+}
+```
+
+Use `""` to select the root value. Encode `/` as `~1` and `~` as `~0` inside a key. An unresolved pointer fails with `json_pointer_unresolved`. An existing JSON `null` can match an expected `null`. The entire file must parse as strict JSON, and its full size counts toward the evaluation budget for each check. The contract's allowed-path policy still applies to the entire snapshot.
 
 ## Observing an operation
 

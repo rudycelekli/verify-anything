@@ -299,6 +299,43 @@
           "if": {
             "properties": {
               "type": {
+                "const": "json_pointer_equal"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path",
+                  "pointer",
+                  "expected"
+                ],
+                "properties": {
+                  "path": {
+                    "$ref": "#/$defs/path"
+                  },
+                  "pointer": {
+                    "type": "string",
+                    "pattern": "^(?:/(?:[^~/]|~[01])*)*(?![\\s\\S])"
+                  },
+                  "expected": {},
+                  "absolute_tolerance": {
+                    "type": "number",
+                    "minimum": 0,
+                    "default": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
                 "const": "file_equals"
               }
             }

@@ -108,9 +108,38 @@ def _text(context, params):
 
 def _json_validate(params):
     _path_fields(params, ("expected",), ("absolute_tolerance",))
+    _json_tolerance_validate(params)
+
+
+def _json_tolerance_validate(params):
     tolerance = params.get("absolute_tolerance", 0)
     if type(tolerance) not in (int, float) or tolerance < 0:
         raise VerifyAnythingError("absolute_tolerance must be a nonnegative number")
+
+
+def _json_pointer_validate(params):
+    _path_fields(params, ("pointer", "expected"), ("absolute_tolerance",))
+    _json_tolerance_validate(params)
+    pointer = params["pointer"]
+    if type(pointer) is not str or (pointer and (
+        not pointer.startswith("/") or re.search(r"~(?![01])", pointer)
+    )):
+        raise VerifyAnythingError("pointer must be a valid JSON Pointer string")
+
+
+def _resolve_json_pointer(value, pointer):
+    for token in re.finditer(r"/([^/]*)", pointer):
+        segment = token[1].replace("~1", "/").replace("~0", "~")
+        if type(value) is dict:
+            value = value[segment]
+        elif (
+            type(value) is list and len(segment) <= len(str(len(value)))
+            and re.fullmatch(r"0|[1-9][0-9]*", segment)
+        ):
+            value = value[int(segment)]
+        else:
+            raise LookupError
+    return value
 
 
 def _as_decimal(value):
@@ -157,8 +186,12 @@ def _json(context, params):
         return CheckOutcome(CheckStatus.FAIL, "file_missing")
     try:
         observed = read_json(data, parse_float=Decimal)
+        if "pointer" in params:
+            observed = _resolve_json_pointer(observed, params["pointer"])
         tolerance = _as_decimal(params.get("absolute_tolerance", 0))
         return _compare(_equivalent(observed, params["expected"], tolerance))
+    except LookupError:
+        return CheckOutcome(CheckStatus.FAIL, "json_pointer_unresolved")
     except VerifyAnythingError:
         return CheckOutcome(CheckStatus.FAIL, "invalid_json")
     except (DecimalException, ArithmeticError):
@@ -257,6 +290,7 @@ _BUILTINS = {
     "sha256": Checker("1", _sha_validate, _sha),
     "text_contains": Checker("1", _text_validate, _text),
     "json_equal": Checker("1", _json_validate, _json),
+    "json_pointer_equal": Checker("1", _json_pointer_validate, _json),
     "csv_records": Checker("1", _csv_validate, _csv),
 }
 

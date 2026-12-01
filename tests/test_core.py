@@ -88,6 +88,13 @@ class ContractTests(unittest.TestCase):
                 with self.subTest(value=value), self.assertRaises(VerifyAnythingError):
                     Contract.load(path)
 
+    def test_json_pointer_syntax_is_validated_before_observation(self):
+        for pointer in (None, [], "key", "#/key", "/~", "/~2", "/nested\n/~3"):
+            with self.subTest(pointer=pointer), self.assertRaisesRegex(VerifyAnythingError, "valid JSON Pointer"):
+                Contract.from_dict(document(declaration("json_pointer_equal", {
+                    "path": "out", "pointer": pointer, "expected": None,
+                }))).validate()
+
     def test_verdict_truth_table(self):
         for first, second, optional in product(CheckStatus, repeat=3):
             with self.subTest(first=first, second=second, optional=optional):
@@ -191,6 +198,70 @@ class VerificationTests(unittest.TestCase):
             with self.subTest(raw=raw):
                 path.write_text(raw)
                 self.assertIs(self.evaluate(check).verdict, expected)
+
+    def test_json_pointer_resolves_exact_values_and_distinguishes_missing_from_null(self):
+        path = self.after / "out"
+        observed = '{"items":[{"a/b":{"~1":0.11},"ok":true}],"":null,"01":2,"é":3,"noise":"ignored"}'
+        path.write_text(observed, encoding="utf-8")
+        for pointer, value, code in (
+            ("/items/0/a~1b/~01", 0.1, "matched"),
+            ("/items/0/a~1b/~01", 0.099, "mismatch"),
+            ("/", None, "matched"),
+            ("/missing", None, "json_pointer_unresolved"),
+            ("/01", 2, "matched"),
+            ("/items/01", None, "json_pointer_unresolved"),
+            ("/items/-", None, "json_pointer_unresolved"),
+            ("/items/١", None, "json_pointer_unresolved"),
+            ("/items/1", None, "json_pointer_unresolved"),
+            ("/items/" + "9" * 5_000, None, "json_pointer_unresolved"),
+            ("/items/0/ok/child", None, "json_pointer_unresolved"),
+            ("/items/0/ok", 1, "mismatch"),
+            ("/é", 3, "matched"),
+            ("/e\u0301", 3, "json_pointer_unresolved"),
+            ("", json.loads(observed), "matched"),
+        ):
+            with self.subTest(pointer=pointer[:80], expected=value):
+                check = declaration("json_pointer_equal", {
+                    "path": "out", "pointer": pointer, "expected": value, "absolute_tolerance": 0.01,
+                })
+                result = self.evaluate(check)
+                self.assertEqual(result.checks[-1].code, code)
+                self.assertIs(result.verdict, Verdict.ACCEPTED if code == "matched" else Verdict.REJECTED)
+
+    def test_json_pointer_cli_validates_budgets_and_replays(self):
+        artifact = self.after / "out"
+        contract_path = self.root / "contract.json"
+        evidence_dir = self.root / "evidence"
+        contract = document(declaration("json_pointer_equal", {
+            "path": "out", "pointer": "/status", "expected": "ready",
+        }))
+        contract_path.write_text(json.dumps(contract), encoding="utf-8")
+
+        def cli(*args):
+            result = subprocess.run([sys.executable, "-m", "verify_anything", *map(str, args)],
+                                    capture_output=True, check=False, timeout=10)
+            return result.returncode, json.loads(result.stdout)
+
+        self.assertEqual(cli("validate", contract_path)[0], 0)
+        invocation = ("verify", contract_path, "--before", self.before, "--after", self.after,
+                      "--evidence-dir", evidence_dir)
+        artifact.write_bytes(b'{"status":"ready","status":"ready"}')
+        exit_code, result = cli(*invocation)
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(result["checks"][-1]["code"], "invalid_json")
+
+        artifact.write_bytes(b'{"status":"ready","build":"variable"}')
+        exit_code, result = cli(*invocation)
+        self.assertEqual(exit_code, 0)
+        replay_code, replay = cli("replay", result["run_id"], "--evidence-dir", evidence_dir)
+        self.assertEqual(replay_code, 0)
+        self.assertEqual(result["checks"], replay["checks"])
+
+        contract["limits"] = {"max_evaluation_bytes": artifact.stat().st_size - 1}
+        contract_path.write_text(json.dumps(contract), encoding="utf-8")
+        exit_code, result = cli(*invocation)
+        self.assertEqual(exit_code, 2)
+        self.assertEqual(result["checks"][-1]["code"], "evaluation_byte_budget_exhausted")
 
     def test_csv_reordering_with_exact_keys(self):
         check = declaration("csv_records", {
