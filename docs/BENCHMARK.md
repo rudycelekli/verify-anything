@@ -6,14 +6,14 @@ This benchmark measures whether the verifier reaches the declared verdict on rep
 
 ### Public alpha 0.1.0a8
 
-The published wheel has SHA-256 `fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24`. The hosted Linux and macOS benchmark runs used identical wheel bytes and fixture manifests. The public download was also installed in a fresh environment and replayed all three demo verdicts. [GitHub release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8) · [Build and hosted benchmarks](https://github.com/rudycelekli/verify-anything/actions/runs/46571966345)
+The published wheel has SHA-256 `fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24`. In the post-publication run, both systems rebuilt the public source archive into the exact same wheel. Python 3.12 ran the full benchmark and five fresh installs. Python 3.11, 3.13, and 3.14 each installed the published download in a fresh environment and replayed all three demo verdicts. The repository retains the artifact and source report hashes, interpreter patch versions, and summarized results after the workflow's downloadable artifacts expire. [Release evidence record](release-evidence/0.1.0a8.json) · [Post-publication run](https://github.com/rudycelekli/verify-anything/actions/runs/46591692943) · [Original release build](https://github.com/rudycelekli/verify-anything/actions/runs/46571966345) · [GitHub release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8)
 
 | Measurement | Hosted Linux | Hosted macOS |
 | --- | ---: | ---: |
 | Development labels matched | 300/300 | 300/300 |
 | Workflow labels matched | 36/36 | 36/36 |
-| Clean-room attempts with all three demo replays | 5/5 | 5/5 |
-| Median time to save demo evidence and replay the accepted case, after installation | 148 ms | 185 ms |
+| Clean-room attempts with all three demo replays, across four Python versions | 8/8 | 8/8 |
+| Median time to save demo evidence and replay the accepted case, after installation on Python 3.12 | 126 ms | 197 ms |
 
 Five additional native macOS attempts exercised signed portable handoff. Each replayed the accepted case in a second clean environment and rejected a different public key. These measurements use synthetic fixtures and a maintainer-operated workflow. Independent onboarding and protected outcomes remain open.
 

@@ -1,0 +1,141 @@
+{
+  "fixture_manifests_sha256": {
+    "development-manifest.json": "efe969584bc010d98cba73a126552cd922878c8991fc5fc51b4594a0b8fc504f",
+    "evaluator-manifest.json": "ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff",
+    "workflow-manifest.json": "5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72"
+  },
+  "full_benchmarks": [
+    {
+      "demo_evidence_and_accepted_replay_ms": {
+        "p50_ms": 126.494,
+        "p95_ms": 130.825,
+        "samples": 5
+      },
+      "development": {
+        "matched": 300,
+        "source_report_sha256": "3d91a6fc066a06ae108cc2c8fcbfe391f67a6cd6bc3fcf99939d1f346c5c4de0",
+        "total": 300
+      },
+      "evaluator_interventions": {
+        "exposed": 5,
+        "total": 5
+      },
+      "python": "3.12.16",
+      "rebuilt_wheel_matches_public_wheel": true,
+      "runner": "ubuntu-24.04",
+      "workflow": {
+        "matched": 36,
+        "source_report_sha256": "a4a4d759c67bea24d572f8ae76725a9963bf115156991ff7606de8faa50d169e",
+        "total": 36
+      }
+    },
+    {
+      "demo_evidence_and_accepted_replay_ms": {
+        "p50_ms": 197.036,
+        "p95_ms": 220.789,
+        "samples": 5
+      },
+      "development": {
+        "matched": 300,
+        "source_report_sha256": "1255bab3cb64c4beda468046539aa4b13c16813f8d86fc93ee6355ed8acd815d",
+        "total": 300
+      },
+      "evaluator_interventions": {
+        "exposed": 5,
+        "total": 5
+      },
+      "python": "3.12.10",
+      "rebuilt_wheel_matches_public_wheel": true,
+      "runner": "macos-15",
+      "workflow": {
+        "matched": 36,
+        "source_report_sha256": "073503d839333984f0144325e980cce50dcbd5961b67b9a3a8bb65619bb13fd0",
+        "total": 36
+      }
+    }
+  ],
+  "independent_onboarding_measured": false,
+  "install_replay_exit_codes": {
+    "accepted": 0,
+    "inconclusive": 2,
+    "rejected": 1
+  },
+  "install_replay_matrix": [
+    {
+      "architecture": "x86_64",
+      "attempts_passed": 1,
+      "python": "3.11.18",
+      "runner": "ubuntu-24.04",
+      "source_report_sha256": "2a9f24b6fbc8a7cb19ec8b8ef46ad3563e816056423c00de7511bcaa0213a3ae",
+      "system": "Linux"
+    },
+    {
+      "architecture": "x86_64",
+      "attempts_passed": 5,
+      "python": "3.12.16",
+      "runner": "ubuntu-24.04",
+      "source_report_sha256": "d4896464db78ddce4d1ecc519fec9c6802684a13c11154e20cbf0542a41f12db",
+      "system": "Linux"
+    },
+    {
+      "architecture": "x86_64",
+      "attempts_passed": 1,
+      "python": "3.13.18",
+      "runner": "ubuntu-24.04",
+      "source_report_sha256": "38e827aa8e57cbe25944cc1f86ed6a768732d95cbfdaf6af12ae8488767e07fc",
+      "system": "Linux"
+    },
+    {
+      "architecture": "x86_64",
+      "attempts_passed": 1,
+      "python": "3.14.10",
+      "runner": "ubuntu-24.04",
+      "source_report_sha256": "4070a8449d48bdb20e9916808b1f1b6776a93b780eb1861bec8e27ba99a903bd",
+      "system": "Linux"
+    },
+    {
+      "architecture": "arm64",
+      "attempts_passed": 1,
+      "python": "3.11.9",
+      "runner": "macos-15",
+      "source_report_sha256": "37a6639b857eb34ad3594228db7d73d4df56d5293312a749af1165e3f578d5f4",
+      "system": "Darwin"
+    },
+    {
+      "architecture": "arm64",
+      "attempts_passed": 5,
+      "python": "3.12.10",
+      "runner": "macos-15",
+      "source_report_sha256": "03249fe1d96ad000935662869dede8270c7ea389a5f2fdcdb7c6a5d522b3f5a9",
+      "system": "Darwin"
+    },
+    {
+      "architecture": "arm64",
+      "attempts_passed": 1,
+      "python": "3.13.17",
+      "runner": "macos-15",
+      "source_report_sha256": "4290417d6d3e11977cb36f20b511921b3694db1bc936735456ea921a459354b3",
+      "system": "Darwin"
+    },
+    {
+      "architecture": "arm64",
+      "attempts_passed": 1,
+      "python": "3.14.10",
+      "runner": "macos-15",
+      "source_report_sha256": "bfdd3e42d191139dba4f2518625fa62995cf44f91a78b651766b79739baa2f6f",
+      "system": "Darwin"
+    }
+  ],
+  "protected_outcomes_measured": false,
+  "published_files_sha256": {
+    "verify_anything-0.1.0a8-py3-none-any.whl": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+    "verify_anything-0.1.0a8.tar.gz": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb"
+  },
+  "release_source_revision": "b0e1ba26c8e2064ce141186ad9004df875312048",
+  "release_tag": "v0.1.0a8",
+  "schema_version": 1,
+  "scope": "automated synthetic public fixtures",
+  "source_date_epoch": 1796097296,
+  "verification_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46591692943",
+  "verification_workflow_revision": "71d48cb40fc4f61380ffc98295faac46a9b0236c"
+}
