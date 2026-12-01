@@ -420,8 +420,8 @@ class EvidenceStore:
         if self._revocation_from(root, run_id) is not None:
             raise VerifyAnythingError("evidence run has been revoked")
 
-    def compare_contracts(self, run_ids, proposed: Contract, *, checkers=None) -> dict:
-        """Compare one proposed contract against distinct receipts and retain per-run failures."""
+    def compare_contracts(self, run_ids, proposed: Contract, *, checkers=None, preserve_verdicts: bool = False) -> dict:
+        """Compare distinct receipts and optionally evaluate whether every verdict was preserved."""
         if isinstance(run_ids, str) or not isinstance(proposed, Contract):
             raise VerifyAnythingError("expected evidence run IDs and a proposed Contract")
         identifiers = tuple(run_ids)
@@ -442,7 +442,7 @@ class EvidenceStore:
                     self._require_unrevoked(root, run_id)
                 except (VerifyAnythingError, OSError) as error:
                     rows[run_id] = _comparison_error(run_id, error)
-        return _comparison_batch(proposed, list(rows.values()))
+        return _comparison_batch(proposed, list(rows.values()), preserve_verdicts=preserve_verdicts)
 
     def revoke(self, run_id: str, reason: str) -> dict:
         """Append one terminal revocation to the local trust ledger."""
@@ -552,7 +552,7 @@ def _comparison_error(run_id, error):
     return {"source_run_id": run_id, "error": {"code": "CONTRACT_COMPARISON_UNAVAILABLE", "message": message}}
 
 
-def _comparison_batch(proposed, rows):
+def _comparison_batch(proposed, rows, *, preserve_verdicts):
     verdicts = tuple(verdict.value for verdict in Verdict)
     transitions = {original: dict.fromkeys(verdicts, 0) for original in verdicts}
     unavailable = 0
@@ -567,6 +567,17 @@ def _comparison_batch(proposed, rows):
         verdict = "INCONCLUSIVE"
     else:
         verdict = "ACCEPTED"
-    return {"schema_version": 1, "proposed_contract_sha256": proposed.sha256, "verdict": verdict,
-            "runs_requested": len(rows), "runs_compared": len(rows) - unavailable, "runs_unavailable": unavailable,
-            "transitions": transitions, "comparisons": rows}
+    report = {"schema_version": 1, "proposed_contract_sha256": proposed.sha256, "verdict": verdict,
+              "runs_requested": len(rows), "runs_compared": len(rows) - unavailable, "runs_unavailable": unavailable,
+              "transitions": transitions, "comparisons": rows}
+    if preserve_verdicts:
+        changed = sum(count for original, counts in transitions.items()
+                      for proposed_verdict, count in counts.items() if original != proposed_verdict)
+        if changed:
+            status = "FAIL"
+        elif unavailable:
+            status = "INCONCLUSIVE"
+        else:
+            status = "PASS"
+        report["gate"] = {"policy": "preserve-verdicts", "status": status, "verdicts_changed": changed}
+    return report

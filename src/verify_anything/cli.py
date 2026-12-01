@@ -65,6 +65,8 @@ def _parser() -> argparse.ArgumentParser:
     compare = commands.add_parser("compare-contract", help="Evaluate a proposed contract against saved snapshots.")
     compare.add_argument("--contract", type=Path, required=True)
     compare.add_argument("--evidence-dir", type=Path, required=True)
+    compare.add_argument("--preserve-verdicts", action="store_true",
+                         help="Require every requested receipt to retain its original verdict.")
     compare.add_argument("run_ids", nargs="+", type=_run_id, metavar="RUN_ID")
     revoke = commands.add_parser("revoke", help="Append an operator revocation for a stored run.")
     revoke.add_argument("--reason", required=True)
@@ -225,7 +227,9 @@ def main(argv: list[str] | None = None) -> int:
             return _error("INVALID_CONTRACT", error)
         try:
             store = EvidenceStore(args.evidence_dir)
-            if len(args.run_ids) == 1:
+            if args.preserve_verdicts:
+                comparison = store.compare_contracts(args.run_ids, proposed, preserve_verdicts=True)
+            elif len(args.run_ids) == 1:
                 comparison = store.compare_contract(args.run_ids[0], proposed)
                 verdict = comparison["proposed"]["verdict"]
             else:
@@ -234,6 +238,8 @@ def main(argv: list[str] | None = None) -> int:
         except (VerifyAnythingError, OSError) as error:
             return _error("CONTRACT_COMPARISON_UNAVAILABLE", error, inconclusive=True)
         _emit(comparison)
+        if args.preserve_verdicts:
+            return {"PASS": 0, "FAIL": 1, "INCONCLUSIVE": 2}[comparison["gate"]["status"]]
         return _EXIT_CODES[verdict]
 
     try:

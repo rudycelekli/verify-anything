@@ -637,6 +637,40 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(withdrawn["runs_compared"], 1)
         self.assertIn("revoked", withdrawn["comparisons"][0]["error"]["message"])
 
+    def test_compare_contract_verdict_gate_is_independent_of_proposal_acceptance(self):
+        accepted = self.store.write(self.result)
+        (self.after / "out").unlink()
+        rejected = self.store.write(verify(self.contract, before=self.before, after=self.after))
+        missing = "1" * 64
+        contract = self.root / "proposal.json"
+        contract.write_text(json.dumps(self.contract.to_dict()))
+        invocation = [sys.executable, "-m", "verify_anything", "compare-contract", "--contract", str(contract),
+                      "--evidence-dir", str(self.store.path), "--preserve-verdicts"]
+
+        for ids, exit_code, status, changed in (
+            ([accepted, rejected], 0, "PASS", 0),
+            ([rejected], 0, "PASS", 0),
+            ([rejected, missing], 2, "INCONCLUSIVE", 0),
+        ):
+            with self.subTest(ids=ids):
+                process = subprocess.run([*invocation, *ids], capture_output=True, check=False, timeout=10)
+                self.assertEqual(process.returncode, exit_code, process.stderr)
+                report = json.loads(process.stdout)
+                self.assertEqual(report, self.store.compare_contracts(ids, self.contract, preserve_verdicts=True))
+                self.assertEqual(report["gate"], {
+                    "policy": "preserve-verdicts", "status": status, "verdicts_changed": changed,
+                })
+                self.assertEqual(report["verdict"], "REJECTED")
+
+        proposal = document(declaration("text_contains", {"path": "out", "text": "new marker"}))
+        contract.write_text(json.dumps(proposal))
+        process = subprocess.run([*invocation, accepted, missing], capture_output=True, check=False, timeout=10)
+        self.assertEqual(process.returncode, 1, process.stderr)
+        report = json.loads(process.stdout)
+        self.assertEqual(report["gate"], {"policy": "preserve-verdicts", "status": "FAIL", "verdicts_changed": 1})
+        self.assertEqual(report["runs_unavailable"], 1)
+        self.assertEqual(report["transitions"]["ACCEPTED"]["REJECTED"], 1)
+
     def test_complete_replay_and_version_mismatch(self):
         run_id = self.store.write(self.result)
         original = self.store.read(run_id)["result"]

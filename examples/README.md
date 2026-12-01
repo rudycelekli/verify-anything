@@ -43,6 +43,22 @@ verify-anything compare-contract RUN_ID_1 RUN_ID_2 --contract proposal.json --ev
 
 The batch lists all requested runs in input order and counts each original-to-proposed verdict transition. A missing, incomplete, or revoked receipt appears as unavailable and stays in the requested count. Exit 0 means every run was compared and accepted under the proposal. Any proposed rejection returns 1. Unavailable or inconclusive results return 2 if there was no rejection. Use `EvidenceStore.compare_contracts(run_ids, proposed_contract)` for the same report in Python.
 
+To require existing decisions to stay the same before merging a contract change, run the comparison in CI with `--preserve-verdicts`.
+
+```sh
+verify-anything compare-contract RUN_ID_1 RUN_ID_2 --contract proposal.json --evidence-dir ./evidence --preserve-verdicts
+```
+
+This mode always emits a batch report, even for one run. The `gate` field gives the CI decision and the number of changed verdicts.
+
+| Exit | Gate | Meaning |
+| --- | --- | --- |
+| 0 | `PASS` | Every requested receipt was compared and every verdict stayed the same, including any original rejections or inconclusive decisions. |
+| 1 | `FAIL` | At least one verdict changed. Check `transitions` and `comparisons` to see what moved in each direction. |
+| 2 | `INCONCLUSIVE` | No change was confirmed and at least one receipt was unavailable, or the evidence store could not be read. |
+
+In Python, call `EvidenceStore.compare_contracts(run_ids, proposed_contract, preserve_verdicts=True)` and read `gate.status`. Use the default mode when your CI rule requires every run to be accepted under the proposal.
+
 Run `python examples/external_checker.py` to register a third-party checker through the SDK. The adapter checks a UTF-8 notice heading through the read-only snapshot interface. It emits a reason code and leaves input bytes in the snapshot. Use trusted application code to register adapters.
 
 ## Experimental MCP

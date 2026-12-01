@@ -89,7 +89,7 @@ verify-anything verify examples/data/contract.json \
 
 Copy the returned `run_id` into `verify-anything replay RUN_ID --evidence-dir .verify-anything`. Use `inspect` in place of `replay` to see the original manifest and `validate CONTRACT` to check a contract before collecting state.
 
-Use `compare-contract` from a current checkout to test a proposed contract on the same saved snapshots. The comparison identifies changed checks and shows whether the verdict would change. [Compare a proposed contract](examples/README.md#compare-a-proposed-contract)
+Use `compare-contract` from a current checkout to test a proposed contract on the same saved snapshots. The comparison identifies changed checks and shows whether the verdict would change. Add `--preserve-verdicts` in CI to require every saved decision to stay the same. [Compare a proposed contract](examples/README.md#compare-a-proposed-contract)
 
 Run `python examples/compare_contracts.py` to see how one proposed rule changes three saved outcomes. [Batch benchmark](docs/BENCHMARK.md#batch-contract-comparison)
 
