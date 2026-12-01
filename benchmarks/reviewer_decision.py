@@ -34,12 +34,12 @@ def _source_references(packet, key):
     return [(entry["path"], entry["sha256"]) for entry in references]
 
 
-def _run_reference(packet, key):
+def _named_reference(packet, key, names):
     if key not in packet:
         return None
     source = packet[key]
-    fields(source, ("index_path", "index_sha256", "evidence_path"))
-    return source["index_path"], source["index_sha256"], source["evidence_path"]
+    fields(source, names)
+    return tuple(source[name] for name in names)
 
 
 def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path, review_sha):
@@ -73,12 +73,14 @@ def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path
     for entry in plan_refs.values():
         fields(entry, ("path", "sha256"))
     plans = [(role, entry["path"], entry["sha256"]) for role, entry in plan_refs.items()]
+    run_fields = ("index_path", "index_sha256", "evidence_path")
     rebuilt = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports, plans=plans,
                            ledgers=_source_references(packet, "label_ledgers"),
                            baselines=_source_references(packet, "baseline_results"),
-                           candidate_run=_run_reference(packet, "candidate_run"),
-                           reproduction_run=_run_reference(packet, "reproduction_run"),
-                           repeatability_evidence=packet.get("repeatability_evidence"))
+                           candidate_run=_named_reference(packet, "candidate_run", run_fields),
+                           reproduction_run=_named_reference(packet, "reproduction_run", run_fields),
+                           repeatability_evidence=packet.get("repeatability_evidence"),
+                           cost_inputs=_named_reference(packet, "cost_inputs", ("basis_path", "ledger_path", "ledger_sha256")))
     require(canonical_json(rebuilt) == canonical_json(packet), "review packet differs from its pinned reports")
 
     earliest = parse_utc(manifest["frozen_at"])

@@ -387,12 +387,42 @@ class ReviewerKitTests(unittest.TestCase):
             candidate_ref = ("candidate", "candidate.json", candidate["report_sha256"])
             cost_bytes = (root / "full.json").read_bytes()
             cost_plan = [("cost", "cost-plan.json", plan_sha)]
-            assemble(root, **packet_options, output="packet.json",
-                     reports=[candidate_ref, ("cost", "full.json", sha256(cost_bytes))], plans=cost_plan)
+            ledger_path = root / "full.ledger.json"
+            ledger_bytes = ledger_path.read_bytes()
+            replay_inputs = {"plans": cost_plan, "candidate_run": ("receipts.json", index_sha, "evidence"),
+                             "cost_inputs": ("basis.md", ledger_path.name, sha256(ledger_bytes))}
+            packet_pin, _ = assemble(root, **packet_options, **replay_inputs, output="packet.json",
+                                     reports=[candidate_ref, ("cost", "full.json", sha256(cost_bytes))])
             packet = read_json((root / "packet.json").read_bytes())
             self.assertEqual(packet["reports"]["cost"]["status"], "PASS")
             self.assertEqual(packet["plans"]["cost"], {"path": "cost-plan.json", "sha256": plan_sha})
             cost = read_json(cost_bytes)
+            review_pin = write_document(root / "review.json", {
+                "schema_version": 1, "packet_sha256": packet_pin, "reviewer": "fixture-reviewer",
+                "producer": "fixture-producer", "implementation_owner": "fixture-owner", "decided_at": now(),
+                "checks": dict.fromkeys(REVIEW_CHECKS, False), "decision": "DEFER",
+            })
+            review_args = dict(manifest_path="manifest.json", packet_path="packet.json", packet_sha=packet_pin,
+                               review_path="review.json", review_sha=review_pin)
+            _, accepted = record_review(root, **review_args, output="decision.json")
+            self.assertFalse(accepted)
+            for source, payload, error in (
+                (root / "basis.md", basis, "accounting basis differs"),
+                (ledger_path, ledger_bytes, "cost study input SHA-256 differs"),
+            ):
+                with self.subTest(source=source.name):
+                    source.write_bytes(payload + b"\n")
+                    with self.assertRaisesRegex(VerifyAnythingError, error):
+                        record_review(root, **review_args, output="invalid-review.json")
+                    self.assertFalse((root / "invalid-review.json").exists())
+                    source.write_bytes(payload)
+            adjusted = [cost["observations"][0] | {"verification_cost_micros": 0, "cost_ratio": 0.0},
+                        *cost["observations"][1:]]
+            adjusted_pin = write_document(root / "adjusted-cost.json",
+                                          cost | {"observations": adjusted} | cost_statistics(adjusted))
+            with self.assertRaisesRegex(VerifyAnythingError, "cost report differs from the original ledger"):
+                assemble(root, **packet_options, **replay_inputs, output="invalid.json",
+                         reports=[candidate_ref, ("cost", "adjusted-cost.json", adjusted_pin)])
             remaining = cost["observations"][:1]
             dropped = write_document(root / "dropped.json", cost | cost_statistics(remaining) | {"observations": remaining})
             with self.assertRaisesRegex(VerifyAnythingError, "cost observations differ from the planned cases"):

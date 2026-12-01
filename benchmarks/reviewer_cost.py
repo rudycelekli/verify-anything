@@ -115,9 +115,8 @@ def bind_cost_plan(root, report, manifest, manifest_sha, path, pin):
                 "routine cost observations differ from the planned cases")
 
 
-def score_cost(root, *, manifest_path, manifest_sha, index_path, index_sha, evidence_path,
-               plan_path, plan_sha, basis_path, ledger_path, ledger_sha, output):
-    manifest = load_frozen(root, manifest_path, manifest_sha)
+def build_cost_report(root, *, manifest, manifest_sha, index_path, index_sha, evidence_path,
+                      plan_path, plan_sha, basis_path, ledger_path, ledger_sha):
     plan = _pinned(root, plan_path, plan_sha)
     panel = _panel(plan, manifest, manifest_sha)
     basis = read_bytes(private_path(root, basis_path))
@@ -126,11 +125,7 @@ def score_cost(root, *, manifest_path, manifest_sha, index_path, index_sha, evid
     index, _ = _load_index(root, index_path, index_sha, manifest_sha, manifest)
     ledger = _pinned(root, ledger_path, ledger_sha)
     measurements = _measurements(ledger, plan_sha, index, set(plan["case_ids"]))
-    store_path = private_path(root, evidence_path)
-    destination = private_path(root, output)
-    require(not destination.exists() and not destination.is_relative_to(store_path),
-            "cost report requires a new file outside its evidence store")
-    store = EvidenceStore(store_path)
+    store = EvidenceStore(private_path(root, evidence_path))
     replayed, _ = _replay_rows(panel, index, store)
     observations = []
     for row in replayed:
@@ -146,15 +141,22 @@ def score_cost(root, *, manifest_path, manifest_sha, index_path, index_sha, evid
         observations.append(observation)
 
     statistics = cost_statistics(observations)
-    report = {
+    return {
         "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
         "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "receipt_index_sha256": index_sha,
         "plan_sha256": plan_sha, "ledger_sha256": ledger_sha, "currency": plan["currency"],
         "accounting_basis_sha256": plan["accounting_basis_sha256"],
         **statistics, "observations": observations, "release_qualified": False,
     }
-    address = write_document(destination, report)
-    return address, statistics["routine_cost_target"]
+
+
+def score_cost(root, *, manifest_path, manifest_sha, evidence_path, output, **inputs):
+    manifest = load_frozen(root, manifest_path, manifest_sha)
+    destination = private_path(root, output)
+    require(not destination.exists() and not destination.is_relative_to(private_path(root, evidence_path)),
+            "cost report requires a new file outside its evidence store")
+    report = build_cost_report(root, manifest=manifest, manifest_sha=manifest_sha, evidence_path=evidence_path, **inputs)
+    return write_document(destination, report), report["routine_cost_target"]
 
 
 def main():

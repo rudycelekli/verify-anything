@@ -9,7 +9,7 @@ from verify_anything.common import canonical_json, digest, fields, read_json, sh
 
 from .protected_comparison import BASELINES, build_comparison
 from .reviewer import METHOD, PANEL_GATES, PANEL_GATE_SPECS, _gate, build_score, candidate_gate_specs
-from .reviewer_cost import assess_cost_report, bind_cost_plan
+from .reviewer_cost import assess_cost_report, bind_cost_plan, build_cost_report
 from .reviewer_labels import build_audit
 from .reviewer_manifest import (
     CUSTOM_PROFILE, UPPER_GATE, load_frozen, now, parse_utc, private_path, private_root, read_bytes, require,
@@ -236,8 +236,24 @@ def _rebuild_reproduction(root, manifest, manifest_sha, report, primary, run):
     return {"index_path": index_path, "index_sha256": index_sha, "evidence_path": evidence_path}
 
 
+def _rebuild_cost(root, manifest, manifest_sha, report, plan, candidate_run, sources):
+    basis, ledger_path, ledger_sha = sources
+    require(ledger_sha == report.get("ledger_sha256"), "cost report used a different original ledger")
+    require(candidate_run["index_sha256"] == report["receipt_index_sha256"],
+            "cost report used different verified executions")
+    rebuilt = build_cost_report(
+        root, manifest=manifest, manifest_sha=manifest_sha,
+        index_path=candidate_run["index_path"], index_sha=candidate_run["index_sha256"],
+        evidence_path=candidate_run["evidence_path"], plan_path=plan["path"], plan_sha=plan["sha256"],
+        basis_path=basis, ledger_path=ledger_path, ledger_sha=ledger_sha,
+    )
+    require(canonical_json(rebuilt) == canonical_json(report),
+            "cost report differs from the original ledger, accounting basis and replayed receipts")
+    return {"basis_path": basis, "ledger_path": ledger_path, "ledger_sha256": ledger_sha}
+
+
 def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(), baselines=(), candidate_run=None,
-                 reproduction_run=None, repeatability_evidence=None):
+                 reproduction_run=None, repeatability_evidence=None, cost_inputs=None):
     ledgers, baselines = tuple(ledgers), tuple(baselines)
     loaded, entries = {}, {}
     for role, path, pin in reports:
@@ -263,6 +279,11 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(),
         candidate_run = _rebuild_candidate(root, manifest, manifest_sha, loaded["candidate"], candidate_run, plan_entries)
     else:
         require(not (PANEL_GATES.keys() & plan_entries.keys()), "evaluation panel plans require the original candidate run")
+    if cost_inputs is not None:
+        require(candidate_run is not None and "cost" in plan_entries,
+                "cost evidence requires its report, original plan and candidate run")
+        cost_inputs = _rebuild_cost(root, manifest, manifest_sha, loaded["cost"], plan_entries["cost"], candidate_run,
+                                    cost_inputs)
     if reproduction_run is not None:
         require(candidate_run is not None and REPRODUCTION_REPORT in loaded,
                 "reproduction replay requires its report and the original candidate run")
@@ -289,17 +310,11 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(),
     else:
         require(not baselines, "baseline results require the blinded comparison plan")
     if manifest["classification"] == "reviewer-held":
-        for role in ({*STUDY_PLANS, LABEL_REPORT} & entries.keys()) - plan_entries.keys():
-            if entries[role]["status"] == "PASS":
+        sources = {LABEL_REPORT: label_plan, "comparison": comparison_plan, "candidate": candidate_run,
+                   REPRODUCTION_REPORT: reproduction_run, "repeatability": repeatability_evidence, "cost": cost_inputs}
+        for role, source in sources.items():
+            if source is None and entries.get(role, {}).get("status") in ("PASS", "RECORDED"):
                 entries[role]["status"] = "NOT_EVALUABLE"
-        if comparison_plan is None and "comparison" in entries:
-            entries["comparison"]["status"] = "NOT_EVALUABLE"
-        if candidate_run is None and "candidate" in entries and entries["candidate"]["status"] == "PASS":
-            entries["candidate"]["status"] = "NOT_EVALUABLE"
-        if reproduction_run is None and entries.get(REPRODUCTION_REPORT, {}).get("status") == "PASS":
-            entries[REPRODUCTION_REPORT]["status"] = "NOT_EVALUABLE"
-        if repeatability_evidence is None and entries.get("repeatability", {}).get("status") == "PASS":
-            entries["repeatability"]["status"] = "NOT_EVALUABLE"
     if "candidate" in loaded:
         if "cost" in loaded:
             _bind_cost_rows(loaded["cost"], loaded["candidate"])
@@ -327,15 +342,17 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(),
         **({"candidate_run": candidate_run} if candidate_run is not None else {}),
         **({"reproduction_run": reproduction_run} if reproduction_run is not None else {}),
         **({"repeatability_evidence": repeatability_evidence} if repeatability_evidence is not None else {}),
+        **({"cost_inputs": cost_inputs} if cost_inputs is not None else {}),
     }
 
 
 def assemble(root, *, manifest_path, manifest_sha, reports, output, plans=(), ledgers=(), baselines=(), candidate_run=None,
-             reproduction_run=None, repeatability_evidence=None):
+             reproduction_run=None, repeatability_evidence=None, cost_inputs=None):
     manifest = load_frozen(root, manifest_path, manifest_sha)
     document = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports, plans=plans,
                             ledgers=ledgers, baselines=baselines, candidate_run=candidate_run,
-                            reproduction_run=reproduction_run, repeatability_evidence=repeatability_evidence)
+                            reproduction_run=reproduction_run, repeatability_evidence=repeatability_evidence,
+                            cost_inputs=cost_inputs)
     address = write_document(private_path(root, output), document)
     return address, document["review_packet_complete"]
 
@@ -352,13 +369,14 @@ def main():
     parser.add_argument("--candidate-run", nargs=3, metavar=("INDEX", "SHA256", "EVIDENCE"))
     parser.add_argument("--reproduction-run", nargs=3, metavar=("INDEX", "SHA256", "EVIDENCE"))
     parser.add_argument("--repeatability-evidence", metavar="PATH")
+    parser.add_argument("--cost-inputs", nargs=3, metavar=("BASIS", "LEDGER", "SHA256"))
     args = parser.parse_args()
     try:
         address, complete = assemble(private_root(args.root), manifest_path=args.manifest,
                                      manifest_sha=args.manifest_sha256, reports=args.report, output=args.out,
                                      plans=args.plan, ledgers=args.ledger, baselines=args.baseline,
                                      candidate_run=args.candidate_run, reproduction_run=args.reproduction_run,
-                                     repeatability_evidence=args.repeatability_evidence)
+                                     repeatability_evidence=args.repeatability_evidence, cost_inputs=args.cost_inputs)
         print(address)
         return 0 if complete else 1
     except (KeyError, TypeError, ValueError, OSError) as error:
