@@ -1,0 +1,47 @@
+{
+  "archive": {
+    "bytes": 219282,
+    "path": "archives/0.1.0a8-participant-handoffs-46734916006.tar.gz",
+    "sha256": "4d24eb006b9c0ca9a812bf3f514deea614a79a91aa69afe4ef72231036bd1a78"
+  },
+  "classification": "synthetic-validation",
+  "hosted_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46734916006",
+  "independent_onboarding_measured": false,
+  "proofs": {
+    "macos-15/public-download": {
+      "artifact_id": 15533559644,
+      "hosted_report_sha256": "7a55181e3d704255fcabe932e1bd000b7aa76597c57beaf53604b1b9036b9f9e",
+      "original_artifact_sha256": "6cb52762f1f79fd4d9a819f066235965678b8aaafce9acf97a94435743c2dd03",
+      "protocol_sha256": "ff18df284d24cefe842ca4f09fd3e9f79c0b211fa17ad01ddff10287d8c6ca7d",
+      "score_sha256": "cd0da0b1527c3cd9a3e07d93825ba4018f2a1e752098fa5e96e65b4f54c3564c",
+      "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+    },
+    "macos-15/supplied-wheel": {
+      "artifact_id": 15533559644,
+      "hosted_report_sha256": "8510c7cdcf2391eea3d2ecbc20633112f298375ee96daa73383a9c256744c82c",
+      "original_artifact_sha256": "6cb52762f1f79fd4d9a819f066235965678b8aaafce9acf97a94435743c2dd03",
+      "protocol_sha256": "ee56e72fe03c19d0f03a89ff8136bce7aced252b0f65d846902c6b9155b580e8",
+      "score_sha256": "82bf327f63c97dda45abcbd306d7d073488b32bd9437d8a3bb1dc5db80437f61",
+      "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+    },
+    "ubuntu-24.04/public-download": {
+      "artifact_id": 15536250306,
+      "hosted_report_sha256": "98f3ba8559a5c1d85fcb40083ff63b0cf269f52de4097959fda35e4d17a5f110",
+      "original_artifact_sha256": "047a6dc9f5d5e19c40724e7f9649fd8304d89145e389bb21df605ed80ba2495e",
+      "protocol_sha256": "ff18df284d24cefe842ca4f09fd3e9f79c0b211fa17ad01ddff10287d8c6ca7d",
+      "score_sha256": "78e467cf147cc48e90b564b2da0b50ebe6743b10ce2059a5fe802b8ea4ea5315",
+      "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+    },
+    "ubuntu-24.04/supplied-wheel": {
+      "artifact_id": 15536250306,
+      "hosted_report_sha256": "1b41850c0a09f674dceb9409af41e2f6bc2e7a6aef92020f8f1254894460b8a2",
+      "original_artifact_sha256": "047a6dc9f5d5e19c40724e7f9649fd8304d89145e389bb21df605ed80ba2495e",
+      "protocol_sha256": "ee56e72fe03c19d0f03a89ff8136bce7aced252b0f65d846902c6b9155b580e8",
+      "score_sha256": "dfd2fd01432f78da784977563a2d6a2ee91b572632bf7fd16e27ab63201bf84d",
+      "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+    }
+  },
+  "schema_version": 1,
+  "scope": "Retained automated participant handoff replays",
+  "source_revision": "20f587ca51a758fb45654bb7359c02fd1df438c1"
+}

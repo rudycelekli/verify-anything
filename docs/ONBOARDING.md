@@ -144,6 +144,35 @@ From a checkout of the workflow revision with the exact wheel installed, set the
 python -m benchmarks.onboarding_handoff_check --root "$proof_dir" --report-sha256 "$score_sha"
 ```
 
+The repository retains all four alpha 8 synthetic handoffs from Linux and macOS, covering public downloads and supplied wheels. The archive includes the original reports, frozen plans, protocols, accepted receipts, and pinned wheel. It keeps the scores replayable after Actions artifacts expire. [Handoff archive](release-evidence/archives/0.1.0a8-participant-handoffs-46734916006.tar.gz) · [Original artifact and score hashes](release-evidence/0.1.0a8-participant-handoff-archive.json)
+
+From the repository checkout, replay the four scores offline with Python 3.11 or newer. Use a fresh `alpha8-handoff-replay` directory. The loop checks each proof against its original score hash.
+
+```sh
+(
+  set -e
+  archive=docs/release-evidence/archives/0.1.0a8-participant-handoffs-46734916006.tar.gz
+  root="$PWD/alpha8-handoff-replay"
+  printf '%s  %s\n' 4d24eb006b9c0ca9a812bf3f514deea614a79a91aa69afe4ef72231036bd1a78 "$archive" |
+    shasum -a 256 -c
+  mkdir -m 700 "$root"
+  mkdir -m 700 "$root/proofs" "$root/source"
+  tar -xzf "$archive" -C "$root/proofs"
+  git archive 20f587ca51a758fb45654bb7359c02fd1df438c1 benchmarks | tar -xf - -C "$root/source"
+  python3 -m venv "$root/venv"
+  wheel="$root/proofs/ubuntu-24.04/public-download/verify_anything-0.1.0a8-py3-none-any.whl"
+  printf '%s  %s\n' fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24 "$wheel" |
+    shasum -a 256 -c
+  PIP_CONFIG_FILE=/dev/null "$root/venv/bin/python" -I -m pip --isolated --disable-pip-version-check \
+    install --no-index --no-deps "$wheel"
+  cd "$root/source"
+  while read -r expected relative; do
+    "$root/venv/bin/python" -m benchmarks.onboarding_handoff_check \
+      --root "$root/proofs/$relative" --report-sha256 "$expected"
+  done < "$root/proofs/scores.txt"
+)
+```
+
 For manual filing, copy the replay output bytes to `replay-outputs/<participant>.json` and the demo evidence store to `evidence/<participant>/`. Use one filing method per participant. The observer still records failed or abandoned attempts when a completed handoff is unavailable.
 
 Use the capture command to derive the Python version, wheel hash, replay run ID, and file hashes from the original pip and replay files. It writes a new `observations.json` and prints its hash. Completed attempts with missing or unreadable evidence stay in the file with a capture issue. The scorer validates the captured artifacts before crediting an attempt.
