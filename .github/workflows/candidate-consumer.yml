@@ -150,7 +150,30 @@ jobs:
           tar -xzf "$dist/$archive.tar.gz" -C "$workspace"
           cd "$workspace/$archive"
           requirements="$RUNNER_TEMP/extras-requirements.txt"
-          uv export --locked --extra signing --extra mcp --no-emit-project --output-file "$requirements" >/dev/null
+          signing=(--extra signing)
+          export SIGNING_SCOPE=checked
+          if [[ "$(uname -s)" = Darwin && "$(uname -m)" = x86_64 ]]; then
+            # pyca removed Intel macOS wheels in 49.0.0. Recheck the candidate's lock rather than substituting a version.
+            wheel_scope=$(python -I - <<'PY'
+          from pathlib import Path
+          import re
+          import tomllib
+
+          lock = tomllib.loads(Path("uv.lock").read_text())
+          packages = [item for item in lock["package"] if item["name"] == "cryptography"]
+          if len(packages) == 1 and not any(
+              re.search(r"macosx_[0-9]+_[0-9]+_(?:x86_64|universal2)\.whl$", wheel["url"])
+              for wheel in packages[0].get("wheels", [])
+          ):
+              print("no-pinned-wheel")
+          PY
+            )
+            if [[ "$wheel_scope" = no-pinned-wheel ]]; then
+              signing=()
+              export SIGNING_SCOPE=no-pinned-wheel
+            fi
+          fi
+          uv export --locked "${signing[@]}" --extra mcp --no-emit-project --output-file "$requirements" >/dev/null
           python -I -m venv "$RUNNER_TEMP/extras-env"
           consumer="$RUNNER_TEMP/extras-env/bin/python"
           "$consumer" -I -m pip --isolated --disable-pip-version-check install --no-index --no-deps "$dist/$wheel"
@@ -175,14 +198,17 @@ jobs:
                   or not installed.is_relative_to(Path(sys.prefix).resolve())):
               raise SystemExit("Installed verifier version differs from the candidate")
           sys.path.append(str(Path.cwd()))  # Allow the archived tests to import their example fixtures.
+          signing_checked = os.environ["SIGNING_SCOPE"] == "checked"
+          patterns = ("test_interfaces.py", "test_signing.py", "test_portable*.py") if signing_checked else ("test_interfaces.py",)
           suite = unittest.TestSuite()
-          for pattern in ("test_interfaces.py", "test_signing.py", "test_portable*.py"):
+          for pattern in patterns:
               suite.addTests(unittest.TestLoader().discover("tests", pattern=pattern))
           result = unittest.TextTestRunner(verbosity=2).run(suite)
           print(json.dumps({
               "version": expected, "wheel_sha256": os.environ["WHEEL_SHA"], "source_sha256": os.environ["SOURCE_SHA"],
               "python": platform.python_version(), "system": platform.system(), "machine": platform.machine(),
-              "mcp_version": version("mcp"), "cryptography_version": version("cryptography"),
+              "mcp_version": version("mcp"), "cryptography_version": version("cryptography") if signing_checked else None,
+              "signing_scope": os.environ["SIGNING_SCOPE"],
               "requirements_sha256": sha256(Path(sys.argv[1]).read_bytes()).hexdigest(),
               "tests": result.testsRun, "skipped": len(result.skipped), "passed": result.wasSuccessful(),
           }))
