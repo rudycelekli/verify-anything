@@ -97,6 +97,14 @@ jobs:
           enable-cache: false
       - name: Validate documentation links
         run: python .github/scripts/check_docs.py
+      - name: Verify the archived public install benchmark
+        run: |
+          report="$RUNNER_TEMP/public-install-archive.json"
+          python -m benchmarks.public_install_archive \
+            --evidence docs/release-evidence/0.1.0a8-install-reliability-summary.json \
+            --evidence-sha256 50d09335749d79bf0081afc098a4669060e14c28135e47f303897d68cbda9f81 \
+            --out "$report"
+          printf '%s  %s\n' 2e1450c02b6f8dbd520d81b4baa293d96e4f5a8fcf3f888b5e0006934cdbe46a "$report" | sha256sum -c -
       - name: Rebuild twice from clean sources
         shell: bash
         run: |

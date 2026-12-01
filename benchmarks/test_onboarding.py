@@ -4,10 +4,11 @@ import argparse
 from contextlib import redirect_stderr, redirect_stdout
 from email.message import Message
 from hashlib import sha256
-from io import StringIO
+from io import BytesIO, StringIO
 import os
 from pathlib import Path
 import sys
+from tarfile import TarInfo, open as open_archive
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -19,10 +20,29 @@ from benchmarks.onboarding import (
 )
 from benchmarks.public_install_summary import summarize
 from benchmarks.public_install_summary import main as public_install_summary_main
+from benchmarks.public_install_archive import _stage_reports
 from benchmarks.release_download_probe import _receive
 
 
 class OnboardingTests(unittest.TestCase):
+    def test_install_archive_rejects_noncanonical_and_incomplete_inventory(self):
+        report = "1/published-smoke-ubuntu-24.04-3.12-attempt-1/install-replay.json"
+        for names, count, problem in (
+            ([report, report], 2, "duplicate"),
+            ([report], 2, "retained report count"),
+            ([report.replace("1/", "../", 1)], 1, "unexpected attempt archive member"),
+            ([report.replace("3.12", "3.10")], 1, "unexpected attempt archive member"),
+        ):
+            with self.subTest(names=names, count=count), TemporaryDirectory() as temporary:
+                buffer = BytesIO()
+                with open_archive(fileobj=buffer, mode="w:gz") as archive:
+                    for name in names:
+                        member = TarInfo(name)
+                        member.size = 2
+                        archive.addfile(member, BytesIO(b"{}"))
+                with self.assertRaisesRegex(ValueError, problem):
+                    _stage_reports(buffer.getvalue(), Path(temporary), {"1"}, count)
+
     def test_public_pip_trace_retains_metadata_without_paths_or_tokens(self):
         expected, observed = "a" * 64, "b" * 64
         with TemporaryDirectory() as temporary:

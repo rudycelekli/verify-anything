@@ -96,6 +96,17 @@ Use `--configuration-table` in place of `--out` to reproduce the table.
 
 The repository archives all 210 raw attempt reports for these 12 matrices, including the 18 failed first attempts. The archive contains automated GitHub runner reports. Its SHA-256 and report counts are in the rollup. The earliest run's report bytes were preserved under numbered attempt directories, using the hosted run's verified attempt number. This evidence is kept in the repository outside the Python distributions. [Attempt archive](release-evidence/archives/0.1.0a8-public-install-attempts.tar.gz) · [Recorded summary digests](release-evidence/0.1.0a8-install-reliability-summary.json)
 
+To audit every archived matrix from a checkout, run this offline with Python 3.11 or later. The command verifies the pinned index and archive, recomputes each summary from its reports, and checks the per-run and overall counts before writing the audit.
+
+```sh
+python -m benchmarks.public_install_archive \
+  --evidence docs/release-evidence/0.1.0a8-install-reliability-summary.json \
+  --evidence-sha256 50d09335749d79bf0081afc098a4669060e14c28135e47f303897d68cbda9f81 \
+  --out alpha8-archive-audit.json
+```
+
+The audit records 174 first-attempt passes across 192 configurations and 192 final passes. CI checks that the resulting JSON has SHA-256 `2e1450c02b6f8dbd520d81b4baa293d96e4f5a8fcf3f888b5e0006934cdbe46a`.
+
 From the repository checkout, verify and unpack the archive, then rebuild the summary against its recorded digest. This example reproduces run `46719758726` offline. Use `recomputed_summary_sha256` for older rows that include that field. Those digests bind the current summary format to the preserved reports.
 
 ```sh
