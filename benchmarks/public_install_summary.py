@@ -3,12 +3,11 @@
 import argparse
 from hashlib import sha256
 import json
-from math import isfinite
 from pathlib import Path
 import re
 import sys
 
-from .onboarding import GitHubWheel, canonical
+from .onboarding import EXIT_CODES, GitHubWheel, canonical, check_demo, check_demo_replay, timing
 
 
 RUNNERS = {
@@ -18,6 +17,35 @@ RUNNERS = {
     "macos-15-intel": ("Darwin", "x86_64"),
 }
 PYTHONS = ("3.11", "3.12", "3.13", "3.14")
+
+
+def _verified_replay_time(attempt, phase):
+    steps = {}
+    for step in attempt["steps"]:
+        name = step["name"]
+        if name in steps or step["status"] != "PASS":
+            raise ValueError(f"duplicate or unsuccessful step in a declared pass: {name}")
+        steps[name] = step
+
+    def completed(name, expected_exit=0):
+        step = steps[name]
+        if type(step["exit_code"]) is not int or step["exit_code"] != expected_exit:
+            raise ValueError(f"unexpected exit code for {name}")
+        return step
+
+    completed("create_fresh_venv")
+    completed("install_public_wheel")
+    demo = check_demo(completed("first_cli_demo")["stdout"].encode(), with_evidence=True)
+    for case in demo["cases"]:
+        verdict = case["verdict"]
+        step = completed(f"replay_demo_{verdict.lower()}", EXIT_CODES[verdict])
+        check_demo_replay(step["stdout"].encode(), case)
+
+    elapsed = attempt["time_to_first_demo_replay_ns"]
+    duration = attempt["duration_ns"]
+    if type(elapsed) is not int or type(duration) is not int or not 0 <= elapsed <= duration or phase != timing([elapsed]):
+        raise ValueError("public replay timing does not match the recorded elapsed time")
+    return phase["p50_ms"]
 
 
 def _attempt(path, number, wheel, system, machine, python):
@@ -36,13 +64,13 @@ def _attempt(path, number, wheel, system, machine, python):
         install = version["pip_install_report"]
         wheel.validate_install_report(install)
         env = install["environment"]
-        phase = report["first_demo_replay"]
-        duration = phase["p50_ms"]
         if (env["platform_system"] != system or env["platform_machine"] != machine
-                or env["python_full_version"] != version["environment"]["python"]
-                or phase["samples"] != 1 or type(duration) not in (int, float) or not isfinite(duration) or duration < 0):
+                or env["python_full_version"] != version["environment"]["python"]):
             raise ValueError(f"invalid successful public replay: {path.parent.name}")
-        attempt["time_to_first_replay_ms"] = duration
+        try:
+            attempt["time_to_first_replay_ms"] = _verified_replay_time(version, report["first_demo_replay"])
+        except (AttributeError, KeyError, OverflowError, TypeError, ValueError) as error:
+            raise ValueError(f"invalid successful public replay: {path.parent.name}: {error}") from error
     else:
         failure = next((step for step in version["steps"] if step["status"] == "FAIL"), {})
         attempt["failed_step"] = failure.get("name")

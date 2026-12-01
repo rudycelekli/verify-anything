@@ -1,0 +1,96 @@
+{
+  "additional_published_alpha_run": {
+    "passing_reports": 16,
+    "reports": 16,
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46741223091",
+    "summary_sha256": "4a311e150d620fd5d4d590fc9a8324d66dfa4f856534fb2afe2d8c6f61083357"
+  },
+  "auditor": {
+    "path": "benchmarks/public_install_summary.py",
+    "sha256": "b95e1ad8454ed4929b5bc3e4122c13ffa163f5312ed2bfe9552ba7f7848e3c95"
+  },
+  "historical": {
+    "archive_sha256": "f0535db069b728bcfc8669756765b98f76f2ebd083bdadb1400378410d37be54",
+    "matrices": [
+      {
+        "passing_reports": 16,
+        "reports": 16,
+        "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46614296695",
+        "summary_sha256": "304eac1facb7da3e767beaed430133752ab6770fbb28671795b10a01efc5b9e5"
+      },
+      {
+        "passing_reports": 16,
+        "reports": 21,
+        "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46656245441",
+        "summary_sha256": "8aa2a4e606cc2bf0c47424b02a407096b16bf36e18372433bc9d234bb575ba43"
+      },
+      {
+        "passing_reports": 16,
+        "reports": 20,
+        "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46657341214",
+        "summary_sha256": "765cb72df3e3e133878e9799ce10f4101670d6a33d96e8781cf6f5a35e819a4e"
+      },
+      {
+        "passing_reports": 16,
+        "reports": 17,
+        "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46680393088",
+        "summary_sha256": "ec2c7c2260f2ce231bc6bc878ea9f685c3a8c4c691b74b4dba65ca4e0f700c3f"
+      },
+      {
+        "passing_reports": 16,
+        "reports": 16,
+        "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46702492781",
+        "summary_sha256": "450df5ef68baaaf6d9d9faef78a997eeac8b939a906b2a8a90318ca80a9abc3a"
+      },
+      {
+        "passing_reports": 16,
+        "reports": 16,
+        "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46705547444",
+        "summary_sha256": "61d2c331be6cd31dfae00b44bb8e6b4998152412b677b36db9e09c099a0a1c3a"
+      },
+      {
+        "passing_reports": 16,
+        "reports": 22,
+        "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46707495884",
+        "summary_sha256": "6f41ffbcd850d573b87d9c3575e75ec34b8484d1bd15ef165eb88859fa384dcf"
+      },
+      {
+        "passing_reports": 16,
+        "reports": 18,
+        "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46708961240",
+        "summary_sha256": "6a282a1389b6a849d9b7f4f07ea989e0a64b9fe2a94c4956559082cb452dfe2b"
+      },
+      {
+        "passing_reports": 16,
+        "reports": 16,
+        "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46714241543",
+        "summary_sha256": "bcd95cd7e93d574f09d5f65c68e936166fee55700f564fa4da1624115b84e83e"
+      },
+      {
+        "passing_reports": 16,
+        "reports": 16,
+        "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46715757246",
+        "summary_sha256": "8a82552ac1f2aca2263ea5e0f148455174165c1fdbcb2fccfdc7508c351daf89"
+      },
+      {
+        "passing_reports": 16,
+        "reports": 16,
+        "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46716781537",
+        "summary_sha256": "377f96df2c90ade8d22432a168ae3e6d9e5289820b8cd425d675c3deb168e658"
+      },
+      {
+        "passing_reports": 16,
+        "reports": 16,
+        "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46719758726",
+        "summary_sha256": "05ab9402eb72be832aa38863ae546592bacab28a82926b282b005e8175d806a3"
+      }
+    ],
+    "passing_reports": 192,
+    "reports": 210
+  },
+  "independent_onboarding_measured": false,
+  "release_tag": "v0.1.0a8",
+  "schema_version": 1,
+  "source_sha256": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb",
+  "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+}

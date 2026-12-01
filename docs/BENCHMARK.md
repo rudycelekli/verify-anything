@@ -116,6 +116,8 @@ While the GitHub Actions artifacts are available, the same reports are downloada
 
 A digest mismatch exits 2 before writing the summary. A verified summary that still contains failed or missing final configurations is written with exit 1. A local recheck matched both the 16-attempt current run and the 21-attempt legacy run, including five retry bundles. Changing a recorded timing caused exit 2 before output. [Reproduction record](release-evidence/0.1.0a8-install-reliability-summary.json)
 
+Before counting a report as successful, the summary now checks the recorded environment creation and install exits, the three demo verdicts and their replays, and the timing derived from the recorded elapsed nanoseconds. After this change, all 12 archived summaries and one additional hosted summary reproduced byte for byte. The 226 reports include 208 successful installs and 18 failures. [Report audit](release-evidence/0.1.0a8-install-report-audit.json)
+
 Reprocessing two retained alpha 8 runs showed **11/16** and **12/16** first-attempt passes. All nine failures rejected a wheel hash mismatch. Both runs reached **16/16** after retrying the failed configurations with the original pin. These are hosted observations for two runs. [Retained run summaries](release-evidence/0.1.0a8.json)
 
 A later run passed **10/16** first attempts. Pip rejected six mismatched downloads that it reported as 429–431 bytes. Retrying just those configurations with the original pin brought the matrix to **16/16**. A local follow-up verified four canonical requests and four fresh-query requests, leaving the failure cause unresolved. [Run and failed download receipts](release-evidence/0.1.0a8-handoff-withdrawal-4de8886.json)

@@ -73,7 +73,24 @@ class OnboardingTests(unittest.TestCase):
                 "download_info": {"url": wheel.url, "archive_info": {"hashes": {"sha256": wheel.digest}}},
             }], "environment": {"platform_system": "Linux", "platform_machine": "x86_64",
                                  "python_full_version": "3.12.16"}}
-            successful = {"passed": True, "pip_install_report": install, "environment": {"python": "3.12.16"}}
+            cases = [
+                {"expected": verdict, "verdict": verdict, "run_id": digit * 64, "mandatory_checks": []}
+                for digit, verdict in zip("abc", ("ACCEPTED", "REJECTED", "INCONCLUSIVE"), strict=True)
+            ]
+            steps = [{"name": name, "status": "PASS", "exit_code": 0}
+                     for name in ("create_fresh_venv", "install_public_wheel", "first_cli_demo")]
+            steps[-1]["stdout"] = canonical({"passed": True, "synthetic": True, "cases": cases}).decode()
+            for code, case in enumerate(cases):
+                verdict = case["verdict"]
+                replay = {"verdict": verdict, "checks": [], "provenance": {
+                    "observer": "evidence-replay/v1", "source_run_id": case["run_id"],
+                }}
+                steps.append({"name": f"replay_demo_{verdict.lower()}", "status": "PASS",
+                              "exit_code": code, "stdout": canonical(replay).decode()})
+            successful = {
+                "passed": True, "pip_install_report": install, "environment": {"python": "3.12.16"},
+                "steps": steps, "time_to_first_demo_replay_ns": 500_000_000, "duration_ns": 650_000_000,
+            }
             failed = {"passed": False, "steps": [{"name": "install_public_wheel", "status": "FAIL",
                                                   "stderr": "THESE PACKAGES DO NOT MATCH THE HASHES"}]}
             header = {"core_wheel": wheel.describe(), "host": {"system": "Linux", "machine": "x86_64",
@@ -85,7 +102,7 @@ class OnboardingTests(unittest.TestCase):
                 folder = root / f"published-smoke-ubuntu-24.04-3.12-attempt-{number}"
                 folder.mkdir()
                 (folder / "install-replay.json").write_bytes(canonical(header | {
-                    "passed": result["passed"], "attempts": [result], "first_demo_replay": {"samples": 1, "p50_ms": 500},
+                    "passed": result["passed"], "attempts": [result], "first_demo_replay": timing([500_000_000]),
                 }))
             summary = summarize(root, wheel, "b" * 64)
             self.assertEqual((summary["first_attempt_passed"], summary["latest_attempt_passed"],
@@ -110,6 +127,23 @@ class OnboardingTests(unittest.TestCase):
             with patch.object(sys, "argv", [*argv, sha256(payload).hexdigest()]), redirect_stdout(StringIO()):
                 self.assertEqual(public_install_summary_main(), 1)
             self.assertEqual(out.read_bytes(), payload)
+
+            source = folder / "install-replay.json"
+            valid = header | {"passed": True, "attempts": [successful], "first_demo_replay": timing([500_000_000])}
+            missing = successful | {"steps": steps[:-1]}
+            wrong_id = steps[-2] | {"stdout": steps[-2]["stdout"].replace("b" * 64, "a" * 64)}
+            mismatched = successful | {"steps": [*steps[:-2], wrong_id, steps[-1]]}
+            wrong_exit = successful | {"steps": [*steps[:-1], steps[-1] | {"exit_code": 0}]}
+            for label, altered in {
+                "missing replay": valid | {"attempts": [missing]},
+                "wrong receipt identity": valid | {"attempts": [mismatched]},
+                "wrong exit code": valid | {"attempts": [wrong_exit]},
+                "changed timing": valid | {"first_demo_replay": timing([450_000_000])},
+            }.items():
+                with self.subTest(label=label):
+                    source.write_bytes(canonical(altered))
+                    with self.assertRaisesRegex(ValueError, "invalid successful public replay"):
+                        summarize(root, wheel, "b" * 64)
 
     def test_wheel_and_staging_bind_exact_bytes(self):
         with TemporaryDirectory() as temporary:
