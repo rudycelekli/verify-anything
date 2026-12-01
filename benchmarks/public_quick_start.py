@@ -67,7 +67,7 @@ def _check_installed_wheel(directory, environment, wheel, venv, *, source_url=No
     return direct["url"]
 
 
-def _pip_failure_environment(directory, environment):
+def _pip_failure_environment(directory, environment, *, failed_attempts=1):
     driver = directory / "python"
     # Inject the certificate failure via real pip's command line. The runner
     # starts as the bootstrap interpreter, then instruments the new venv.
@@ -97,7 +97,7 @@ if args[:4] == ["-I", "-m", "pip", "--isolated"] and "install" in args:
     attempts = len(trace.read_bytes().splitlines()) if trace.exists() else 0
     with trace.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(args) + "\n")
-    if attempts == 0:
+    if attempts < int(os.environ["VERIFY_ANYTHING_FAILED_ATTEMPTS"]):
         args += ["--retries", "0", "--cert", str(trace.with_name("missing-ca.pem"))]
 os.execv(python, [str(python), *args])
 ''', encoding="utf-8")
@@ -106,11 +106,12 @@ os.execv(python, [str(python), *args])
     return trace, environment | {
         "VERIFY_ANYTHING_PYTHON": str(driver),
         "VERIFY_ANYTHING_RETRY_TRACE": str(trace),
+        "VERIFY_ANYTHING_FAILED_ATTEMPTS": str(failed_attempts),
     }
 
 
-def _download_control(directory, environment, *, altered=False, asset_fixture=None, api_denied=False):
-    pip_trace, environment = _pip_failure_environment(directory, environment)
+def _download_control(directory, environment, *, altered=False, asset_fixture=None, api_denied=False, failed_attempts=1):
+    pip_trace, environment = _pip_failure_environment(directory, environment, failed_attempts=failed_attempts)
     curl = which("curl", path=environment["PATH"])
     if curl is None:
         raise ValueError("curl is required to check the documented release recovery")
@@ -181,6 +182,13 @@ def _check_transient_install_retry(directory, environment, wheel, install, repla
             "asset_api_url": asset_url, "run_id": accepted["run_id"]}
 
 
+def _file_identities(directory):
+    return {
+        path: path.readlink() if path.is_symlink() else sha256(path.read_bytes()).digest()
+        for path in directory.rglob("*") if path.is_symlink() or path.is_file()
+    }
+
+
 def _check_install_retry(directory, environment, wheel, install, replay):
     directory.mkdir()
     pip_trace, asset_trace, hooked = _download_control(directory, environment, altered=True)
@@ -193,13 +201,7 @@ def _check_install_retry(directory, environment, wheel, install, replay):
             or evidence.exists() or (directory / ".venv/demo.json").exists()
             or (directory / ".venv/demo-evidence").exists()):
         raise ValueError("README retry control must fail during download without starting the demo")
-    def original_files():
-        return {
-            path: path.readlink() if path.is_symlink() else sha256(path.read_bytes()).digest()
-            for path in previous.parent.rglob("*") if path.is_symlink() or path.is_file()
-        }
-
-    original_environment = original_files()
+    original_environment = _file_identities(previous.parent)
     evidence.write_text("pre-existing file from another workflow", encoding="utf-8")
     venv = ".venv retry"
     retry_environment = environment | {"VERIFY_ANYTHING_DEMO_ENV": venv}
@@ -208,7 +210,8 @@ def _check_install_retry(directory, environment, wheel, install, replay):
     output, _ = _run(replay, directory, retry_environment)
     check_demo_replay(output, accepted)
     _check_installed_wheel(directory, retry_environment, wheel, venv, allow_recovery=True)
-    if original_files() != original_environment or evidence.read_text() != "pre-existing file from another workflow":
+    if (_file_identities(previous.parent) != original_environment
+            or evidence.read_text() != "pre-existing file from another workflow"):
         raise ValueError("retry changed the original environment or the working directory's evidence path")
     return {"download_failure_detected": True, "altered_asset_rejected": True,
             "original_environment_preserved": True, "accepted_replay": True,
@@ -266,6 +269,37 @@ def _check_offline_install(directory, environment, document, wheel, offline_whee
     return {"custom_pip_settings_ignored": True, "missing_wheel_reported_before_setup": True, "changed_wheel_rejected_before_setup": True,
             "installed_from_local_file": True, "shadowed_module_ignored": True,
             "accepted_replay": True, "run_id": accepted["run_id"]}
+
+
+def _check_offline_after_exhaustion(directory, environment, document, wheel, offline_wheel, install, replay):
+    directory.mkdir()
+    pip_trace, asset_trace, hooked = _download_control(directory, environment, api_denied=True, failed_attempts=2)
+    failed = subprocess.run(["sh", "-c", install], cwd=directory, env=hooked, capture_output=True, timeout=120)
+    _check_retry_pins(pip_trace, asset_trace, wheel, api_denied=True)
+    previous = directory / ".venv"
+    if (failed.returncode != 1 or failed.stderr.count(b"missing-ca.pem") != 2
+            or b"returned error: 403" not in failed.stderr
+            or b"Use the Offline fallback below with a fresh environment name" not in failed.stderr
+            or not (previous / "pyvenv.cfg").is_file()
+            or (previous / "demo.json").exists() or (previous / "demo-evidence").exists()):
+        raise ValueError("exhausted network recovery must stop before the demo and direct users to offline setup")
+
+    original = _file_identities(previous)
+    path = directory / wheel.name
+    copyfile(offline_wheel, path)
+    venv = ".venv offline"
+    offline_environment = environment | OFFLINE_PROXIES | {"VERIFY_ANYTHING_DEMO_ENV": venv}
+    offline_install = _shell_blocks(document, "### Offline fallback")[0]
+    output, _ = _run(offline_install, directory, offline_environment)
+    accepted = _accepted_demo(output)
+    output, _ = _run(replay, directory, offline_environment)
+    check_demo_replay(output, accepted)
+    _check_installed_wheel(directory, offline_environment, wheel, venv, source_url=path.as_uri())
+    if _file_identities(previous) != original:
+        raise ValueError("offline fallback changed the earlier environment")
+    return {"pip_attempts": 2, "api_status": 403, "online_exit_status": failed.returncode,
+            "demo_started_before_offline_setup": False, "original_environment_preserved": True,
+            "accepted_offline_replay": True, "run_id": accepted["run_id"]}
 
 
 def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_proof=None, check_retry=False,
@@ -355,6 +389,11 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
         if offline_wheel is not None:
             captured["offline_install"] = _check_offline_install(directory / "offline-install", environment, document,
                                                                  wheel, offline_wheel, replay_command)
+            if check_retry:
+                captured["offline_after_exhaustion"] = _check_offline_after_exhaustion(
+                    directory / "offline-after-exhaustion", environment, document, wheel, offline_wheel,
+                    install_command, replay_command,
+                )
         if study_protocol:
             install_report = directory / "install.json"
             wheel.validate_install_report(json.loads(install_report.read_bytes()), source_url=source_url)

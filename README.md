@@ -23,22 +23,26 @@ verify_anything_install() {
   PIP_CONFIG_FILE=/dev/null "$verify_anything_env/bin/python" -I -m pip \
     --isolated --disable-pip-version-check install --no-index --no-deps --no-cache-dir "$@"
 }
+verify_anything_recover() {
+  printf '%s\n' 'The wheel install failed. Retrying once through the GitHub asset API with the same SHA-256 pin.' >&2
+  verify_anything_download=$(mktemp -d "$verify_anything_env/download.XXXXXX") &&
+  verify_anything_wheel="${verify_anything_download}/verify_anything-0.1.0a8-py3-none-any.whl" &&
+  if curl -q --fail --silent --show-error --location --max-time 30 --max-filesize 1048576 \
+    --proto '=https' --proto-redir '=https' -H 'Accept: application/octet-stream' \
+    -H 'X-GitHub-Api-Version: 2022-11-28' --output "$verify_anything_wheel" "$verify_anything_asset"; then
+    verify_anything_file=$("$verify_anything_env/bin/python" -I -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve().as_uri())' "$verify_anything_wheel") &&
+      verify_anything_install --force-reinstall "$verify_anything_file#${verify_anything_url#*#}"
+  else
+    printf '%s\n' 'The asset API download failed. Retrying the original pinned URL once.' >&2
+    verify_anything_install --force-reinstall "$verify_anything_url"
+  fi
+}
 "$verify_anything_python" -I -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else f"Python {sys.version.split()[0]} is too old. Select Python 3.11 or newer with VERIFY_ANYTHING_PYTHON.")' &&
   mkdir -- "$verify_anything_env" &&
   "$verify_anything_python" -I -m venv "$verify_anything_env" &&
-  (verify_anything_install "$verify_anything_url" || {
-    printf '%s\n' 'The wheel install failed. Retrying once through the GitHub asset API with the same SHA-256 pin.' >&2
-    verify_anything_download=$(mktemp -d "$verify_anything_env/download.XXXXXX") &&
-    verify_anything_wheel="${verify_anything_download}/verify_anything-0.1.0a8-py3-none-any.whl" &&
-    if curl -q --fail --silent --show-error --location --max-time 30 --max-filesize 1048576 \
-      --proto '=https' --proto-redir '=https' -H 'Accept: application/octet-stream' \
-      -H 'X-GitHub-Api-Version: 2022-11-28' --output "$verify_anything_wheel" "$verify_anything_asset"; then
-      verify_anything_file=$("$verify_anything_env/bin/python" -I -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve().as_uri())' "$verify_anything_wheel") &&
-        verify_anything_install --force-reinstall "$verify_anything_file#${verify_anything_url#*#}"
-    else
-      printf '%s\n' 'The asset API download failed. Retrying the original pinned URL once.' >&2
-      verify_anything_install --force-reinstall "$verify_anything_url"
-    fi
+  (verify_anything_install "$verify_anything_url" || verify_anything_recover || {
+    printf '%s\n' 'Could not install the pinned wheel. Use the Offline fallback below with a fresh environment name.' >&2
+    exit 1
   }) &&
   "$verify_anything_env/bin/python" -I -m verify_anything demo --evidence-dir "$verify_anything_env/demo-evidence" > "$verify_anything_env/demo.json" &&
   cat "$verify_anything_env/demo.json"

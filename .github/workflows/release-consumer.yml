@@ -315,6 +315,10 @@ jobs:
                 .offline_install.accepted_replay and .offline_install.shadowed_module_ignored == true and
                 .offline_install.run_id != .accepted_run_id and
                 .offline_install.run_id != .install_retry.run_id) and
+              all(.[]; .offline_after_exhaustion.pip_attempts == 2 and .offline_after_exhaustion.api_status == 403 and
+                .offline_after_exhaustion.online_exit_status == 1 and
+                .offline_after_exhaustion.demo_started_before_offline_setup == false and
+                .offline_after_exhaustion.original_environment_preserved and .offline_after_exhaustion.accepted_offline_replay) and
               (map(.host.system) | sort == ["Darwin", "Linux"])
             ' "$linux/readme-quick-start.json" "$macos/readme-quick-start.json" >/dev/null
             jq -se --arg sha "$WHEEL_SHA" '
