@@ -10,7 +10,7 @@ from verify_anything import EvidenceStore, VerifyAnythingError, __version__
 from verify_anything.common import read_json
 from verify_anything.demo import run_demo
 
-from benchmarks.onboarding_study import score
+from benchmarks.onboarding_study import freeze_plan, score
 from benchmarks.reviewer_manifest import write_document
 
 
@@ -45,12 +45,16 @@ class OnboardingStudyTests(unittest.TestCase):
             },
         })
 
-    def report(self, roster, rows, *, classification="synthetic-validation"):
-        plan_sha = write_document(self.root / "plan.json", {
+    def write_plan(self, path, roster, classification):
+        return write_document(self.root / path, {
             "schema_version": 1, "study_id": "synthetic", "classification": classification,
             "delivery_route": "supplied-wheel", "wheel": {"path": "test.whl", "sha256": self.wheel_sha},
             "roster": [{"participant": name, "platform": self.platform} for name in roster],
         })
+
+    def report(self, roster, rows, *, classification="synthetic-validation", plan_sha=None):
+        if plan_sha is None:
+            plan_sha = self.write_plan("plan.json", roster, classification)
         rows_sha = write_document(self.root / "observations.json", rows)
         with patch("benchmarks.onboarding_study.verify_installed_wheel"):
             score(self.root, plan="plan.json", plan_sha=plan_sha, observations="observations.json",
@@ -93,6 +97,29 @@ class OnboardingStudyTests(unittest.TestCase):
             "observed": "success", "missing-install": "install_unverified",
             "wrong-host": "install_unverified", "changed": "install_unverified",
         })
+
+    def test_freeze_pins_protocol_and_excludes_pre_registration_receipts(self):
+        roster = ["early", "on-time"]
+        self.write_plan("draft.json", roster, "observer-recorded")
+        protocol = self.root / "quick-start.md"
+        protocol.write_text("Install the approved wheel and replay the accepted demo.\n")
+        early = self.attempt("early", install_report_sha256=self.installation("early"))
+        with patch("benchmarks.onboarding_study.verify_installed_wheel"):
+            pin = freeze_plan(self.root, draft="draft.json", protocol=protocol.name, out="plan.json")
+            with self.assertRaises(FileExistsError):
+                freeze_plan(self.root, draft="draft.json", protocol=protocol.name, out="plan.json")
+        on_time = self.attempt("on-time", install_report_sha256=self.installation("on-time"))
+        report = self.report(roster, [early, on_time], plan_sha=pin)
+        frozen = read_json((self.root / "plan.json").read_bytes())
+        self.assertEqual(report["plan_frozen_at"], frozen["frozen_at"])
+        self.assertEqual(report["protocol_sha256"], frozen["protocol"]["sha256"])
+        self.assertEqual(report["participant_outcomes"], {"early": "receipt_time_unverified", "on-time": "success"})
+
+        protocol.write_text("Changed instructions.\n")
+        with self.assertRaisesRegex(VerifyAnythingError, "SHA-256 differs"):
+            score(self.root, plan="plan.json", plan_sha=pin, observations="observations.json",
+                  observations_sha="0" * 64, out="changed-report.json")
+        self.assertFalse((self.root / "changed-report.json").exists())
 
     def test_reused_evidence_is_rejected(self):
         first = self.attempt("p1")

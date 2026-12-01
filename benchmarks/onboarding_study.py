@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+from datetime import datetime, timedelta
 from math import isfinite
 from pathlib import Path
 import sys
@@ -11,7 +12,8 @@ from verify_anything.common import digest, fields, read_json, sha256, token
 from verify_anything.demo import _demo_contract
 
 from .reviewer_manifest import (
-    private_path, private_root, read_bytes, require, require_untracked_root, verify_installed_wheel, write_document,
+    now, private_path, private_root, read_bytes, require, require_untracked_root,
+    verify_installed_wheel, write_document,
 )
 from .run import binomial_diagnostic
 
@@ -22,13 +24,18 @@ MINIMUM_ATTEMPTS = 30
 
 
 def _read_pinned(root, path, expected):
+    return read_json(_pinned_bytes(root, path, expected))
+
+
+def _pinned_bytes(root, path, expected):
     contents = read_bytes(private_path(root, path))
     require(digest(expected) and sha256(contents) == expected, "study input SHA-256 differs from its pin")
-    return read_json(contents)
+    return contents
 
 
-def _plan(raw):
-    fields(raw, ("schema_version", "study_id", "classification", "delivery_route", "wheel", "roster"))
+def _plan(raw, *, frozen=False):
+    required = ("schema_version", "study_id", "classification", "delivery_route", "wheel", "roster")
+    fields(raw, required + (("frozen_at", "protocol") if frozen else ()))
     require(type(raw["schema_version"]) is int and raw["schema_version"] == 1, "unsupported study schema")
     require(token(raw["study_id"]), "invalid study ID")
     require(raw["classification"] in ("synthetic-validation", "observer-recorded"), "invalid study classification")
@@ -46,6 +53,35 @@ def _plan(raw):
         require(type(row["platform"]) is str and row["platform"] in PLATFORMS, "invalid study platform")
         roster[participant] = row["platform"]
     return roster
+
+
+def freeze_plan(root, *, draft, protocol, out):
+    plan = read_json(read_bytes(private_path(root, draft)))
+    _plan(plan)
+    if plan["classification"] == "observer-recorded":
+        require_untracked_root(root)
+    verify_installed_wheel(root, plan["wheel"])
+    instructions = read_bytes(private_path(root, protocol))
+    require(instructions.strip(), "study protocol must not be empty")
+    return write_document(private_path(root, out), plan | {
+        "frozen_at": now(),
+        "protocol": {"path": protocol, "sha256": sha256(instructions)},
+    })
+
+
+def _preregistration(root, study):
+    timestamp = study["frozen_at"]
+    require(type(timestamp) is str, "invalid study freeze timestamp")
+    try:
+        frozen_at = datetime.fromisoformat(timestamp)
+    except ValueError as error:
+        raise VerifyAnythingError("invalid study freeze timestamp") from error
+    require(frozen_at.utcoffset() == timedelta(0), "study freeze timestamp must be UTC")
+    protocol = study["protocol"]
+    fields(protocol, ("path", "sha256"))
+    instructions = _pinned_bytes(root, protocol["path"], protocol["sha256"])
+    require(instructions.strip(), "study protocol must not be empty")
+    return frozen_at
 
 
 def _observations(raw, roster):
@@ -98,7 +134,7 @@ def _installation_matches(root, platform, row, wheel_sha):
         return False
 
 
-def _outcome(root, platform, row, wheel_sha, contract_sha, *, require_install_report):
+def _outcome(root, platform, row, wheel_sha, contract_sha, *, require_install_report, frozen_at):
     if row is None:
         return "missing"
     if row["status"] != "completed":
@@ -117,6 +153,11 @@ def _outcome(root, platform, row, wheel_sha, contract_sha, *, require_install_re
         replay = store.replay(run_id)
     except (VerifyAnythingError, OSError):
         return "replay_unverified"
+    if frozen_at is not None:
+        started = datetime.fromisoformat(original["started_at"])
+        finished = datetime.fromisoformat(original["finished_at"])
+        if not frozen_at <= started <= finished:
+            return "receipt_time_unverified"
     if (
         original["environment"].get("system") != PLATFORMS[platform]
         or original["environment"].get("python") != row["python"]
@@ -131,9 +172,12 @@ def _outcome(root, platform, row, wheel_sha, contract_sha, *, require_install_re
 
 def score(root, *, plan, plan_sha, observations, observations_sha, out):
     study = _read_pinned(root, plan, plan_sha)
-    roster = _plan(study)
-    if study["classification"] == "observer-recorded":
+    frozen = isinstance(study, dict) and ("frozen_at" in study or "protocol" in study)
+    roster = _plan(study, frozen=frozen)
+    observer_recorded = study["classification"] == "observer-recorded"
+    if observer_recorded:
         require_untracked_root(root)
+    frozen_at = _preregistration(root, study) if frozen else None
     rows = _observations(_read_pinned(root, observations, observations_sha), roster)
     verify_installed_wheel(root, study["wheel"])
     destination = private_path(root, out)
@@ -141,7 +185,7 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
     wheel_sha = study["wheel"]["sha256"]
     outcomes = {
         participant: _outcome(root, platform, rows.get(participant), wheel_sha, contract_sha,
-                              require_install_report=study["classification"] == "observer-recorded")
+                              require_install_report=observer_recorded, frozen_at=frozen_at)
         for participant, platform in roster.items()
     }
     results = {}
@@ -164,8 +208,9 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
         "schema_version": 1, "study_id": study["study_id"], "classification": study["classification"],
         "delivery_route": study["delivery_route"], "wheel_sha256": wheel_sha,
         "plan_sha256": plan_sha, "observations_sha256": observations_sha,
+        "plan_frozen_at": study.get("frozen_at"), "protocol_sha256": study["protocol"]["sha256"] if frozen else None,
         "platforms": results, "participant_outcomes": outcomes,
-        "targets_met": all(row["target_met"] for row in results.values()),
+        "targets_met": (frozen or not observer_recorded) and all(row["target_met"] for row in results.values()),
         "independence_verified": False,
     }
     address = write_document(destination, report)
@@ -175,11 +220,24 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
-    for name in ("plan", "plan-sha", "observations", "observations-sha", "out"):
-        parser.add_argument(f"--{name}", required=True)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--freeze-draft", help="validate a draft roster and record the protocol and UTC freeze time")
+    parser.add_argument("--protocol", help="private file with the participant instructions and observer protocol")
+    for name in ("plan", "plan-sha", "observations", "observations-sha"):
+        parser.add_argument(f"--{name}")
     args = parser.parse_args()
+    scoring = (args.plan, args.plan_sha, args.observations, args.observations_sha)
+    if args.freeze_draft:
+        if not args.protocol or any(scoring):
+            parser.error("--freeze-draft requires --protocol and cannot be used with scoring flags")
+    elif args.protocol or not all(scoring):
+        parser.error("scoring requires --plan, --plan-sha, --observations, and --observations-sha")
     try:
-        result = score(private_root(args.root), plan=args.plan, plan_sha=args.plan_sha,
+        root = private_root(args.root)
+        if args.freeze_draft:
+            print(freeze_plan(root, draft=args.freeze_draft, protocol=args.protocol, out=args.out))
+            return 0
+        result = score(root, plan=args.plan, plan_sha=args.plan_sha,
                        observations=args.observations, observations_sha=args.observations_sha, out=args.out)
         print(result["report_sha256"])
         return 0 if result["targets_met"] else 1

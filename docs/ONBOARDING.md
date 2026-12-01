@@ -52,7 +52,7 @@ For the independent onboarding study, target at least 95% unassisted first succe
 
 ### Score a preregistered cohort
 
-Use a private directory outside Git worktrees. Before any attempts, record the exact wheel hash and freeze a pseudonymous roster in `plan.json`. Verify that each participant is a first-time user. Use a separate plan for each delivery route so success installing a supplied wheel does not get pooled with success downloading the public package. Record the plan file's SHA-256 in the observer's study log before collection.
+Use a private directory outside Git worktrees. Verify that each participant is a first-time user. Write the exact wheel hash and a pseudonymous roster in `draft.json`. Use a separate plan for each delivery route so success installing a supplied wheel does not get pooled with success downloading the public package.
 
 ```json
 {
@@ -63,6 +63,13 @@ Use a private directory outside Git worktrees. Before any attempts, record the e
   "wheel": {"path": "candidate.whl", "sha256": "WHEEL_SHA256"},
   "roster": [{"participant": "p001", "platform": "Linux"}]
 }
+```
+
+With the pinned wheel installed, save the exact instructions to be shown to participants and the observer procedure in `protocol.md`. Freeze before any attempt and log the returned plan hash in the observer's study record. The freeze command validates the wheel and roster, pins the protocol bytes, and records the UTC freeze time in a new plan.
+
+```sh
+plan_sha=$(python -m benchmarks.onboarding_study --root "$study_root" \
+  --freeze-draft draft.json --protocol protocol.md --out plan.json)
 ```
 
 `observations.json` is an array. For every observed attempt, record `participant`, `status` (`completed`, `failed`, or `abandoned`), `elapsed_seconds`, `assisted`, `python`, `wheel_sha256`, and `run_id`. For other rows, use `null` where those last three values were unavailable and include a short `failure_stage` such as `install` or `replay`.
@@ -80,4 +87,4 @@ python -m benchmarks.onboarding_study --root "$study_root" \
   --out results.json
 ```
 
-The report keeps every rostered attempt in the platform denominator, including missing observations and unverified installations. It checks the install report's package version and wheel SHA-256 against the candidate, and checks both the install report and accepted demo evidence against the recorded interpreter and operating system. Results include a conditional exact 95% interval and per-platform outcome counts. The command exits 0 if both platform targets are met, 1 if either remains unmet, and 2 if the study files cannot be processed. The study owner still establishes participant independence, actual installation and replay, elapsed time, and observed assistance.
+The report keeps every rostered attempt in the platform denominator, including missing observations, unverified installations, and demo receipts dated before the freeze. It checks the protocol digest, the install report's package version and wheel SHA-256, and the interpreter and operating system recorded in both the install report and accepted demo evidence. Results include a conditional exact 95% interval and per-platform outcome counts. The command exits 0 if both platform targets are met, 1 if either remains unmet, and 2 if the study files cannot be processed. Historical plans without a freeze record can still be scored descriptively. The study owner establishes participant independence, actual installation and replay, elapsed time, and observed assistance. Log the plan hash separately before the first attempt and check that the participant and observer clocks agree.
