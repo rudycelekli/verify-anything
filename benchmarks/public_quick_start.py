@@ -34,11 +34,65 @@ def _run(command, directory, environment):
     return result.stdout, (perf_counter_ns() - started) / 1e6
 
 
-def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_proof=None):
+def _accepted_demo(output):
+    # pip prints status lines before the demo JSON.
+    lines = output.splitlines()
+    first_line = next((index for index, line in enumerate(lines) if line.startswith(b"{")), None)
+    if first_line is None:
+        raise ValueError("README commands did not produce a demo result")
+    demo = check_demo(b"\n".join(lines[first_line:]), with_evidence=True)
+    return next(case for case in demo["cases"] if case["verdict"] == "ACCEPTED")
+
+
+def _check_installed_wheel(directory, environment, wheel, venv):
+    provenance = subprocess.check_output([
+        directory / venv / "bin/python", "-I", "-c",
+        "from importlib.metadata import distribution; print(distribution('verify-anything').read_text('direct_url.json'))",
+    ], cwd=directory, env=environment, timeout=30)
+    direct = json.loads(provenance)
+    if direct["url"] != wheel.url or direct["archive_info"]["hashes"]["sha256"] != wheel.digest:
+        raise ValueError("the commands did not install the approved public wheel")
+
+
+def _check_install_retry(directory, environment, wheel, install, replay):
+    directory.mkdir()
+    failed = subprocess.run(
+        ["sh", "-c", install], cwd=directory,
+        env=environment | {"PIP_CERT": str(directory / "missing-ca.pem"), "PIP_RETRIES": "0"},
+        capture_output=True, timeout=120,
+    )
+    previous = directory / ".venv/pyvenv.cfg"
+    evidence = directory / "demo-evidence"
+    if (failed.returncode == 0 or b"missing-ca.pem" not in failed.stderr or not previous.is_file()
+            or evidence.exists() or (directory / ".venv/demo.json").exists()):
+        raise ValueError("README retry control must fail during download without starting the demo")
+    def original_files():
+        return {
+            path: path.readlink() if path.is_symlink() else sha256(path.read_bytes()).digest()
+            for path in previous.parent.rglob("*") if path.is_symlink() or path.is_file()
+        }
+
+    original_environment = original_files()
+    venv = ".venv retry"
+    retry_environment = environment | {"VERIFY_ANYTHING_DEMO_ENV": venv}
+    output, _ = _run(install, directory, retry_environment)
+    accepted = _accepted_demo(output)
+    output, _ = _run(replay, directory, retry_environment)
+    check_demo_replay(output, accepted)
+    _check_installed_wheel(directory, retry_environment, wheel, venv)
+    if original_files() != original_environment:
+        raise ValueError("retry changed the original environment")
+    return {"download_failure_detected": True, "original_environment_preserved": True, "accepted_replay": True,
+            "run_id": accepted["run_id"]}
+
+
+def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_proof=None, check_retry=False):
     if study_wheel is not None and not study_protocol:
         raise ValueError("a study wheel requires the participant protocol")
     if study_proof is not None and study_wheel is None:
         raise ValueError("retaining study evidence requires an exact study wheel")
+    if check_retry and study_protocol:
+        raise ValueError("retry testing requires the public README")
     install_command, replay_command = _commands(document, wheel, study_protocol=study_protocol)
     captured = {}
     with TemporaryDirectory(prefix="verify-anything-readme-") as work:
@@ -64,13 +118,7 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
         started_at = datetime.now(timezone.utc).isoformat()
         study_started = perf_counter_ns()
         output, install_ms = _run(install_command, directory, environment)
-        # pip prints status lines before the demo JSON.
-        lines = output.splitlines()
-        first_line = next((index for index, line in enumerate(lines) if line.startswith(b"{")), None)
-        if first_line is None:
-            raise ValueError("README commands did not produce a demo result")
-        demo = check_demo(b"\n".join(lines[first_line:]), with_evidence=True)
-        accepted = next(case for case in demo["cases"] if case["verdict"] == "ACCEPTED")
+        accepted = _accepted_demo(output)
         manual_run_id = "RUN_ID" in replay_command
         if manual_run_id:
             replay_command = replay_command.replace("RUN_ID", accepted["run_id"])
@@ -78,13 +126,10 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
         finished_at = datetime.now(timezone.utc).isoformat()
         elapsed_seconds = (perf_counter_ns() - study_started) / 1e9
         check_demo_replay(output, accepted)
-        provenance = subprocess.check_output([
-            directory / ".venv/bin/python", "-I", "-c",
-            "from importlib.metadata import distribution; print(distribution('verify-anything').read_text('direct_url.json'))",
-        ], cwd=directory, env=environment, timeout=30)
-        direct = json.loads(provenance)
-        if direct["url"] != wheel.url or direct["archive_info"]["hashes"]["sha256"] != wheel.digest:
-            raise ValueError("the commands did not install the approved public wheel")
+        _check_installed_wheel(directory, environment, wheel, ".venv")
+        if check_retry:
+            captured["install_retry"] = _check_install_retry(directory / "failed-install", environment, wheel,
+                                                             install_command, replay_command)
         if study_protocol:
             install_report = directory / "install.json"
             wheel.check_install_report(install_report)
@@ -120,6 +165,7 @@ def main():
     documents.add_argument("--study-protocol", type=Path)
     parser.add_argument("--study-wheel", type=Path, help="exact wheel already installed in the observer environment")
     parser.add_argument("--study-proof", type=Path, help="new directory for reproducible synthetic scoring inputs")
+    parser.add_argument("--check-retry", action="store_true", help="exercise recovery from a failed wheel download")
     parser.add_argument("--repository", required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--wheel-sha256", required=True)
@@ -129,7 +175,7 @@ def main():
         document = args.study_protocol or args.readme
         report = exercise(document.read_bytes(), GitHubWheel(args.repository, args.version, args.wheel_sha256),
                           study_protocol=args.study_protocol is not None, study_wheel=args.study_wheel,
-                          study_proof=args.study_proof)
+                          study_proof=args.study_proof, check_retry=args.check_retry)
         with args.out.open("xb") as handle:
             handle.write(canonical(report) + b"\n")
     except subprocess.CalledProcessError as error:

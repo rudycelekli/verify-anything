@@ -118,7 +118,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m benchmarks.public_quick_start --readme README.md --repository "$GITHUB_REPOSITORY" \
+          python -m benchmarks.public_quick_start --readme README.md --check-retry --repository "$GITHUB_REPOSITORY" \
             --version "${RELEASE_TAG#v}" --wheel-sha256 "$WHEEL_SHA" \
             --out "$RUNNER_TEMP/release-results/readme-quick-start.json"
           wheel="$RUNNER_TEMP/release-assets/verify_anything-${RELEASE_TAG#v}-py3-none-any.whl"
@@ -265,6 +265,8 @@ jobs:
               length == 2 and all(.[]; .passed and .existing_environment_preserved and .wheel.sha256 == $sha) and
               (.[0].readme_sha256 == .[1].readme_sha256) and
               all(.[]; .manual_run_id_required == false) and
+              all(.[]; .install_retry.download_failure_detected and .install_retry.original_environment_preserved and
+                .install_retry.accepted_replay and .install_retry.run_id != .accepted_run_id) and
               (map(.host.system) | sort == ["Darwin", "Linux"])
             ' "$linux/readme-quick-start.json" "$macos/readme-quick-start.json" >/dev/null
             jq -se --arg sha "$WHEEL_SHA" '
