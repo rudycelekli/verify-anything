@@ -43,6 +43,8 @@ The published-alpha workflow also runs the literal README install and replay com
 
 The README check also injects a download failure with a missing CA certificate file. It retries in a different virtual environment, verifies an accepted replay against the pinned wheel, and checks that the original environment's files are unchanged. The frozen participant protocol retains its original steps.
 
+A separate control fails only the first pip process. The literal quick start retries once in the same newly created environment. The workflow records both pip invocations, checks that they use the same pinned wheel URL, and verifies the accepted replay. A persistent failure stops the demo and leaves the user free to choose a new environment or the offline fallback.
+
 The same workflow runs the literal offline fallback with unusable HTTP proxies. It first supplies a modified wheel and checks that the preflight rejects it before creating the environment. It then installs the exact local wheel, validates pip's file origin and digest, and replays the accepted receipt. The `offline_install` result is included in each host's `readme-quick-start.json`.
 
 The direct-install summary retains each configuration's initial result and every reported retry. It counts first-attempt passes, unobserved first attempts, and recoveries after a recorded failure separately. When pip rejects a wheel hash, the attempt records the failed step and report digest. Use the first-attempt count to assess immediate availability and the latest-attempt count to assess whether the matrix eventually passed.

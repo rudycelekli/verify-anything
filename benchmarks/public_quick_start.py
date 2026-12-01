@@ -58,6 +58,39 @@ def _check_installed_wheel(directory, environment, wheel, venv, *, source_url=No
         raise ValueError("the commands did not install the approved public wheel")
 
 
+def _check_transient_install_retry(directory, environment, wheel, install, replay):
+    directory.mkdir()
+    trace = directory / "pip-attempts.jsonl"
+    # Apply the certificate failure only to the first real pip install process.
+    (directory / "sitecustomize.py").write_text('''\
+import json
+import os
+from pathlib import Path
+import sys
+
+if sys.orig_argv[1:4] == ["-m", "pip", "install"]:
+    trace = Path(os.environ["VERIFY_ANYTHING_RETRY_TRACE"])
+    if not trace.exists():
+        os.environ["PIP_CERT"] = str(trace.with_name("missing-ca.pem"))
+    with trace.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(sys.orig_argv[4:]) + "\\n")
+''', encoding="utf-8")
+    hooked = environment | {"PYTHONPATH": str(directory), "VERIFY_ANYTHING_RETRY_TRACE": str(trace), "PIP_RETRIES": "0"}
+    result = subprocess.run(["sh", "-c", install], cwd=directory, env=hooked, capture_output=True,
+                            check=True, timeout=120)
+    attempts = [json.loads(line) for line in trace.read_bytes().splitlines()]
+    pinned = f"{wheel.url}#sha256={wheel.digest}"
+    if (b"missing-ca.pem" not in result.stderr or result.stderr.count(b"Retrying once") != 1
+            or len(attempts) != 2 or any(pinned not in args for args in attempts)):
+        raise ValueError("README must recover from the first failure with one pinned retry")
+    accepted = _accepted_demo(result.stdout)
+    output, _ = _run(replay, directory, environment)
+    check_demo_replay(output, accepted)
+    _check_installed_wheel(directory, environment, wheel, ".venv")
+    return {"initial_failure_detected": True, "pip_attempts": len(attempts), "accepted_replay": True,
+            "run_id": accepted["run_id"]}
+
+
 def _check_install_retry(directory, environment, wheel, install, replay):
     directory.mkdir()
     failed = subprocess.run(
@@ -67,7 +100,8 @@ def _check_install_retry(directory, environment, wheel, install, replay):
     )
     previous = directory / ".venv/pyvenv.cfg"
     evidence = directory / "demo-evidence"
-    if (failed.returncode == 0 or b"missing-ca.pem" not in failed.stderr or not previous.is_file()
+    if (failed.returncode == 0 or b"missing-ca.pem" not in failed.stderr
+            or failed.stderr.count(b"Retrying once") != 1 or not previous.is_file()
             or evidence.exists() or (directory / ".venv/demo.json").exists()):
         raise ValueError("README retry control must fail during download without starting the demo")
     def original_files():
@@ -159,6 +193,9 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
         check_demo_replay(output, accepted)
         _check_installed_wheel(directory, environment, wheel, ".venv")
         if check_retry:
+            captured["transient_install_retry"] = _check_transient_install_retry(
+                directory / "transient-install-failure", environment, wheel, install_command, replay_command,
+            )
             captured["install_retry"] = _check_install_retry(directory / "failed-install", environment, wheel,
                                                              install_command, replay_command)
         if offline_wheel is not None:

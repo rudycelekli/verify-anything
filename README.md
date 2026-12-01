@@ -13,10 +13,14 @@ Run this in a fresh working directory on Linux or macOS with Python 3.11 or newe
 ```sh
 verify_anything_python="${VERIFY_ANYTHING_PYTHON:-python3}"
 verify_anything_env="${VERIFY_ANYTHING_DEMO_ENV:-.venv}"
+verify_anything_url='https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify_anything-0.1.0a8-py3-none-any.whl#sha256=fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24'
 "$verify_anything_python" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else f"Python {sys.version.split()[0]} is too old. Select Python 3.11 or newer with VERIFY_ANYTHING_PYTHON.")' &&
   mkdir -- "$verify_anything_env" &&
   "$verify_anything_python" -m venv "$verify_anything_env" &&
-  "$verify_anything_env/bin/python" -m pip install 'https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify_anything-0.1.0a8-py3-none-any.whl#sha256=fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24' &&
+  ("$verify_anything_env/bin/python" -m pip install --no-deps --no-cache-dir "$verify_anything_url" || {
+    printf '%s\n' 'The wheel install failed. Retrying once with the same SHA-256 pin.' >&2
+    "$verify_anything_env/bin/python" -m pip install --no-deps --no-cache-dir --force-reinstall "$verify_anything_url"
+  }) &&
   "$verify_anything_env/bin/verify-anything" demo --evidence-dir demo-evidence > "$verify_anything_env/demo.json" &&
   cat "$verify_anything_env/demo.json"
 ```
@@ -29,7 +33,7 @@ verify_anything_run_id=$("$verify_anything_env/bin/python" -I -c 'import json, s
   "$verify_anything_env/bin/verify-anything" replay "$verify_anything_run_id" --evidence-dir demo-evidence
 ```
 
-If `.venv` already exists, or an interrupted install left it behind, run `export VERIFY_ANYTHING_DEMO_ENV=.venv-retry` and rerun both blocks. Choose a name that does not already exist.
+If the pip command fails, the quick start reruns it once with the same wheel hash. If `.venv` already exists or the retry fails, run `export VERIFY_ANYTHING_DEMO_ENV=.venv-retry` and rerun both blocks, or use the offline fallback below. Choose an environment name that does not already exist.
 
 The equivalent module commands start with `python -m verify_anything`. Tell us what happened on your first run, including successful replays and steps where you got stuck. [First-use feedback](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml)
 
