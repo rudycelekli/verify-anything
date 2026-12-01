@@ -11,6 +11,7 @@ from verify_anything import Contract, EvidenceStore, VerifyAnythingError, __vers
 from verify_anything.common import read_json, sha256
 
 from benchmarks.corpus import generate_cases
+from benchmarks.operator_packet import stage_packet, verify_packet
 from benchmarks.protected_comparison import BASELINES, compare, prepare_plan
 from benchmarks.reviewer import run_cases, score
 from benchmarks.reviewer_manifest import freeze, load_frozen, private_root, write_document
@@ -88,6 +89,46 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_operator_packet_copies_only_pinned_inputs_without_private_case_paths(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            original = root / "inputs/positive/before/result.txt"
+            original.chmod(0o640)
+            manifest_sha = freeze(root, "draft.json", "manifest.json")
+            manifest = load_frozen(root, "manifest.json", manifest_sha)
+            pins = {"implementation_sha256": "1" * 64, "protocol_sha256": "2" * 64}
+            write_document(root / "methods.json", {method: pins for method in BASELINES})
+            plan_sha = prepare_plan(root, manifest, manifest_sha, "methods.json", "plan.json")
+
+            def stage(name):
+                return stage_packet(root, manifest, manifest_sha, "plan.json", plan_sha, name)
+
+            original.write_bytes(b"drifted input")
+            with self.assertRaisesRegex(VerifyAnythingError, "snapshot changed after freeze"):
+                stage("operator-packet")
+            self.assertFalse((root / "operator-packet").exists())
+            original.write_bytes(b"initial fixture")
+            self.assertEqual(stage("operator-packet"), 3)
+            packet = private_root(root / "operator-packet")
+            self.assertEqual({path.name for path in packet.iterdir()}, {"comparison-plan.json", "cases"})
+            cases = read_json((packet / "comparison-plan.json").read_bytes())["cases"]
+            self.assertFalse({path.name for path in (packet / "cases").iterdir()} & {"positive", "negative", "unknown"})
+            positive_contract = next(case["contract"]["sha256"] for case in manifest["cases"] if case["id"] == "positive")
+            identifier = next(case["id"] for case in cases if case["input"]["contract"] == positive_contract)
+            staged = packet / "cases" / identifier / "before/result.txt"
+            self.assertEqual(staged.read_bytes(), original.read_bytes())
+            self.assertEqual(staged.stat().st_mode & 0o777, 0o640)
+            (root / "inputs").rename(root / "unavailable-inputs")
+            self.assertEqual(verify_packet(packet, plan_sha), 3)
+            with self.assertRaisesRegex(VerifyAnythingError, "new directory"):
+                stage("operator-packet")
+            with self.assertRaisesRegex(VerifyAnythingError, "SHA-256 differs"):
+                verify_packet(packet, "0" * 64)
+            staged.chmod(0o644)
+            with self.assertRaisesRegex(VerifyAnythingError, "before differs"):
+                verify_packet(packet, plan_sha)
+
     def test_paired_comparison_uses_opaque_cases_and_keeps_baseline_errors(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)

@@ -52,20 +52,37 @@ def prepare_plan(root, manifest, manifest_sha, methods, output):
     })
 
 
-def _plan_cases(plan, manifest, manifest_sha):
+def _packet_cases(plan):
     fields(plan, ("schema_version", "manifest_sha256", "methods", "cases"))
     require(type(plan["schema_version"]) is int and plan["schema_version"] == 1
-            and plan["manifest_sha256"] == manifest_sha, "comparison plan refers to a different manifest")
+            and digest(plan["manifest_sha256"]), "invalid comparison plan identity")
     _methods(plan["methods"])
-    originals = _case_pins(manifest)
     identifiers = {}
-    require(type(plan["cases"]) is list, "comparison plan cases must be a list")
+    seen_inputs = set()
+    require(type(plan["cases"]) is list and plan["cases"], "comparison plan cases must be a nonempty list")
     for row in plan["cases"]:
         fields(row, ("id", "input_sha256", "input"))
         identifier, input_sha = row["id"], row["input_sha256"]
         require(type(identifier) is str and re.fullmatch(r"[0-9a-f]{32}", identifier)
                 and identifier not in identifiers, "invalid or repeated comparison ID")
-        require(digest(input_sha) and input_sha in originals, "unknown or repeated comparison input")
+        pins = row["input"]
+        fields(pins, ("contract", "before", "after"))
+        require(all(digest(pin) for pin in pins.values()) and input_sha == sha256(canonical(pins)),
+                "invalid comparison input identity")
+        require(input_sha not in seen_inputs, "repeated comparison input")
+        seen_inputs.add(input_sha)
+        identifiers[identifier] = row
+    return identifiers
+
+
+def _plan_cases(plan, manifest, manifest_sha):
+    packet = _packet_cases(plan)
+    require(plan["manifest_sha256"] == manifest_sha, "comparison plan refers to a different manifest")
+    originals = _case_pins(manifest)
+    identifiers = {}
+    for identifier, row in packet.items():
+        input_sha = row["input_sha256"]
+        require(input_sha in originals, "unknown comparison input")
         original = originals.pop(input_sha)
         require(row["input"] == _input_pins(original), "comparison input differs from the frozen case")
         identifiers[identifier] = (original, input_sha)

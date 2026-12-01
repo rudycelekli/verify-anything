@@ -88,7 +88,21 @@ python -m benchmarks.protected_comparison --root "$review_root" \
   plan --methods methods.json --out comparison-plan.json
 ```
 
-The plan contains shuffled opaque case IDs and contract, before, and after digests. It omits labels, group names, original IDs, and file paths. Share the plan and the approved inputs staged under the opaque IDs. Leave the full manifest and reference labels with the reviewer. Review the input contents for label leakage before any transfer. Each operator verifies the input digests against the plan and records a result for every case, including failed executions.
+The plan contains shuffled opaque case IDs and contract, before, and after digests. It omits labels, group names, original IDs, and file paths. Stage the matching inputs locally in a new private directory. Staging preserves the contract bytes and snapshot file modes, checks them against the frozen case, and verifies the new packet before exposing it at the requested output path.
+
+```sh
+python -m benchmarks.operator_packet stage --root "$review_root" \
+  --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+  --plan comparison-plan.json --plan-sha256 "$plan_sha" --out operator-packet
+```
+
+The reviewer retains the full manifest and reference labels. Review the staged contracts and payloads for label leakage and share the approved packet over the authorized private channel. The operator supplies the separately recorded plan hash and can verify the copied packet from a checkout with Verify Anything installed. Transfer the packet in a way that preserves file modes. The verifier checks the canonical contract and both snapshot digests.
+
+```sh
+python -m benchmarks.operator_packet verify --packet "$operator_packet" --plan-sha256 "$plan_sha"
+```
+
+Each operator records a result for every case, including failed executions. An independently usable packet follows the artifact-evaluation practice of documenting how to exercise the inputs and reproduce the measurements. [ACM SIGSIM artifact evaluation](https://sigsim.acm.org/conf/pads/2025/blog/artifact-evaluation/)
 
 Each baseline report is a JSON object with `schema_version: 1`, `plan_sha256`, `method`, the two method hashes, and `observations`. Each observation has `id`, `input_sha256` from the corresponding plan entry, `verdict` (`ACCEPTED`, `REJECTED`, `INCONCLUSIVE`, or `ERROR`), and integer `elapsed_ns`. Freeze the report files and record their hashes before scoring.
 
