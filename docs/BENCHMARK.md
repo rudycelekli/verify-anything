@@ -59,7 +59,7 @@ These runs used the same benchmark source and CPython 3.12.11 on arm64 Darwin 27
 
 The local runs reused the published [development corpus](#corpus) and [workflow corpus](#multi-artifact-workflow-regressions). Repeated executions measure repeatability and reliability. The fixtures and labels are visible, so protected accuracy and human onboarding remain open.
 
-On main-branch pushes, the [CI workflow](../.github/workflows/ci.yml) uses the same hash-pinned wheel on Linux and macOS. Each runner records the development, workflow, and clean-room results with the frozen manifests, wheel checksum, and source revision. Reports are available for 30 days as `verify-anything-benchmarks-<os>-<commit>` artifacts on the corresponding GitHub Actions run. Latency is measured on each runner and is diagnostic because runner capacity and host load can vary.
+On main-branch pushes, the [CI workflow](../.github/workflows/ci.yml) uses the same reproduction script and hash-pinned wheel and source archive on Linux and macOS. The benchmark code runs from the source distribution. Each runner retains the development, workflow, JSON Pointer, and clean-room results with the frozen manifests, both artifact hashes, and source revision. Reports are available for 30 days as `verify-anything-benchmarks-<os>-<commit>` artifacts on the corresponding GitHub Actions run. Latency is measured on each runner and is diagnostic because runner capacity and host load can vary.
 
 ## Reproduce the run
 

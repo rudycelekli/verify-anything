@@ -61,10 +61,17 @@ PIP_CONFIG_FILE=/dev/null "$python" -I -m pip --isolated --disable-pip-version-c
 version=$("$python" -I -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
 "$python" -I -c 'from importlib.metadata import version; import sys; sys.exit(version("verify-anything") != sys.argv[1])' "$version"
 
+status=0
 "$python" -m benchmarks.run --manifest "$results/development-manifest.json" \
-    --audit-manifest "$results/evaluator-manifest.json" --out "$results/development-report.json"
-"$python" -m benchmarks.workflow_run --manifest "$results/workflow-manifest.json" --out "$results/workflow-report.json"
+    --audit-manifest "$results/evaluator-manifest.json" --out "$results/development-report.json" || status=1
+"$python" -m benchmarks.workflow_run --manifest "$results/workflow-manifest.json" \
+    --out "$results/workflow-report.json" || status=1
+if [ -f benchmarks/json_pointer_relations.py ]; then
+    "$python" -m benchmarks.json_pointer_relations --manifest "$results/pointer-relations-manifest.json" \
+        --out "$results/pointer-relations-report.json" || status=1
+fi
 "$python" -m benchmarks.onboarding \
     --wheel "$wheel" --wheel-sha256 "$wheel_sha" --version "$version" --runs 5 --replay-demo \
-    --out "$results/onboarding-report.json"
+    --out "$results/onboarding-report.json" || status=1
 printf 'Wrote benchmark reports to %s\n' "$results"
+exit "$status"
