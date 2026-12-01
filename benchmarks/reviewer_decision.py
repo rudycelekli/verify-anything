@@ -34,6 +34,14 @@ def _source_references(packet, key):
     return [(entry["path"], entry["sha256"]) for entry in references]
 
 
+def _run_reference(packet, key):
+    if key not in packet:
+        return None
+    source = packet[key]
+    fields(source, ("index_path", "index_sha256", "evidence_path"))
+    return source["index_path"], source["index_sha256"], source["evidence_path"]
+
+
 def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path, review_sha):
     packet = _read_pinned(root, packet_path, packet_sha, "review packet")
     review = _read_pinned(root, review_path, review_sha, "review declaration")
@@ -65,14 +73,11 @@ def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path
     for entry in plan_refs.values():
         fields(entry, ("path", "sha256"))
     plans = [(role, entry["path"], entry["sha256"]) for role, entry in plan_refs.items()]
-    candidate_run = None
-    if "candidate_run" in packet:
-        source = packet["candidate_run"]
-        fields(source, ("index_path", "index_sha256", "evidence_path"))
-        candidate_run = (source["index_path"], source["index_sha256"], source["evidence_path"])
     rebuilt = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports, plans=plans,
                            ledgers=_source_references(packet, "label_ledgers"),
-                           baselines=_source_references(packet, "baseline_results"), candidate_run=candidate_run)
+                           baselines=_source_references(packet, "baseline_results"),
+                           candidate_run=_run_reference(packet, "candidate_run"),
+                           reproduction_run=_run_reference(packet, "reproduction_run"))
     require(canonical_json(rebuilt) == canonical_json(packet), "review packet differs from its pinned reports")
 
     earliest = parse_utc(manifest["frozen_at"])

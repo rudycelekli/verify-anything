@@ -351,6 +351,7 @@ jobs:
           packet_args=(--root "$review" --manifest manifest.json --manifest-sha256 "$manifest_sha"
                        --report candidate primary-score.json "$candidate_score_sha"
                        --candidate-run primary.json "$primary_sha" primary-evidence
+                       --reproduction-run reproduced.json "$reproduced_sha" reproduced-evidence
                        --plan mutation mutation.json "$mutation_sha"
                        --plan equivalence equivalence.json "$equivalence_sha")
           packet_status=0
@@ -360,10 +361,12 @@ jobs:
           test "$packet_status" -eq 1
           test "$packet_sha" = "$(shasum -a 256 < "$review/handoff-packet.json" | cut -d ' ' -f 1)"
           jq -e --arg wheel "$wheel_sha" --arg manifest "$manifest_sha" \
-            --arg candidate "$candidate_score_sha" --arg reproduction "$reproduction_report_sha" --arg index "$primary_sha" '
+            --arg candidate "$candidate_score_sha" --arg reproduction "$reproduction_report_sha" \
+            --arg index "$primary_sha" --arg reproduced_index "$reproduced_sha" '
             .wheel_sha256 == $wheel and .manifest_sha256 == $manifest and .classification == "synthetic-validation" and
             .reports.candidate == {path: "primary-score.json", sha256: $candidate, status: "PASS"} and
             .candidate_run == {index_path: "primary.json", index_sha256: $index, evidence_path: "primary-evidence"} and
+            .reproduction_run == {index_path: "reproduced.json", index_sha256: $reproduced_index, evidence_path: "reproduced-evidence"} and
             .reports.reproduction == {path: "reproduction.json", sha256: $reproduction, status: "PASS"} and
             .review_packet_complete == false and .release_qualified == false and .unresolved_reports == {} and
             .missing_reports == ["lineage", "comparison", "repeatability", "cost"]

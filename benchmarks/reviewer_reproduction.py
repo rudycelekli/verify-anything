@@ -103,16 +103,12 @@ def assess_reproduction_report(report, manifest):
     return status
 
 
-def compare(root, *, manifest_path, manifest_sha, primary, reproduction, output):
-    manifest = load_frozen(root, manifest_path, manifest_sha)
+def build_reproduction(root, *, manifest, manifest_sha, primary, reproduction):
     require(all(token(run[0]) for run in (primary, reproduction))
             and primary[0].casefold() != reproduction[0].casefold(), "two distinct declared operator IDs are required")
     require(primary[2] != reproduction[2], "reproduction requires a different receipt index")
     stores = [private_path(root, run[3]) for run in (primary, reproduction)]
     require(stores[0] != stores[1], "reproduction requires a separate evidence store")
-    destination = private_path(root, output)
-    require(not any(destination.is_relative_to(store) for store in stores),
-            "reproduction report must be outside both evidence stores")
 
     plan_runs = primary, reproduction
     first_index, first_panels = _load_index(root, primary[1], primary[2], manifest_sha, manifest)
@@ -140,7 +136,7 @@ def compare(root, *, manifest_path, manifest_sha, primary, reproduction, output)
     distinct_environments = all(len(found) == 1 for found in environments) and environments[0] != environments[1]
     status = technical_status(manifest["classification"], first_panels, distinct_environments,
                               not (summary["disagreement_case_ids"] or summary["replay_disagreement_case_ids"]))
-    report = {
+    return {
         "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
         "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "case_count": len(observations),
         "primary": references[0], "reproduction": references[1],
@@ -149,7 +145,16 @@ def compare(root, *, manifest_path, manifest_sha, primary, reproduction, output)
         "distinct_environments": distinct_environments, "technical_reproduction": status,
         "operator_independence_verified": False, "observations": observations,
     }
-    return write_document(destination, report), status
+
+
+def compare(root, *, manifest_path, manifest_sha, primary, reproduction, output):
+    manifest = load_frozen(root, manifest_path, manifest_sha)
+    destination = private_path(root, output)
+    require(not any(destination.is_relative_to(private_path(root, run[3])) for run in (primary, reproduction)),
+            "reproduction report must be outside both evidence stores")
+    report = build_reproduction(root, manifest=manifest, manifest_sha=manifest_sha, primary=primary,
+                                reproduction=reproduction)
+    return write_document(destination, report), report["technical_reproduction"]
 
 
 def main():

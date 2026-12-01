@@ -253,6 +253,7 @@ python -m benchmarks.reviewer_packet --root "$review_root" \
   --report reproduction reproduction-report.json "$reproduction_report_sha" \
   --report cost cost-report.json "$cost_report_sha" \
   --candidate-run receipts.json "$index_sha" evidence \
+  --reproduction-run second-receipts.json "$second_index_sha" second-evidence \
   --plan mutation mutations.json "$mutation_sha" \
   --plan equivalence equivalents.json "$equivalence_sha" \
   --plan labels comparison-plan.json "$plan_sha" \
@@ -274,7 +275,7 @@ For the comparison assessment, pass the same blinded plan as `--plan comparison`
 
 Pass the candidate's original receipt index and evidence directory as `--candidate-run`, along with the pinned mutation and equivalence plans used to score it. Packet assembly and decision replay rebuild the full candidate report from those receipts, including verdicts, completeness and panel gates. Binomial bounds can differ across platforms by up to `1e-14`. Verdicts, gate decisions, and other report fields must match exactly. A candidate report alone cannot pass a reviewer-held assessment.
 
-Packet assembly also recomputes reproduction agreement from the declared case rows. Those rows must cover the frozen roster and use distinct receipt IDs for the two runs. When both the candidate and reproduction reports are present, the primary receipts, verdicts and environments must match the candidate report.
+Pass the second run's original receipt index and evidence directory as `--reproduction-run`. Packet assembly and decision replay use both evidence stores to rebuild reproduction agreement and check for reused executions. A revoked receipt prevents review. The primary receipts, verdicts and environments must match the candidate report. A reviewer-held reproduction assessment needs both original runs.
 
 ### Record the protected evaluation decision
 

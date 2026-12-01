@@ -548,7 +548,8 @@ class ReviewerKitTests(unittest.TestCase):
                 label_inputs = {"plans": [("labels", "plan.json", plan_sha)], "ledgers": ledgers}
                 evidence_inputs = label_inputs | {"plans": [*label_inputs["plans"], ("comparison", "plan.json", plan_sha)],
                                                  "baselines": baseline_refs,
-                                                 "candidate_run": ("receipts.json", index, "evidence")}
+                                                 "candidate_run": ("receipts.json", index, "evidence"),
+                                                 "reproduction_run": ("other-index.json", other_index, "other-evidence")}
                 _, complete = assemble(root, **options, **evidence_inputs, reports=reports, output="complete.json")
                 self.assertTrue(complete)
                 packet = read_json((root / "complete.json").read_bytes())
@@ -623,6 +624,12 @@ class ReviewerKitTests(unittest.TestCase):
                     record_review(root, **arguments, review_path="decision.json", review_sha=review_pin,
                                   output="bad-review.json")
                 ledger.write_bytes(original_ledger)
+                secondary = read_json((root / "other-index.json").read_bytes())["cases"][0]["evidence_sha256"]
+                EvidenceStore(root / "other-evidence").revoke(secondary, "synthetic second-run test")
+                with self.assertRaisesRegex(VerifyAnythingError, "evidence run has been revoked"):
+                    record_review(root, **arguments, review_path="decision.json", review_sha=review_pin,
+                                  output="revoked-reproduction-review.json")
+                self.assertFalse((root / "revoked-reproduction-review.json").exists())
                 receipts = read_json((root / "receipts.json").read_bytes())
                 EvidenceStore(root / "evidence").revoke(receipts["cases"][0]["evidence_sha256"], "synthetic review test")
                 with self.assertRaisesRegex(VerifyAnythingError, "evidence run has been revoked"):
@@ -672,11 +679,18 @@ class ReviewerKitTests(unittest.TestCase):
             self.assertEqual(failed["replay_disagreement_case_ids"], ["positive", "negative", "unknown"])
             scored = score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "primary-score.json")
             candidate_ref = ("candidate", "primary-score.json", scored["report_sha256"])
+            replay_sources = {"candidate_run": original[1:], "reproduction_run": replica[1:]}
             assemble(root, **options, output="matching-packet.json",
-                     reports=[candidate_ref, ("reproduction", "reproduction.json", pin)])
+                     reports=[candidate_ref, ("reproduction", "reproduction.json", pin)], **replay_sources)
             matching = read_json((root / "matching-packet.json").read_bytes())
             self.assertEqual(matching["reports"]["reproduction"]["status"], "PASS")
             cases = report["observations"]
+            changed_case = cases[0] | {"reproduced_evidence_sha256": "a" * 64}
+            changed_report = write_document(root / "changed-secondary-report.json",
+                                            report | {"observations": [changed_case, *cases[1:]]})
+            with self.assertRaisesRegex(VerifyAnythingError, "reproduction report differs from the pinned receipt indexes"):
+                assemble(root, **options, output="invalid-rows.json", **replay_sources,
+                         reports=[candidate_ref, ("reproduction", "changed-secondary-report.json", changed_report)])
             edits = (
                 (failed | {"replay_disagreement_case_ids": [], "technical_reproduction": "PASS"},
                  "agreement summary disagrees"),
