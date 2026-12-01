@@ -611,6 +611,30 @@ class ReviewerKitTests(unittest.TestCase):
             failed = read_json((root / "disagreement.json").read_bytes())
             self.assertEqual(failed["matching_verdicts"], 3)
             self.assertEqual(failed["replay_disagreement_case_ids"], ["positive", "negative", "unknown"])
+            scored = score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "primary-score.json")
+            candidate_ref = ("candidate", "primary-score.json", scored["report_sha256"])
+            assemble(root, **options, output="matching-packet.json",
+                     reports=[candidate_ref, ("reproduction", "reproduction.json", pin)])
+            matching = read_json((root / "matching-packet.json").read_bytes())
+            self.assertEqual(matching["reports"]["reproduction"]["status"], "PASS")
+            cases = report["observations"]
+            edits = (
+                (failed | {"replay_disagreement_case_ids": [], "technical_reproduction": "PASS"},
+                 "agreement summary disagrees"),
+                (report | {"observations": [cases[0] | {"primary_evidence_sha256": "a" * 64}, *cases[1:]]},
+                 "different candidate evidence"),
+                (report | {"observations": [cases[0] | {
+                    "reproduced_evidence_sha256": cases[0]["primary_evidence_sha256"],
+                }, *cases[1:]]}, "reused reproduction observation"),
+            )
+            for number, (edited_report, message) in enumerate(edits):
+                with self.subTest(message=message):
+                    path = f"edited-rows-{number}.json"
+                    edited = write_document(root / path, edited_report)
+                    with self.assertRaisesRegex(VerifyAnythingError, message):
+                        assemble(root, **options, output="invalid-rows.json",
+                                 reports=[candidate_ref, ("reproduction", path, edited)])
+                    self.assertFalse((root / "invalid-rows.json").exists())
             changed_index = read_json((root / "other.json").read_bytes()) | {"panel_sha256": {"mutation": "a" * 64}}
             changed_pin = write_document(root / "changed-index.json", changed_index)
             with (

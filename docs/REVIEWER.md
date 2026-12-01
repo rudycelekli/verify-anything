@@ -260,6 +260,8 @@ The command returns 0 when every required report is present, 1 when the packet i
 
 Supply the separately logged cost-plan and repeatability-panel hashes with `--plan`. Both reports must cover exactly the cases in those plans. The cost report must also match the frozen currency and accounting-basis hash. A reviewer-held packet without a plan reference cannot pass that assessment. Reassemble earlier packets with their original plans before recording a new decision.
 
+Packet assembly also recomputes reproduction agreement from the declared case rows. Those rows must cover the frozen roster and use distinct receipt IDs for the two runs. When both the candidate and reproduction reports are present, the primary receipts, verdicts and environments must match the candidate report.
+
 ### Record the protected evaluation decision
 
 After inspecting the pinned reports and original evidence, the independent reviewer writes `review.json` with `schema_version` 1, the exact `packet_sha256`, the pseudonymous `reviewer`, `producer`, and `implementation_owner` identifiers, a UTC `decided_at` timestamp, and a `decision` of `ACCEPT`, `REJECT`, or `DEFER`. The reviewer must differ from the producer and implementation owner. The `checks` object contains these booleans:

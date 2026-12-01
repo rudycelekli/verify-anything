@@ -6,10 +6,13 @@ from pathlib import Path
 import sys
 
 from verify_anything import EvidenceStore, VerifyAnythingError
-from verify_anything.common import token
+from verify_anything.common import canonical_json, digest, fields, sha256, token
 
 from .reviewer import PANEL_GATES, _check_receipt, _load_index
-from .reviewer_manifest import load_frozen, private_path, private_root, require, write_document
+from .reviewer_manifest import LABELS, load_frozen, private_path, private_root, require, write_document
+
+
+RUN_FIELDS = ("primary", "reproduced")
 
 
 def _observe_run(manifest, index, store):
@@ -35,6 +38,69 @@ def technical_status(classification, panel_pins, distinct_environments, all_agre
     if not distinct_environments or (classification == "reviewer-held" and panel_pins.keys() != PANEL_GATES.keys()):
         return "NOT_EVALUABLE"
     return "PASS" if all_agree else "FAIL"
+
+
+def _agreement_summary(observations):
+    disagreements = [row["id"] for row in observations if row["primary_verdict"] != row["reproduced_verdict"]]
+    replay_disagreements = [row["id"] for row in observations
+                            if row["primary_replay_disagreement"] or row["reproduced_replay_disagreement"]]
+    return {
+        "matching_verdicts": len(observations) - len(disagreements), "disagreement_case_ids": disagreements,
+        "replay_disagreement_case_ids": replay_disagreements,
+    }
+
+
+def assess_reproduction_report(report, manifest):
+    runs = [report.get("primary"), report.get("reproduction")]
+    require(all(type(run) is dict and digest(run.get("receipt_index_sha256")) for run in runs)
+            and runs[0]["receipt_index_sha256"] != runs[1]["receipt_index_sha256"],
+            "reproduction report requires two distinct receipt indexes")
+    operators = [run.get("operator") for run in runs]
+    require(all(token(operator) for operator in operators) and operators[0].casefold() != operators[1].casefold(),
+            "reproduction report requires two distinct declared operator IDs")
+    panels = report.get("preregistered_panel_sha256", {})
+    fields(panels, (), tuple(PANEL_GATES))
+    require(all(digest(pin) for pin in panels.values()), "invalid reproduction panel pin")
+    environments = [run.get("environments") for run in runs]
+    require(all(type(found) is dict and found and all(
+        type(environment) is dict and pin == sha256(canonical_json(environment))
+        for pin, environment in found.items()
+    ) for found in environments), "reproduction environment hashes do not match their reports")
+    distinct = all(len(found) == 1 for found in environments) and environments[0].keys() != environments[1].keys()
+    require(report.get("distinct_environments") is distinct,
+            "reproduction environment summary disagrees with its evidence")
+    if "observations" not in report:
+        return "NOT_EVALUABLE"
+    observations = report["observations"]
+    require(type(observations) is list and len(observations) == len(manifest["cases"]),
+            "reproduction observations do not cover the frozen suite")
+    roster = {case["id"]: case["expected"] for case in manifest["cases"]}
+    receipts = set()
+    run_fields = tuple(f"{run}_{field}" for run in RUN_FIELDS
+                       for field in ("verdict", "evidence_sha256", "replay_disagreement"))
+    for row in observations:
+        fields(row, ("id", "expected", *run_fields))
+        name = row["id"]
+        require(type(name) is str and name in roster and row["expected"] == roster[name],
+                "reproduction case or label differs from the frozen suite")
+        roster.pop(name)
+        for run in RUN_FIELDS:
+            receipt, disagreement = row[f"{run}_evidence_sha256"], row[f"{run}_replay_disagreement"]
+            require(digest(receipt) and receipt not in receipts and row[f"{run}_verdict"] in LABELS,
+                    "invalid or reused reproduction observation receipt")
+            require(disagreement is None or (
+                type(disagreement) is str and disagreement.startswith("evidence replay disagrees on ")
+            ), "invalid reproduction replay disagreement")
+            receipts.add(receipt)
+    summary = _agreement_summary(observations)
+    require(all(type(report.get(key)) is type(value) and report[key] == value for key, value in summary.items()),
+            "reproduction agreement summary disagrees with its observations")
+    all_agree = not (summary["disagreement_case_ids"] or summary["replay_disagreement_case_ids"])
+    status = technical_status(manifest["classification"], panels, distinct, all_agree)
+    if "preregistered_panel_sha256" not in report and manifest["classification"] == "reviewer-held":
+        return "NOT_EVALUABLE"
+    require(report.get("technical_reproduction") == status, "reproduction status disagrees with its results")
+    return status
 
 
 def compare(root, *, manifest_path, manifest_sha, primary, reproduction, output):
@@ -69,20 +135,17 @@ def compare(root, *, manifest_path, manifest_sha, primary, reproduction, output)
             "primary_replay_disagreement": first["replay_disagreement"],
             "reproduced_replay_disagreement": second["replay_disagreement"],
         })
-    disagreement = [row["id"] for row in observations if row["primary_verdict"] != row["reproduced_verdict"]]
-    replay_disagreement = [row["id"] for row in observations
-                           if row["primary_replay_disagreement"] or row["reproduced_replay_disagreement"]]
+    summary = _agreement_summary(observations)
     environments = [set(run["environments"]) for run in references]
     distinct_environments = all(len(found) == 1 for found in environments) and environments[0] != environments[1]
     status = technical_status(manifest["classification"], first_panels, distinct_environments,
-                              not (disagreement or replay_disagreement))
+                              not (summary["disagreement_case_ids"] or summary["replay_disagreement_case_ids"]))
     report = {
         "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
         "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "case_count": len(observations),
         "primary": references[0], "reproduction": references[1],
         "preregistered_panel_sha256": first_panels,
-        "matching_verdicts": len(observations) - len(disagreement), "disagreement_case_ids": disagreement,
-        "replay_disagreement_case_ids": replay_disagreement,
+        **summary,
         "distinct_environments": distinct_environments, "technical_reproduction": status,
         "operator_independence_verified": False, "observations": observations,
     }
