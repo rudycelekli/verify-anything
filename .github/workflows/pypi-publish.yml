@@ -4,12 +4,22 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: GitHub alpha release tag, such as v0.1.0a7
+        description: Alpha tag or candidate version prefixed with v, such as v0.1.0a9
         required: true
         type: string
       ci_run:
-        description: Successful Verify Anything CI run ID for the tagged commit
+        description: Successful Verify Anything CI run ID for the selected commit
         required: true
+        type: string
+      mode:
+        description: Publish, check the GitHub release, or check an unpublished candidate
+        required: true
+        default: publish
+        type: choice
+        options: [publish, verify-release, verify-candidate]
+      qualification_run:
+        description: Optional successful candidate compatibility run with a retained audit
+        required: false
         type: string
 
 permissions: {}
@@ -23,43 +33,73 @@ jobs:
       contents: read
       actions: read
     steps:
-      - name: Match the release assets to the verified CI build
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Verify the selected release or candidate assets
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
           CI_RUN: ${{ inputs.ci_run }}
+          MODE: ${{ inputs.mode }}
+          QUALIFICATION_RUN: ${{ inputs.qualification_run }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+a[0-9]+$ ]]
           [[ "$CI_RUN" =~ ^[0-9]+$ ]]
-          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)
-          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,tagName |
-            jq -e --arg tag "$RELEASE_TAG" '.isDraft == false and .isPrerelease and .tagName == $tag'
+          case "$MODE" in publish|verify-release|verify-candidate) ;; *) exit 2 ;; esac
           gh run view "$CI_RUN" --repo "$GITHUB_REPOSITORY" --json workflowName,headSha,status,conclusion,headBranch,event |
-            jq -e --arg commit "$commit" '
-              .workflowName == "Verify Anything CI" and .headSha == $commit
-              and .status == "completed" and .conclusion == "success"
-              and .headBranch == "main" and .event == "push"
-            '
+            jq -e 'select(.workflowName == "Verify Anything CI" and .status == "completed"
+              and .conclusion == "success" and .headBranch == "main" and .event == "push")
+              | select(.headSha | test("^[0-9a-f]{40}$"))' > verified-build.json
+          commit=$(jq -r .headSha verified-build.json)
 
           version=${RELEASE_TAG#v}
           wheel="verify_anything-$version-py3-none-any.whl"
           source="verify_anything-$version.tar.gz"
-          mkdir ci-artifacts release-assets dist
+          mkdir ci-artifacts dist
           gh run download "$CI_RUN" --repo "$GITHUB_REPOSITORY" \
             --name "verify-anything-distributions-$commit" --dir ci-artifacts
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            --pattern "$wheel" --pattern "$source" --pattern SHA256SUMS --dir release-assets
-
-          for channel in ci-artifacts release-assets; do
-            (cd "$channel" && sha256sum -- "$wheel" "$source" | diff - SHA256SUMS)
-          done
-          for file in "$wheel" "$source" SHA256SUMS; do
-            cmp "ci-artifacts/$file" "release-assets/$file"
-          done
-          cp "release-assets/$wheel" "release-assets/$source" dist/
+          (cd ci-artifacts && sha256sum -- "$wheel" "$source" | diff - SHA256SUMS)
+          if [[ "$MODE" != verify-candidate ]]; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" = "$commit"
+            gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,tagName |
+              jq -e --arg tag "$RELEASE_TAG" '.isDraft == false and .isPrerelease and .tagName == $tag'
+            mkdir release-assets
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --pattern "$wheel" --pattern "$source" --pattern SHA256SUMS --dir release-assets
+            for file in "$wheel" "$source" SHA256SUMS; do
+              cmp "ci-artifacts/$file" "release-assets/$file"
+            done
+          fi
+          if [[ -n "$QUALIFICATION_RUN" ]]; then
+            [[ "$QUALIFICATION_RUN" =~ ^[0-9]+$ ]]
+            harness=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QUALIFICATION_RUN" |
+              jq -er 'select(.path == ".github/workflows/candidate-consumer.yml"
+                and .status == "completed" and .conclusion == "success" and .head_branch == "main"
+                and .event == "workflow_dispatch") | .head_sha | select(test("^[0-9a-f]{40}$"))')
+            gh run download "$QUALIFICATION_RUN" --repo "$GITHUB_REPOSITORY" \
+              --name candidate-compatibility-summary --dir qualification
+            wheel_sha=$(awk -v name="$wheel" '$2 == name { print $1 }' ci-artifacts/SHA256SUMS)
+            source_sha=$(awk -v name="$source" '$2 == name { print $1 }' ci-artifacts/SHA256SUMS)
+            python3 -m benchmarks.release_qualification qualification/candidate-summary.json \
+              --commit "$commit" --ci-run "$CI_RUN" --harness "$harness" --version "$version" \
+              --wheel-sha "$wheel_sha" --source-sha "$source_sha"
+          fi
+          cp "ci-artifacts/$wheel" "ci-artifacts/$source" dist/
+      - name: Retain the release check evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-check-evidence
+          path: |
+            verified-build.json
+            ci-artifacts/SHA256SUMS
+            qualification/candidate-summary.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Pass verified files to the publishing job
+        if: inputs.mode == 'publish'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verified-pypi-distributions
@@ -69,6 +109,7 @@ jobs:
 
   publish:
     needs: prepare
+    if: inputs.mode == 'publish'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment:
