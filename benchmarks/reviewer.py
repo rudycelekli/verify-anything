@@ -54,20 +54,25 @@ def run_cases(
         result = verify(contract, before=paths["before"], after=paths["after"])
         _assert_receipt_binding(result.to_dict(), case)
         receipts.append({"id": case["id"], "evidence_sha256": store.write(result)})
-    return write_document(destination, {
+    index = {
         "schema_version": SCHEMA, "manifest_sha256": manifest_sha, "cases": receipts,
-    })
+    }
+    if "wheel" in manifest:
+        index["wheel_sha256"] = manifest["wheel"]["sha256"]
+    return write_document(destination, index)
 
 
-def _load_index(root: Path, path: str, expected_sha: str, manifest_sha: str, cases: list[dict]) -> dict:
+def _load_index(root: Path, path: str, expected_sha: str, manifest_sha: str, manifest: dict) -> dict:
     require(bool(digest(expected_sha)), "expected receipt-index SHA-256 must be provided")
     raw = read_bytes(private_path(root, path))
     require(sha256(raw) == expected_sha, "receipt index digest mismatch")
     index = read_json(raw)
     require(canonical(index) == raw, "receipt index uses an unexpected encoding")
-    fields(index, ("schema_version", "manifest_sha256", "cases"))
+    fields(index, ("schema_version", "manifest_sha256", "cases"), ("wheel_sha256",) if "wheel" in manifest else ())
     require(type(index["schema_version"]) is int and index["schema_version"] == SCHEMA, "bad receipt schema")
     require(index["manifest_sha256"] == manifest_sha, "receipt index refers to a different manifest")
+    require(index.get("wheel_sha256") == manifest.get("wheel", {}).get("sha256"),
+            "receipt index wheel identity differs from frozen manifest")
     require(type(index["cases"]) is list, "receipt index cases must be a list")
     result: dict[str, str] = {}
     used_evidence: set[str] = set()
@@ -79,7 +84,8 @@ def _load_index(root: Path, path: str, expected_sha: str, manifest_sha: str, cas
         require(address not in used_evidence, "duplicated evidence receipt")
         result[name] = address
         used_evidence.add(address)
-    require(result.keys() == {case["id"] for case in cases}, "receipt index case set differs from frozen manifest")
+    require(result.keys() == {case["id"] for case in manifest["cases"]},
+            "receipt index case set differs from frozen manifest")
     return result
 
 
@@ -180,7 +186,7 @@ def score(
     index_path: str, index_sha: str, report_path: str,
 ) -> dict:
     manifest = load_frozen(root, manifest_path, manifest_sha)
-    index = _load_index(root, index_path, index_sha, manifest_sha, manifest["cases"])
+    index = _load_index(root, index_path, index_sha, manifest_sha, manifest)
     output = private_path(root, report_path)
     require(not output.exists(), "review report must use a new file")
     store = EvidenceStore(private_path(root, evidence_path))
@@ -216,6 +222,8 @@ def score(
         ],
         "observations": rows,
     }
+    if "wheel" in manifest:
+        report["wheel_sha256"] = manifest["wheel"]["sha256"]
     return {
         "report_sha256": write_document(output, report),
         "thresholds_met": report["thresholds_met"], "release_qualified": False,

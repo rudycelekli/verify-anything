@@ -14,6 +14,8 @@ The kit checks observed inputs against public development IDs, exact before-and-
 
 A draft uses `schema_version: 1` and includes `suite_id`, `suite_version`, `reviewer`, `classification`, `independence`, `thresholds`, and `cases`. Select `reviewer-held` for a privately administered suite or `synthetic-validation` for a demonstration. Record the reviewer as a stable local identifier. A reviewer identifier and classification are attestations supplied by the suite author.
 
+For `reviewer-held` suites, add a `wheel` object with `path` and `sha256`. Put the approved `.whl` below the private review root, outside `inputs/`. Record its SHA-256 from the approved release or CI record before freezing. The kit checks the archive hash and compares its shipped files with the installed distribution at freeze, run, and score. Install the approved wheel in a fresh environment and invoke the reviewer kit with that environment's Python. A previously frozen reviewer-held manifest without a wheel pin needs to be frozen again under a new suite version. Synthetic validation can also use a pin.
+
 Each case has a stable `id`, dependence `group`, `family`, `risk`, `expected` label, and three paths under `inputs/`. Use the same group for correlated cases such as alternate implementations of one task rule. Supported families are `software`, `data`, and `filesystem`. Risk values are `low`, `medium`, `high`, and `critical`. Mark valid, invalid, and deliberately unverifiable outcomes `ACCEPTED`, `REJECTED`, and `INCONCLUSIVE` respectively. A known-invalid label stays invalid even if the evaluator abstains. Inputs are quiescent local state snapshots. Provide separate before and after directories even when their captured contents match.
 
 The example below defines one case within a synthetic draft.
@@ -54,7 +56,7 @@ Freeze validates the contracts using built-in types; pins the exact original con
 
 ## Run and score
 
-Operate from the repository root with the package installed or `PYTHONPATH=src`. All command paths other than the private root are relative to that root. The manifest and evidence remain separate from candidate trees. Output files use exclusive creation.
+Operate from the repository root with the approved wheel installed. The source-checkout option `PYTHONPATH=src` is available for unpinned synthetic validation. All command paths other than the private root are relative to that root. The manifest and evidence remain separate from candidate trees. Output files use exclusive creation.
 
 ```sh
 python -m benchmarks.reviewer --root "$review_root" freeze \

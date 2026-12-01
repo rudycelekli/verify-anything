@@ -2,10 +2,13 @@
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
 
-from verify_anything import Contract, EvidenceStore, VerifyAnythingError, verify
-from verify_anything.common import read_json
+from verify_anything import Contract, EvidenceStore, VerifyAnythingError, __version__, verify
+from verify_anything.common import read_json, sha256
 
 from benchmarks.corpus import generate_cases
 from benchmarks.reviewer import run_cases, score
@@ -55,11 +58,12 @@ def make_case(root: Path, name: str, expected: str, final: bytes, *, proof=True,
 
 
 def make_draft(root: Path, cases: list, *, classification="synthetic-validation",
-               independence="clustered", design=None) -> None:
+               independence="clustered", design=None, wheel=None) -> None:
     write_document(root / "draft.json", {
         "schema_version": 1, "suite_id": "synthetic-example", "suite_version": "1",
         "reviewer": "synthetic-test", "classification": classification,
         "independence": independence, "thresholds": design or thresholds(), "cases": cases,
+        **({"wheel": wheel} if wheel is not None else {}),
     })
 
 
@@ -83,6 +87,61 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_protected_freeze_requires_an_exact_wheel_pin(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root, classification="reviewer-held")
+            with self.assertRaisesRegex(VerifyAnythingError, "exact wheel pin"):
+                freeze(root, "draft.json", "manifest.json")
+            self.assertFalse((root / "manifest.json").exists())
+
+    def test_pinned_review_rejects_installed_byte_drift_and_wrong_index_identity(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            wheel = root / "candidate.whl"
+            install = root / "installation"
+            module = install / "verify_anything/__init__.py"
+            metadata = f"verify_anything-{__version__}.dist-info"
+            with ZipFile(wheel, "w") as archive:
+                for name, value in {
+                    "verify_anything/__init__.py": b"original file",
+                    f"{metadata}/METADATA": b"synthetic metadata",
+                    f"{metadata}/RECORD": b"archive record",
+                }.items():
+                    archive.writestr(name, value)
+                    installed = install / name
+                    installed.parent.mkdir(parents=True, exist_ok=True)
+                    installed.write_bytes(value if not name.endswith("/RECORD") else b"installed record")
+            install_record = SimpleNamespace(version=__version__, locate_file=lambda path: install / path)
+            cases = stage_example(root)
+            (root / "draft.json").unlink()
+            identity = sha256(wheel.read_bytes())
+            make_draft(root, cases, wheel={"path": wheel.name, "sha256": identity})
+            with (
+                patch("benchmarks.reviewer_manifest.distribution", return_value=install_record),
+                patch("benchmarks.reviewer_manifest.verify_anything.__file__", str(module)),
+            ):
+                frozen = freeze(root, "draft.json", "manifest.json")
+                module.write_bytes(b"modified file")
+                with self.assertRaisesRegex(VerifyAnythingError, "file differs from the pinned wheel"):
+                    run_cases(root, "manifest.json", frozen, "evidence", "receipts.json")
+                self.assertFalse((root / "evidence").exists())
+                module.write_bytes(b"original file")
+                index = run_cases(root, "manifest.json", frozen, "evidence", "receipts.json")
+                index_document = read_json((root / "receipts.json").read_bytes())
+                self.assertEqual(index_document["wheel_sha256"], identity)
+                wrong = write_document(root / "wrong.json", {**index_document, "wheel_sha256": "0" * 64})
+                with self.assertRaisesRegex(VerifyAnythingError, "index wheel identity differs"):
+                    score(root, "manifest.json", frozen, "evidence", "wrong.json", wrong, "report.json")
+                archive_bytes = wheel.read_bytes()
+                wheel.write_bytes(archive_bytes + b"changed archive")
+                with self.assertRaisesRegex(VerifyAnythingError, "wheel SHA-256 differs"):
+                    score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "report.json")
+                wheel.write_bytes(archive_bytes)
+                outcome = score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "report.json")
+                self.assertTrue(outcome["thresholds_met"])
+                self.assertEqual(read_json((root / "report.json").read_bytes())["wheel_sha256"], identity)
+
     def test_freeze_run_and_standalone_replay_preserve_all_expected_labels(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)
@@ -223,8 +282,9 @@ class ReviewerKitTests(unittest.TestCase):
                 family=public.contract["family"], risk=public.contract["risk"],
                 before=public.before, after=public.after, directories=public.directories,
             )
-            make_draft(root, [case], classification="reviewer-held")
-            with self.assertRaisesRegex(VerifyAnythingError, "known public development"):
+            make_draft(root, [case], classification="reviewer-held", wheel={"path": "test.whl", "sha256": "0" * 64})
+            with (patch("benchmarks.reviewer_manifest.verify_installed_wheel"),
+                  self.assertRaisesRegex(VerifyAnythingError, "known public development")):
                 freeze(root, "draft.json", "manifest.json")
 
     def test_checkers_and_reference_paths_are_bounded(self):

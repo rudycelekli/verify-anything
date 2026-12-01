@@ -2,10 +2,14 @@
 
 from datetime import datetime, timezone
 from functools import lru_cache
+from importlib.metadata import PackageNotFoundError, distribution
+from io import BytesIO
 import os
 from pathlib import Path, PurePosixPath
 import stat
+from zipfile import BadZipFile, ZipFile
 
+import verify_anything
 from verify_anything import Contract, VerifyAnythingError, __version__
 from verify_anything.common import digest, fields, read_json, relative_path, sha256, token
 from verify_anything.contract import MAX_CONTRACT_BYTES, snapshot_limits
@@ -82,13 +86,13 @@ def private_path(root: Path, name: str, *, input_path: bool = False) -> Path:
     return current
 
 
-def read_bytes(path: Path, maximum: int = MAX_PRIVATE_DOCUMENT_BYTES) -> bytes:
+def read_bytes(path: Path, maximum: int = MAX_PRIVATE_DOCUMENT_BYTES, *, single_link: bool = True) -> bytes:
     flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
     with os.fdopen(os.open(path, flags), "rb") as handle:
         metadata = os.fstat(handle.fileno())
         require(
-            stat.S_ISREG(metadata.st_mode) and metadata.st_nlink == 1 and metadata.st_size <= maximum,
-            "review resource must be a bounded regular file with a single link",
+            stat.S_ISREG(metadata.st_mode) and (not single_link or metadata.st_nlink == 1) and metadata.st_size <= maximum,
+            "review resource must be a bounded regular file" + (" with a single link" if single_link else ""),
         )
         data = handle.read(maximum + 1)
         finished = os.fstat(handle.fileno())
@@ -121,6 +125,46 @@ def _thresholds(value) -> None:
         require(type(value[name]) is int and value[name] > 0, f"invalid threshold {name}")
 
 
+def verify_installed_wheel(root: Path, pin: dict) -> None:
+    """Check the approved archive and compare its payload with the imported installation."""
+    path = private_path(root, pin["path"])
+    payload = read_bytes(path)
+    require(sha256(payload) == pin["sha256"], "review wheel SHA-256 differs from its pin")
+    metadata_prefix = f"verify_anything-{__version__}.dist-info/"
+    package_prefix = "verify_anything/"
+    record = metadata_prefix + "RECORD"
+    try:
+        installed = distribution("verify-anything")
+        package = Path(installed.locate_file("verify_anything"))
+        require(
+            installed.version == __version__
+            and Path(verify_anything.__file__).resolve() == (package / "__init__.py").resolve(),
+            "review runtime must import the installed verify-anything distribution",
+        )
+        with ZipFile(BytesIO(payload)) as wheel:
+            members = {relative_path(item.filename): item for item in wheel.infolist()}
+            require(len(members) == len(wheel.infolist()), "review wheel contains duplicate members")
+            require(
+                {package_prefix + "__init__.py", metadata_prefix + "METADATA", record} <= members.keys(),
+                "review wheel lacks the expected package and version metadata",
+            )
+            expected_package = {name for name in members if name.startswith(package_prefix)}
+            installed_package = {
+                f"{package_prefix}{item.relative_to(package).as_posix()}"
+                for item in package.rglob("*")
+                if (item.is_file() or item.is_symlink()) and "__pycache__" not in item.relative_to(package).parts
+            }
+            require(installed_package == expected_package, "installed verifier file set differs from the pinned wheel")
+            for name, member in members.items():
+                require(name.startswith((package_prefix, metadata_prefix)), "unexpected review wheel member")
+                if name != record:  # Installation updates RECORD with installer-generated files.
+                    actual = read_bytes(Path(installed.locate_file(name)), single_link=False)
+                    require(len(actual) == member.file_size and actual == wheel.read(member),
+                            f"installed verifier file differs from the pinned wheel: {name}")
+    except (BadZipFile, PackageNotFoundError, OSError, RuntimeError) as exc:
+        raise VerifyAnythingError("review wheel or installed verifier could not be read") from exc
+
+
 def _path_name(case: dict, reference: str, *, frozen: bool) -> str:
     value = case[reference]
     if frozen:
@@ -140,10 +184,16 @@ def _path_name(case: dict, reference: str, *, frozen: bool) -> str:
 
 
 def _validate(raw: dict, *, frozen: bool) -> None:
-    fields(raw, (*MANIFEST_FIELDS, "engine_version", "frozen_at") if frozen else MANIFEST_FIELDS)
+    fields(raw, (*MANIFEST_FIELDS, "engine_version", "frozen_at") if frozen else MANIFEST_FIELDS, ("wheel",))
     require(type(raw["schema_version"]) is int and raw["schema_version"] == SCHEMA, "unsupported review schema")
     require(all(token(raw[name]) for name in IDENTIFIERS), "invalid suite or reviewer identity")
     require(raw["classification"] in CLASSES, "invalid review classification")
+    require(raw["classification"] != "reviewer-held" or "wheel" in raw,
+            "reviewer-held suites require an exact wheel pin")
+    if "wheel" in raw:
+        pin = raw["wheel"]
+        fields(pin, ("path", "sha256"))
+        require(relative_path(pin["path"]).endswith(".whl") and digest(pin["sha256"]), "invalid review wheel pin")
     require(raw["independence"] in ("clustered", "independent-cases"), "invalid independence declaration")
     _thresholds(raw["thresholds"])
     if frozen:
@@ -249,6 +299,8 @@ def freeze(root: Path, draft: str, destination: str) -> str:
     protected = raw["classification"] == "reviewer-held"
     if protected:
         require_untracked_root(root)
+    if "wheel" in raw:
+        verify_installed_wheel(root, raw["wheel"])
     cases = []
     for case in raw["cases"]:
         contract, _, bound = bind_case(root, case, frozen=False)
@@ -270,4 +322,6 @@ def load_frozen(root: Path, manifest: str, expected_sha256: str) -> dict:
     _validate(raw, frozen=True)
     if raw["classification"] == "reviewer-held":
         require_untracked_root(root)
+    if "wheel" in raw:
+        verify_installed_wheel(root, raw["wheel"])
     return raw
