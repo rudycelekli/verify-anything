@@ -81,9 +81,52 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+  smoke:
+    name: Install published wheel on ${{ matrix.os }} with Python ${{ matrix.python }}
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+        python: ["3.11", "3.13", "3.14"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - name: Check out the onboarding runner
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install the exact public wheel and replay the demo
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          WHEEL_SHA: ${{ inputs.wheel_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+a[0-9]+$ && "$WHEEL_SHA" =~ ^[0-9a-f]{64}$ ]]
+          version=${RELEASE_TAG#v}
+          wheel="verify_anything-$version-py3-none-any.whl"
+          curl --fail --silent --show-error --location --retry 3 --max-time 30 \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$wheel" \
+            --output "$RUNNER_TEMP/$wheel"
+          python -m benchmarks.onboarding --wheel "$RUNNER_TEMP/$wheel" --wheel-sha256 "$WHEEL_SHA" \
+            --version "$version" --runs 1 --replay-demo --out "$RUNNER_TEMP/install-replay.json"
+      - name: Retain the install and replay report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: published-smoke-${{ matrix.os }}-${{ matrix.python }}
+          path: ${{ runner.temp }}/install-replay.json
+          if-no-files-found: ignore
+          retention-days: 30
+
   compare:
     name: Compare published-release fingerprints
-    needs: reproduce
+    needs: [reproduce, smoke]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -92,7 +135,14 @@ jobs:
         with:
           pattern: published-alpha-*
           path: ${{ runner.temp }}/release-platforms
+      - name: Download the other Python versions' reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: published-smoke-*
+          path: ${{ runner.temp }}/release-platforms
       - name: Check artifact and fixture agreement
+        env:
+          WHEEL_SHA: ${{ inputs.wheel_sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -106,8 +156,19 @@ jobs:
             cmp "$linux/pointer-relations-manifest.json" "$macos/pointer-relations-manifest.json"
           fi
           for os in "$linux" "$macos"; do
-            jq -e '.passed == true and (.attempts | length == 5 and all(.[]; .passed == true))' \
+            jq -e --arg sha "$WHEEL_SHA" \
+              '.core_wheel.sha256 == $sha and .passed == true and (.attempts | length == 5 and all(.[]; .passed == true))' \
               "$os/onboarding-report.json" >/dev/null
+          done
+          for os in ubuntu-24.04 macos-15; do
+            case "$os" in ubuntu-24.04) system=Linux ;; macos-15) system=Darwin ;; esac
+            for python in 3.11 3.13 3.14; do
+              jq -e --arg sha "$WHEEL_SHA" --arg system "$system" --arg python "$python." \
+                '.core_wheel.sha256 == $sha and .host.system == $system and
+                 (.host.benchmark_python | startswith($python)) and .passed == true and
+                 (.attempts | length == 1 and all(.[]; .passed == true))' \
+                "published-smoke-$os-$python/install-replay.json" >/dev/null
+            done
           done
           cat "$linux/SHA256SUMS"
           shasum -a 256 "$linux/"*-manifest.json
