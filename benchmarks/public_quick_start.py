@@ -1,4 +1,4 @@
-"""Exercise the actual public install and replay commands printed in the README."""
+"""Exercise the public install and replay commands from the README or participant protocol."""
 
 import argparse
 from hashlib import sha256
@@ -14,11 +14,12 @@ from time import perf_counter_ns
 from .onboarding import GitHubWheel, canonical, check_demo, check_demo_replay, child_environment
 
 
-def _commands(readme, wheel):
-    section = readme.decode("utf-8").split("## Quick start\n", 1)[1].split("\n## ", 1)[0]
+def _commands(document, wheel, *, study_protocol=False):
+    heading = "Participant commands" if study_protocol else "Quick start"
+    section = document.decode("utf-8").split(f"## {heading}\n", 1)[1].split("\n## ", 1)[0]
     blocks = re.findall(r"^\x60{3}sh\n(.*?)^\x60{3}$", section, re.MULTILINE | re.DOTALL)
     if len(blocks) < 2 or f"{wheel.url}#sha256={wheel.digest}" not in blocks[0] or blocks[1].count("RUN_ID") != 1:
-        raise ValueError("the README quick start does not match the approved public wheel and replay procedure")
+        raise ValueError("the documented commands do not match the approved public wheel and replay procedure")
     return blocks[0], blocks[1]
 
 
@@ -29,8 +30,9 @@ def _run(command, directory, environment):
     return result.stdout, (perf_counter_ns() - started) / 1e6
 
 
-def exercise(readme, wheel):
-    install_command, replay_command = _commands(readme, wheel)
+def exercise(document, wheel, *, study_protocol=False):
+    install_command, replay_command = _commands(document, wheel, study_protocol=study_protocol)
+    captured = {}
     with TemporaryDirectory(prefix="verify-anything-readme-") as work:
         directory = Path(work).resolve()
         environment = child_environment(directory)
@@ -62,27 +64,44 @@ def exercise(readme, wheel):
         ], cwd=directory, env=environment, timeout=30)
         direct = json.loads(provenance)
         if direct["url"] != wheel.url or direct["archive_info"]["hashes"]["sha256"] != wheel.digest:
-            raise ValueError("the README did not install the approved public wheel")
+            raise ValueError("the commands did not install the approved public wheel")
+        if study_protocol:
+            install_report = directory / "install.json"
+            wheel.check_install_report(install_report)
+            replay_report = (directory / "replay.json").read_bytes()
+            if replay_report != output:
+                raise ValueError("captured replay differs from the displayed result")
+            captured = {
+                "install_report_sha256": sha256(install_report.read_bytes()).hexdigest(),
+                "replay_output_sha256": sha256(replay_report).hexdigest(),
+            }
+    document_pin = "protocol_sha256" if study_protocol else "readme_sha256"
     return {
-        "schema_version": 1, "scope": "automated-readme-quick-start", "passed": True,
-        "readme_sha256": sha256(readme).hexdigest(), "wheel": wheel.describe(),
+        "schema_version": 1,
+        "scope": "automated-participant-protocol" if study_protocol else "automated-readme-quick-start",
+        "passed": True, document_pin: sha256(document).hexdigest(), "wheel": wheel.describe(),
         "host": {"system": platform.system(), "machine": platform.machine(), "python": platform.python_version()},
         "install_and_demo_ms": install_ms, "accepted_replay_ms": replay_ms,
         "accepted_run_id": accepted["run_id"],
         "existing_environment_preserved": True,
+        **captured,
     }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--readme", type=Path, required=True)
+    documents = parser.add_mutually_exclusive_group(required=True)
+    documents.add_argument("--readme", type=Path)
+    documents.add_argument("--study-protocol", type=Path)
     parser.add_argument("--repository", required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--wheel-sha256", required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     try:
-        report = exercise(args.readme.read_bytes(), GitHubWheel(args.repository, args.version, args.wheel_sha256))
+        document = args.study_protocol or args.readme
+        report = exercise(document.read_bytes(), GitHubWheel(args.repository, args.version, args.wheel_sha256),
+                          study_protocol=args.study_protocol is not None)
         with args.out.open("xb") as handle:
             handle.write(canonical(report) + b"\n")
     except subprocess.CalledProcessError as error:

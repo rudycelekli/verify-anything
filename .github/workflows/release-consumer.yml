@@ -16,7 +16,7 @@ on:
         required: true
         type: string
       check_readme:
-        description: Exercise the current README quick start (disable for older releases)
+        description: Exercise the current quick start and participant protocol (disable for older releases)
         default: true
         type: boolean
 
@@ -109,7 +109,7 @@ jobs:
             printf '%s\n' "$RELEASE_TAG" > "$results/release-tag.txt"
           fi
           exit "$status"
-      - name: Run the literal public README commands
+      - name: Run the public quick start and participant protocol
         if: inputs.check_readme
         shell: bash
         run: |
@@ -117,6 +117,9 @@ jobs:
           python -m benchmarks.public_quick_start --readme README.md --repository "$GITHUB_REPOSITORY" \
             --version "${RELEASE_TAG#v}" --wheel-sha256 "$WHEEL_SHA" \
             --out "$RUNNER_TEMP/release-results/readme-quick-start.json"
+          python -m benchmarks.public_quick_start --study-protocol docs/FIRST_USE_PROTOCOL.md \
+            --repository "$GITHUB_REPOSITORY" --version "${RELEASE_TAG#v}" --wheel-sha256 "$WHEEL_SHA" \
+            --out "$RUNNER_TEMP/release-results/participant-protocol.json"
       - name: Retain published-release evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -229,6 +232,14 @@ jobs:
               (.[0].readme_sha256 == .[1].readme_sha256) and
               (map(.host.system) | sort == ["Darwin", "Linux"])
             ' "$linux/readme-quick-start.json" "$macos/readme-quick-start.json" >/dev/null
+            jq -se --arg sha "$WHEEL_SHA" '
+              length == 2 and all(.[]; .passed and .existing_environment_preserved and .wheel.sha256 == $sha and
+                .scope == "automated-participant-protocol" and
+                (.install_report_sha256 | test("^[0-9a-f]{64}$")) and
+                (.replay_output_sha256 | test("^[0-9a-f]{64}$"))) and
+              (.[0].protocol_sha256 == .[1].protocol_sha256) and
+              (map(.host.system) | sort == ["Darwin", "Linux"])
+            ' "$linux/participant-protocol.json" "$macos/participant-protocol.json" >/dev/null
           fi
           version=${RELEASE_TAG#v}
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/verify_anything-$version-py3-none-any.whl"

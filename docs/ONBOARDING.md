@@ -81,7 +81,7 @@ For the public GitHub route, use the exact release URL from the quick start with
 
 Record the architecture of the Python interpreter the participant will use. Before the timed attempt, the observer can run `python -c "import platform; print(platform.machine())"` with that interpreter. Use `x86_64` for Intel and AMD 64-bit Python and `arm64` for 64-bit ARM Python, including interpreters that report `aarch64`. On an Apple silicon Mac, an Intel Python running under Rosetta belongs in the `x86_64` group.
 
-With the pinned wheel installed, save the exact instructions to be shown to participants and the observer procedure in `protocol.md`. Freeze before any attempt and log the returned plan hash in the observer's study record. The freeze command validates the wheel and roster, pins the protocol bytes, and records the UTC freeze time in a new plan.
+With the pinned wheel installed, save the exact instructions to be shown to participants and the observer procedure in `protocol.md`. For the public alpha 8 plan, copy the tested protocol to that file and use its commands as written. For other release pins or delivery routes, adapt the instructions before freezing. Freeze before any attempt and log the returned plan hash in the observer's study record. The freeze command validates the wheel and roster, pins the protocol bytes, and records the UTC freeze time in a new plan. [Tested participant protocol](FIRST_USE_PROTOCOL.md)
 
 ```sh
 plan_sha=$(python -m benchmarks.onboarding_study --root "$study_root" \
