@@ -2,8 +2,9 @@
 
 import argparse
 from collections import Counter
+from contextlib import contextmanager
 from datetime import datetime
-from fcntl import LOCK_EX, LOCK_NB, flock
+from fcntl import LOCK_EX, LOCK_NB, LOCK_SH, flock
 from math import ceil, isfinite
 import os
 from pathlib import Path
@@ -181,6 +182,29 @@ def _read_enrollment_head(head):
     return current
 
 
+def _study_output(root, name):
+    destination = private_path(root, name)
+    require(not destination.relative_to(root).parts[0].startswith(".enrollment-"),
+            "study output must be outside enrollment state directories")
+    return destination
+
+
+@contextmanager
+def _enrollment_lock(root, genesis_sha, mode):
+    state = private_path(root, f".enrollment-{genesis_sha}")
+    state.mkdir(mode=0o700, exist_ok=True)
+    private_root(state)
+    lock = os.open(private_path(state, "enrollment.lock"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    try:
+        try:
+            flock(lock, mode | LOCK_NB)
+        except BlockingIOError:
+            require(False, "another enrollment update or study publication is in progress")
+        yield state
+    finally:
+        os.close(lock)
+
+
 def extend_plan(root, *, plan, plan_sha, additions, out):
     study, _, frozen_at, _, genesis_sha = _load_study(root, plan, plan_sha)
     require(genesis_sha is not None and frozen_at is not None,
@@ -190,18 +214,8 @@ def extend_plan(root, *, plan, plan_sha, additions, out):
     previous = {"path": plan, "sha256": plan_sha}
     extension = study | {"roster": study["roster"] + new, "parent_plan": previous}
     extension.pop("frozen_at")
-    destination = private_path(root, out)
-    require(not destination.relative_to(root).parts[0].startswith(".enrollment-"),
-            "enrollment plan output must be outside enrollment state directories")
-    state = private_path(root, f".enrollment-{genesis_sha}")
-    state.mkdir(mode=0o700, exist_ok=True)
-    private_root(state)
-    lock = os.open(private_path(state, "enrollment.lock"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
-    try:
-        try:
-            flock(lock, LOCK_EX | LOCK_NB)
-        except BlockingIOError:
-            require(False, "another enrollment update is in progress")
+    destination = _study_output(root, out)
+    with _enrollment_lock(root, genesis_sha, LOCK_EX) as state:
         head = private_path(state, "head.json")
         current = _read_enrollment_head(head)
         if current is not None:
@@ -224,8 +238,6 @@ def extend_plan(root, *, plan, plan_sha, additions, out):
         replace_document(head, {"path": out, "sha256": pin})
         sync_directory(root)
         return pin
-    finally:
-        os.close(lock)
 
 
 def _observations(raw, roster):
@@ -321,10 +333,13 @@ def _capture_draft(root, payload, roster):
 
 
 def capture_observations(root, *, plan, plan_sha, draft, out):
-    study, roster, _, _, _ = _load_study(root, plan, plan_sha)
+    study, roster, _, _, genesis_sha = _load_study(root, plan, plan_sha)
     require("frozen_at" in study, "observation capture requires a frozen study plan")
+    _require_current_head(root, genesis_sha, plan, plan_sha)
     captured = _capture_draft(root, read_bytes(private_path(root, draft)), roster)
-    return write_document(private_path(root, out), list(captured.values()))
+    destination = _study_output(root, out)
+    with _current_plan_write(root, genesis_sha, plan, plan_sha):
+        return write_document(destination, list(captured.values()))
 
 
 def _installation_matches(root, platform, architecture, row, study, *, path=None):
@@ -496,6 +511,16 @@ def _require_current_head(root, genesis_sha, plan, plan_sha):
             "rolling enrollment plan is stale. Inspect the current head and confirm the separate plan pin")
 
 
+@contextmanager
+def _current_plan_write(root, genesis_sha, plan, plan_sha):
+    if genesis_sha is None:
+        yield
+        return
+    with _enrollment_lock(root, genesis_sha, LOCK_SH):
+        _require_current_head(root, genesis_sha, plan, plan_sha)
+        yield
+
+
 def inspect_plan(root, *, plan, plan_sha):
     study, roster, frozen_at, _, genesis_sha = _load_study(root, plan, plan_sha)
     require(frozen_at is not None, "plan inspection requires a frozen study")
@@ -573,9 +598,9 @@ def prepare_session(root, *, plan, plan_sha, participant, out, observer_log=None
             "participant has a handoff or an unusable handoff path")
     protocol = study["protocol"]
     instructions = _pinned_bytes(root, protocol["path"], protocol["sha256"])
-    destination = private_path(root, out)
-    _require_current_head(root, genesis_sha, plan, plan_sha)
-    write_bytes(destination, instructions)
+    destination = _study_output(root, out)
+    with _current_plan_write(root, genesis_sha, plan, plan_sha):
+        write_bytes(destination, instructions)
     platform, architecture = roster[participant]
     return {
         "schema_version": 1, "study_id": study["study_id"], "classification": study["classification"],
@@ -643,7 +668,14 @@ def _timing_summary(attempts):
 
 
 def evaluate(root, *, plan, plan_sha, observations, observations_sha, scored_at, require_current_head=False):
-    study, roster, frozen_at, enrolled, genesis_sha = _load_study(root, plan, plan_sha)
+    loaded = _load_study(root, plan, plan_sha)
+    return _evaluate_loaded(root, loaded, plan=plan, plan_sha=plan_sha, observations=observations,
+                            observations_sha=observations_sha, scored_at=scored_at,
+                            require_current_head=require_current_head)
+
+
+def _evaluate_loaded(root, loaded, *, plan, plan_sha, observations, observations_sha, scored_at, require_current_head):
+    study, roster, frozen_at, enrolled, genesis_sha = loaded
     observer_recorded = study["classification"] == "observer-recorded"
     delivery_bound = study["schema_version"] >= 2
     timing_bound = study["schema_version"] >= TIMED_STUDY_SCHEMA
@@ -706,9 +738,13 @@ def evaluate(root, *, plan, plan_sha, observations, observations_sha, scored_at,
 
 
 def score(root, *, plan, plan_sha, observations, observations_sha, out):
-    report = evaluate(root, plan=plan, plan_sha=plan_sha, observations=observations,
-                      observations_sha=observations_sha, scored_at=_utc(now()), require_current_head=True)
-    address = write_document(private_path(root, out), report)
+    loaded = _load_study(root, plan, plan_sha)
+    genesis_sha = loaded[-1]
+    _require_current_head(root, genesis_sha, plan, plan_sha)
+    report = _evaluate_loaded(root, loaded, plan=plan, plan_sha=plan_sha, observations=observations,
+                              observations_sha=observations_sha, scored_at=_utc(now()), require_current_head=False)
+    with _current_plan_write(root, genesis_sha, plan, plan_sha):
+        address = write_document(_study_output(root, out), report)
     return {"report_sha256": address, "targets_met": report["targets_met"]}
 
 

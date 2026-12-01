@@ -1,6 +1,7 @@
 """Synthetic tests for frozen cohorts and first-use evidence accounting."""
 
 from datetime import datetime, timedelta, timezone
+from fcntl import LOCK_EX, flock
 from pathlib import Path
 import platform
 from shutil import copytree
@@ -13,10 +14,11 @@ from verify_anything import EvidenceStore, VerifyAnythingError, __version__
 from verify_anything.common import read_json, sha256
 from verify_anything.demo import run_demo
 
-from benchmarks.onboarding_intake import intake
+from benchmarks.onboarding_intake import _stage_bundle, intake
 from benchmarks.onboarding_review import CHECKS, record
 from benchmarks.onboarding_study import (
-    capture_observations, extend_plan, freeze_plan, inspect_plan, inspect_progress, prepare_session, score,
+    _capture_draft, _evaluate_loaded, capture_observations, extend_plan, freeze_plan, inspect_plan,
+    inspect_progress, prepare_session, score,
 )
 from benchmarks.release_studies import write_status
 from benchmarks.reviewer_manifest import write_document
@@ -239,6 +241,83 @@ class OnboardingStudyTests(unittest.TestCase):
                 prepare_session(self.root, **current, participant="other", out="other.md")
             self.assertFalse((self.root / "other.md").exists())
             self.assertFalse((self.root / "repeat.md").exists())
+
+    def test_enrollment_advance_blocks_staged_handoff_and_observation_publication(self):
+        row = {"participant": "fixture", "platform": self.platform, "architecture": self.architecture}
+        write_document(self.root / "draft.json", {
+            "schema_version": 5, "study_id": "parallel-observers", "classification": "synthetic-validation",
+            "delivery_route": "supplied-wheel", "wheel": {"path": "test.whl", "sha256": self.wheel_sha},
+            "enrollment_targets": {"Linux": 30, "macOS": 30}, "roster": [row],
+        })
+        (self.root / "protocol.md").write_bytes(b"Frozen first-use instructions")
+        write_document(self.root / "additional.json", [row | {"participant": "new"}])
+        write_document(self.root / "third.json", [row | {"participant": "later"}])
+        write_document(self.root / "fourth.json", [row | {"participant": "final"}])
+        source = self.root / "handoff"
+        source.mkdir()
+        with patch("benchmarks.onboarding_study.verify_installed_wheel"):
+            pin = freeze_plan(self.root, draft="draft.json", protocol="protocol.md", out="plan.json")
+            original = self.replay_output(self.attempt("fixture"))
+            self.installation("fixture")
+            (self.root / "install-reports/fixture.json").rename(source / "install.json")
+            (self.root / "replay-outputs/fixture.json").rename(source / "replay.json")
+            (self.root / "evidence/fixture").rename(source / "demo-evidence")
+            write_document(self.root / "observer-log.json", [{
+                "participant": "fixture", "status": "completed", "elapsed_seconds": 30, "assisted": False,
+            }])
+            old = {"plan": "plan.json", "plan_sha": pin}
+            latest = {}
+
+            def stage_and_enroll(*args):
+                _stage_bundle(*args)
+                updated = extend_plan(self.root, **old, additions="additional.json", out="updated.json")
+                latest.update(plan="updated.json", plan_sha=updated)
+
+            with patch("benchmarks.onboarding_intake._stage_bundle", side_effect=stage_and_enroll):
+                with self.assertRaisesRegex(VerifyAnythingError, "rolling enrollment plan is stale"):
+                    intake(self.root, **old, participant="fixture", source=source)
+            self.assertFalse((self.root / "intake/fixture").exists())
+            self.assertEqual(list((self.root / "intake").glob(".handoff-*")), [])
+            lock = self.root / f".enrollment-{pin}" / "enrollment.lock"
+            with lock.open("r+b") as busy:
+                flock(busy, LOCK_EX)
+                with self.assertRaisesRegex(VerifyAnythingError, "publication is in progress"):
+                    intake(self.root, **latest, participant="fixture", source=source)
+            self.assertFalse((self.root / "intake/fixture").exists())
+            imported = intake(self.root, **latest, participant="fixture", source=source)
+            self.assertEqual(imported["run_id"], original["run_id"])
+            self.assertEqual(intake(self.root, **latest, participant="fixture"), imported)
+            next_plan = {}
+
+            def capture_and_enroll(*args):
+                observations = _capture_draft(*args)
+                updated = extend_plan(self.root, **latest, additions="third.json", out="third-plan.json")
+                next_plan.update(plan="third-plan.json", plan_sha=updated)
+                return observations
+
+            with patch("benchmarks.onboarding_study._capture_draft", side_effect=capture_and_enroll):
+                with self.assertRaisesRegex(VerifyAnythingError, "rolling enrollment plan is stale"):
+                    capture_observations(self.root, **latest, draft="observer-log.json", out="stale.json")
+            self.assertFalse((self.root / "stale.json").exists())
+            report_sha = capture_observations(self.root, **next_plan, draft="observer-log.json", out="current.json")
+            self.assertEqual(report_sha, sha256((self.root / "current.json").read_bytes()))
+            self.assertEqual(read_json((self.root / "current.json").read_bytes())[0]["run_id"], imported["run_id"])
+            newest_plan = {}
+
+            def score_and_enroll(*args, **kwargs):
+                report = _evaluate_loaded(*args, **kwargs)
+                updated = extend_plan(self.root, **next_plan, additions="fourth.json", out="fourth-plan.json")
+                newest_plan.update(plan="fourth-plan.json", plan_sha=updated)
+                return report
+
+            inputs = {"observations": "current.json", "observations_sha": report_sha}
+            with patch("benchmarks.onboarding_study._evaluate_loaded", side_effect=score_and_enroll):
+                with self.assertRaisesRegex(VerifyAnythingError, "rolling enrollment plan is stale"):
+                    score(self.root, **next_plan, **inputs, out="stale-score.json")
+            self.assertFalse((self.root / "stale-score.json").exists())
+            score(self.root, **newest_plan, **inputs, out="current-score.json")
+            report = read_json((self.root / "current-score.json").read_bytes())
+            self.assertEqual(report["platforms"][self.platform]["attempts_preregistered"], 4)
 
     def test_rolling_enrollment_preserves_attempt_windows_and_checks_parent_history(self):
         draft = {

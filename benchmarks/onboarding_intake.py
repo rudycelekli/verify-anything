@@ -12,8 +12,8 @@ from verify_anything.common import canonical_json, digest, read_json, sha256, to
 from verify_anything.demo import _demo_contract
 
 from .onboarding_study import (
-    _installation_matches, _load_study, _participant_files, _receipt_identity_matches,
-    _receipt_in_attempt_window, _verified_replay_window,
+    _current_plan_write, _installation_matches, _load_study, _participant_files, _receipt_identity_matches,
+    _receipt_in_attempt_window, _require_current_head, _verified_replay_window,
 )
 from .reviewer_manifest import private_path, private_root, read_bytes, require, sync_directory, write_bytes
 
@@ -66,9 +66,10 @@ def _validate_handoff(source, *, store, study, platform, architecture, participa
 
 
 def intake(root, *, plan, plan_sha, participant, source=None):
-    study, roster, frozen_at, enrolled, _ = _load_study(root, plan, plan_sha)
+    study, roster, frozen_at, enrolled, genesis_sha = _load_study(root, plan, plan_sha)
     require(frozen_at is not None and token(participant) and participant in roster,
             "handoff needs a participant on the frozen roster")
+    _require_current_head(root, genesis_sha, plan, plan_sha)
     platform, architecture = roster[participant]
     attempt_start = frozen_at if enrolled is None else enrolled[participant]
 
@@ -110,10 +111,15 @@ def intake(root, *, plan, plan_sha, participant, source=None):
                 write_bytes(staged / "replay.json", output)
                 _stage_bundle(staged, run_id, document, replay)
                 sync_directory(staged)
-                _require_current_handoff(store, run_id)
-                os.rename(staged, destination)
+                with _current_plan_write(root, genesis_sha, plan, plan_sha):
+                    _require_current_handoff(store, run_id)
+                    os.rename(staged, destination)
+                    sync_directory(directory)
+                    sync_directory(root)
+                return pins
         else:
             _require_current_handoff(store, run_id)
+        _require_current_head(root, genesis_sha, plan, plan_sha)
         sync_directory(directory)
         sync_directory(root)
         return pins
