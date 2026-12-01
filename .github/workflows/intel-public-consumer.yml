@@ -14,7 +14,7 @@ jobs:
     env:
       RELEASE: "0.1.0a8"
       WHEEL_SHA: fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24
-      SOURCE_SHA: 6732b998ef41f6a5d1220c5a04e0f5b1288965d7d7676cdb
+      SOURCE_SHA: 6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
@@ -32,6 +32,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          [[ "$WHEEL_SHA" =~ ^[0-9a-f]{64}$ && "$SOURCE_SHA" =~ ^[0-9a-f]{64}$ ]]
           wheel="verify_anything-$RELEASE-py3-none-any.whl"
           source="verify_anything-$RELEASE.tar.gz"
           log="$RUNNER_TEMP/public-download.log"

@@ -16,7 +16,7 @@ bash .github/scripts/install-intel-extras.sh \
   "$downloads/verify_anything-0.1.0a8-py3-none-any.whl" \
   fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24 \
   "$downloads/verify_anything-0.1.0a8.tar.gz" \
-  6732b998ef41f6a5d1220c5a04e0f5b1288965d7d7676cdb \
+  6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb \
   intel-extras
 . intel-extras/venv/bin/activate
 verify-anything demo --evidence-dir demo-evidence
