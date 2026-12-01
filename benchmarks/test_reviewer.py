@@ -15,6 +15,7 @@ from benchmarks.operator_packet import seal_report, stage_packet, verify_packet
 from benchmarks.protected_comparison import BASELINES, compare, prepare_plan
 from benchmarks.reviewer import run_cases, score
 from benchmarks.reviewer_manifest import freeze, load_frozen, private_root, write_document
+from benchmarks.reviewer_repeatability import repeat
 from benchmarks.run import write_tree
 
 
@@ -89,6 +90,32 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_repeatability_keeps_stable_wrong_verdict_separate_from_label_agreement(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root, false_accept=True)
+            manifest_sha = freeze(root, "draft.json", "manifest.json")
+            panel_sha = write_document(root / "panel.json", {
+                "schema_version": 1, "manifest_sha256": manifest_sha, "case_ids": ["negative", "unknown"],
+            })
+            options = dict(manifest_path="manifest.json", manifest_sha=manifest_sha, panel_path="panel.json",
+                           evidence_path="repeat-evidence", output="repeat.json")
+            with self.assertRaisesRegex(VerifyAnythingError, "panel SHA-256 differs"):
+                repeat(root, panel_sha="0" * 64, **options)
+            self.assertFalse((root / "repeat-evidence").exists())
+            outcome = repeat(root, panel_sha=panel_sha, **options)
+            payload = (root / "repeat.json").read_bytes()
+            report = read_json(payload)
+            self.assertEqual(outcome["report_sha256"], sha256(payload))
+            self.assertEqual(report["verified_executions"], 20)
+            self.assertEqual(report["stable_cases"], 2)
+            self.assertEqual(report["cases_matching_label_on_every_repetition"], 1)
+            self.assertFalse(outcome["repeatability_target_met"])
+            observations = [row for case in report["cases"] for row in case["observations"]]
+            self.assertEqual(len({row["evidence_sha256"] for row in observations}), 20)
+            evidence = EvidenceStore(root / "repeat-evidence")
+            self.assertEqual(evidence.replay(observations[0]["evidence_sha256"]).verdict.value, "ACCEPTED")
+
     def test_operator_packet_copies_only_pinned_inputs_without_private_case_paths(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)

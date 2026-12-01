@@ -30,14 +30,7 @@ def _assert_receipt_binding(result: dict, case: dict) -> None:
     )
 
 
-def run_cases(
-    root: Path, manifest_path: str, manifest_sha: str, evidence_path: str, index_path: str,
-) -> str:
-    manifest = load_frozen(root, manifest_path, manifest_sha)
-    destination = private_path(root, index_path)
-    store_path = private_path(root, evidence_path)
-    require(not destination.exists(), "receipt index must use a new file")
-    require(not destination.is_relative_to(store_path), "receipt index must be separate from its evidence store")
+def _prepare_cases(root, manifest):
     cases = []
     protected = manifest["classification"] == "reviewer-held"
     # Complete preflight before creating any run artifacts.
@@ -46,14 +39,28 @@ def run_cases(
         if protected:
             exclude_development(case, contract)
         cases.append((case, contract, paths))
+    return cases
 
+
+def _record_case(store, case, contract, paths):
+    result = verify(contract, before=paths["before"], after=paths["after"])
+    _assert_receipt_binding(result.to_dict(), case)
+    return store.write(result)
+
+
+def run_cases(
+    root: Path, manifest_path: str, manifest_sha: str, evidence_path: str, index_path: str,
+) -> str:
+    manifest = load_frozen(root, manifest_path, manifest_sha)
+    destination = private_path(root, index_path)
+    store_path = private_path(root, evidence_path)
+    require(not destination.exists(), "receipt index must use a new file")
+    require(not destination.is_relative_to(store_path), "receipt index must be separate from its evidence store")
+    cases = _prepare_cases(root, manifest)
     store_path.mkdir(mode=0o700)
     store = EvidenceStore(store_path)
-    receipts = []
-    for case, contract, paths in cases:
-        result = verify(contract, before=paths["before"], after=paths["after"])
-        _assert_receipt_binding(result.to_dict(), case)
-        receipts.append({"id": case["id"], "evidence_sha256": store.write(result)})
+    receipts = [{"id": case["id"], "evidence_sha256": _record_case(store, case, contract, paths)}
+                for case, contract, paths in cases]
     index = {
         "schema_version": SCHEMA, "manifest_sha256": manifest_sha, "cases": receipts,
     }

@@ -78,6 +78,19 @@ For standalone scoring, transfer the whole evidence store, including its revocat
 
 The scorer returns 0 when the preregistered thresholds are met, 1 when any gate fails or cannot be evaluated, and 2 when intake or replay fails. A qualified local exercise has a verified case set and report. Every report leaves `release_qualified` false pending independent adjudication, representative competitor baselines, security and reproducibility checks, and release approval.
 
+### Measure protected repeatability
+
+For V-05, select 30 representative case IDs from the frozen suite before the first run. Record why the panel covers the approved task and risk distributions, including deliberately unverifiable cases. Save a private `panel.json` with `schema_version` set to 1, `manifest_sha256`, and a `case_ids` array. Log its SHA-256 separately before evaluating the panel.
+
+```sh
+python -m benchmarks.reviewer_repeatability --root "$review_root" \
+  --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+  --panel panel.json --panel-sha256 "$panel_sha" \
+  --evidence repeat-evidence --out repeat-report.json
+```
+
+The runner observes each case ten times and replays all 300 receipts. It records the exact wheel, environment, execution and evidence identities, durations, and verdicts. Keep the report and evidence store together for independent inspection. The report counts stable verdicts and verdicts that match the reviewer label separately. The command exits 0 when all 30 cases are stable, 1 when a completed panel misses the repeatability target, and 2 when intake or replay fails. Synthetic validation can use a smaller panel. Repeat executions measure stability on the selected panel and contribute zero additional independent cases to the accuracy analysis.
+
 ## Compare independent baselines
 
 Before comparisons run, prepare `methods.json` with exactly three keys: `task_tests`, `independent_reference`, and `model_judge`. Each value contains `implementation_sha256` and `protocol_sha256`. Pin the source, executable or model identity and the instructions that control its inputs, execution settings, and decisions. Log the plan's returned hash before giving the authorized operators their inputs.
