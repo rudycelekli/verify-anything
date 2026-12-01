@@ -8,7 +8,7 @@ import sys
 from verify_anything import EvidenceStore, VerifyAnythingError
 from verify_anything.common import canonical_json, digest, fields, sha256, token
 
-from .reviewer import PANEL_GATES, _check_receipt, _load_index
+from .reviewer import PANEL_GATES, _check_receipt, _load_index, _require_unrevoked_receipts
 from .reviewer_manifest import LABELS, load_frozen, private_path, private_root, require, write_document
 
 
@@ -136,6 +136,8 @@ def build_reproduction(root, *, manifest, manifest_sha, primary, reproduction):
     distinct_environments = all(len(found) == 1 for found in environments) and environments[0] != environments[1]
     status = technical_status(manifest["classification"], first_panels, distinct_environments,
                               not (summary["disagreement_case_ids"] or summary["replay_disagreement_case_ids"]))
+    for path, index in zip(stores, (first_index, second_index), strict=True):
+        _require_unrevoked_receipts(EvidenceStore(path), index.values())
     return {
         "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
         "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "case_count": len(observations),

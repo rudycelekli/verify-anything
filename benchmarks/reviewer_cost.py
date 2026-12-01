@@ -9,7 +9,7 @@ import sys
 from verify_anything import EvidenceStore, VerifyAnythingError
 from verify_anything.common import digest, fields, read_json, sha256
 
-from .reviewer import METHOD, _load_index, _replay_rows
+from .reviewer import METHOD, _load_index, _replay_rows, _require_unrevoked_receipts
 from .reviewer_manifest import LABELS, load_frozen, private_path, private_root, read_bytes, require, write_document
 
 
@@ -141,6 +141,7 @@ def build_cost_report(root, *, manifest, manifest_sha, index_path, index_sha, ev
         observations.append(observation)
 
     statistics = cost_statistics(observations)
+    _require_unrevoked_receipts(store, (row["evidence_sha256"] for row in observations))
     return {
         "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
         "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "receipt_index_sha256": index_sha,

@@ -7,7 +7,7 @@ import sys
 from verify_anything import EvidenceStore, VerifyAnythingError
 from verify_anything.common import canonical_json, digest, fields, read_json, sha256, token
 
-from .reviewer import METHOD, _prepare_cases, _record_case, _replay_rows
+from .reviewer import METHOD, _prepare_cases, _record_case, _replay_rows, _require_unrevoked_receipts
 from .reviewer_manifest import LABELS, load_frozen, private_path, private_root, read_bytes, require, write_document
 
 
@@ -120,6 +120,7 @@ def _report_from_receipts(panel, manifest_sha, panel_sha, store, indexes):
             "expected": case["expected"], "stable": len(verdicts) == 1,
             "matched_label": verdicts == {case["expected"]}, "observations": observations,
         })
+    _require_unrevoked_receipts(store, (row["evidence_sha256"] for case in cases for row in case["observations"]))
     return {
         "schema_version": 1, "classification": panel["classification"], "manifest_sha256": manifest_sha,
         "wheel_sha256": panel.get("wheel", {}).get("sha256"), "panel_sha256": panel_sha,

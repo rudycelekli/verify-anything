@@ -279,6 +279,13 @@ def _replay_rows(manifest: dict, index: dict, store: EvidenceStore) -> tuple[lis
     return rows, environments
 
 
+def _require_unrevoked_receipts(store, addresses):
+    require(store.path.is_dir(), "evidence store is missing before the final revocation check")
+    for address in addresses:
+        require(store.revocation(address) is None, "evidence run has been revoked")
+    require(store.path.is_dir(), "evidence store is missing after the final revocation check")
+
+
 def _gate(value, comparison: str, threshold, *, observations=None, detail=None) -> dict:
     passed = False
     if value is not None:
@@ -424,6 +431,7 @@ def build_score(
         report["mutations"] = mutations
     if equivalence:
         report["equivalence"] = equivalence
+    _require_unrevoked_receipts(store, index.values())
     return report
 
 

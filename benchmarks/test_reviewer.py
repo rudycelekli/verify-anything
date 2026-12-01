@@ -20,6 +20,7 @@ from benchmarks.reviewer_cost import cost_statistics, score_cost
 from benchmarks.reviewer_decision import CHECKS as REVIEW_CHECKS, record as record_review
 from benchmarks.reviewer_handoff_cases import handoff_panels
 from benchmarks.reviewer_labels import audit as audit_labels
+from benchmarks.reviewer_labels import build_audit as build_label_audit
 from benchmarks.reviewer_lineage import audit
 from benchmarks.reviewer_manifest import freeze, load_frozen, now, private_root, write_document
 from benchmarks.reviewer_packet import assemble, replay_packet
@@ -695,8 +696,14 @@ class ReviewerKitTests(unittest.TestCase):
                                   output="bad-review.json")
                 ledger.write_bytes(original_ledger)
                 secondary = read_json((root / "other-index.json").read_bytes())["cases"][0]["evidence_sha256"]
-                EvidenceStore(root / "other-evidence").revoke(secondary, "synthetic second-run test")
-                with self.assertRaisesRegex(VerifyAnythingError, "evidence run has been revoked"):
+
+                def withdraw_after_reproduction(*args, **kwargs):
+                    checked = build_label_audit(*args, **kwargs)
+                    EvidenceStore(root / "other-evidence").revoke(secondary, "synthetic late second-run withdrawal")
+                    return checked
+
+                with (patch("benchmarks.reviewer_packet.build_audit", side_effect=withdraw_after_reproduction),
+                      self.assertRaisesRegex(VerifyAnythingError, "evidence run has been revoked")):
                     record_review(root, **arguments, review_path="decision.json", review_sha=review_pin,
                                   output="revoked-reproduction-review.json")
                 self.assertFalse((root / "revoked-reproduction-review.json").exists())
@@ -787,6 +794,19 @@ class ReviewerKitTests(unittest.TestCase):
                 compare_reproduction(root, **options, primary=original,
                                      reproduction=("replica", "changed-index.json", changed_pin, "other-evidence"),
                                      output="different-panels.json")
+
+            def replay_replica_and_withdraw_primary(store, address):
+                outcome = replay(store, address)
+                if address == cases[0]["reproduced_evidence_sha256"]:
+                    EvidenceStore(root / "evidence").revoke(cases[0]["primary_evidence_sha256"],
+                                                           "synthetic withdrawal during secondary replay")
+                return outcome
+
+            with (patch.object(EvidenceStore, "replay", replay_replica_and_withdraw_primary),
+                  self.assertRaisesRegex(VerifyAnythingError, "evidence run has been revoked")):
+                compare_reproduction(root, **options, primary=original, reproduction=replica,
+                                     output="late-withdrawal.json")
+            self.assertFalse((root / "late-withdrawal.json").exists())
             with self.assertRaisesRegex(VerifyAnythingError, "environment summary disagrees"):
                 edited = write_document(root / "edited-reproduction.json", report | {"distinct_environments": False})
                 assemble(root, **options, output="invalid-environments.json",
@@ -1358,6 +1378,25 @@ else:
                 with self.assertRaisesRegex(VerifyAnythingError, message):
                     score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "report.json")
                 self.assertFalse((root / "report.json").exists())
+
+    def test_receipt_withdrawn_after_its_replay_blocks_the_score(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            frozen, index = run_example(root)
+            first, second, *_ = read_json((root / "receipts.json").read_bytes())["cases"]
+            original_replay = EvidenceStore.replay
+
+            def replay_and_withdraw(store, address):
+                result = original_replay(store, address)
+                if address == second["evidence_sha256"]:
+                    store.revoke(first["evidence_sha256"], "synthetic withdrawal after the first receipt replay")
+                return result
+
+            with (patch.object(EvidenceStore, "replay", replay_and_withdraw),
+                  self.assertRaisesRegex(VerifyAnythingError, "evidence run has been revoked")):
+                score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "report.json")
+            self.assertFalse((root / "report.json").exists())
 
     def test_renamed_public_fixture_does_not_qualify_as_reviewer_held(self):
         with TemporaryDirectory() as temporary:

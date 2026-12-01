@@ -5,10 +5,13 @@ from math import isclose, isfinite
 from pathlib import Path
 import sys
 
+from verify_anything import EvidenceStore
 from verify_anything.common import canonical_json, digest, fields, read_json, sha256
 
 from .protected_comparison import BASELINES, COMPARISON_REPORT_SCHEMAS, build_comparison
-from .reviewer import METHOD, PANEL_GATES, PANEL_GATE_SPECS, _gate, build_score, candidate_gate_specs
+from .reviewer import (
+    METHOD, PANEL_GATES, PANEL_GATE_SPECS, _gate, _require_unrevoked_receipts, build_score, candidate_gate_specs,
+)
 from .reviewer_cost import assess_cost_report, bind_cost_plan, build_cost_report
 from .reviewer_labels import build_audit
 from .reviewer_lineage import build_lineage_report
@@ -339,6 +342,19 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(),
     if "labels" in loaded and "comparison" in loaded:
         require(loaded["labels"]["plan_sha256"] == loaded["comparison"].get("plan_sha256"),
                 "label and comparison reports use different blinded plans")
+    if candidate_run is not None:
+        store = EvidenceStore(private_path(root, candidate_run["evidence_path"]))
+        _require_unrevoked_receipts(store, (row["evidence_sha256"] for row in loaded["candidate"]["observations"]))
+    if reproduction_run is not None:
+        store = EvidenceStore(private_path(root, reproduction_run["evidence_path"]))
+        _require_unrevoked_receipts(
+            store, (row["reproduced_evidence_sha256"] for row in loaded[REPRODUCTION_REPORT]["observations"]),
+        )
+    if repeatability_evidence is not None:
+        store = EvidenceStore(private_path(root, repeatability_evidence))
+        _require_unrevoked_receipts(
+            store, (row["evidence_sha256"] for case in loaded["repeatability"]["cases"] for row in case["observations"]),
+        )
     required = (*REPORTS, LABEL_REPORT, REPRODUCTION_REPORT) if manifest["classification"] == "reviewer-held" else REPORTS
     missing = [role for role in required if role not in entries]
     unresolved = {role: entry["status"] for role, entry in entries.items()
