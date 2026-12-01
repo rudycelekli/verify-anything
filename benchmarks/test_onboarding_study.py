@@ -1,5 +1,6 @@
 """Synthetic tests for frozen cohorts and first-use evidence accounting."""
 
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import platform
 from tempfile import TemporaryDirectory
@@ -23,11 +24,13 @@ class OnboardingStudyTests(unittest.TestCase):
         self.wheel_sha = "a" * 64
 
     def attempt(self, participant, *, verdict="ACCEPTED", **overrides):
+        start = datetime.now(timezone.utc).isoformat()
         store = EvidenceStore(self.root / "evidence" / participant)
         demo = run_demo(store=store)
         run_id = next(row["run_id"] for row in demo["cases"] if row["verdict"] == verdict)
         return {"participant": participant, "status": "completed", "assisted": False, "elapsed_seconds": 300,
-                "python": platform.python_version(), "wheel_sha256": self.wheel_sha, "run_id": run_id} | overrides
+                "python": platform.python_version(), "wheel_sha256": self.wheel_sha, "run_id": run_id,
+                "started_at": start} | overrides
 
     def installation(self, participant, environment=None, *, url="file:///tmp/test.whl", direct=True):
         directory = self.root / "install-reports"
@@ -52,9 +55,9 @@ class OnboardingStudyTests(unittest.TestCase):
         directory = self.root / "replay-outputs"
         directory.mkdir(exist_ok=True)
         pin = write_document(directory / f"{participant}.json", store.replay(row["run_id"]).to_dict() | overrides)
-        return row | {"replay_output_sha256": pin}
+        return row | {"replay_output_sha256": pin, "finished_at": datetime.now(timezone.utc).isoformat()}
 
-    def write_plan(self, path, roster, classification, *, version=2, source=None):
+    def write_plan(self, path, roster, classification, *, version=3, source=None):
         wheel = {"path": "test.whl", "sha256": self.wheel_sha}
         if source is not None:
             wheel["public_source"] = source
@@ -66,7 +69,7 @@ class OnboardingStudyTests(unittest.TestCase):
 
     def report(self, roster, rows, *, classification="synthetic-validation", plan_sha=None):
         if plan_sha is None:
-            plan_sha = self.write_plan("plan.json", roster, classification)
+            plan_sha = self.write_plan("plan.json", roster, classification, version=2)
         rows_sha = write_document(self.root / "observations.json", rows)
         with patch("benchmarks.onboarding_study.verify_installed_wheel"):
             score(self.root, plan="plan.json", plan_sha=plan_sha, observations="observations.json",
@@ -161,8 +164,35 @@ class OnboardingStudyTests(unittest.TestCase):
         report = self.report(["legacy"], [row], plan_sha=pin)
         self.assertEqual(report["participant_outcomes"], {"legacy": "success"})
         self.assertFalse(report["delivery_route_binding_required"])
-        with self.assertRaisesRegex(VerifyAnythingError, "schema version 2"):
+        with self.assertRaisesRegex(VerifyAnythingError, "schema version 3"):
             freeze_plan(self.root, draft="plan.json", protocol="protocol.md", out="frozen.json")
+
+    def test_timed_study_bounds_the_demo_and_replay_and_keeps_late_attempts(self):
+        roster = ["on-time", "understated", "started-late", "ended-early", "future", "absent-window"]
+        self.write_plan("draft.json", roster, "observer-recorded")
+        (self.root / "protocol.md").write_text("Record the start and finish on a synchronized clock.\n")
+        moment = datetime.now(timezone.utc)
+        with (
+            patch("benchmarks.onboarding_study.verify_installed_wheel"),
+            patch("benchmarks.onboarding_study.now", return_value=(moment - timedelta(minutes=10)).isoformat()),
+        ):
+            pin = freeze_plan(self.root, draft="draft.json", protocol="protocol.md", out="plan.json")
+        rows = [
+            self.replay_output(self.attempt(name, install_report_sha256=self.installation(name), elapsed_seconds=1))
+            for name in roster
+        ]
+        rows[1]["started_at"] = (moment - timedelta(seconds=301)).isoformat()
+        rows[2]["started_at"] = rows[2]["finished_at"]
+        rows[3]["finished_at"] = rows[3]["started_at"]
+        rows[4]["finished_at"] = (moment + timedelta(hours=1)).isoformat()
+        del rows[5]["finished_at"]
+        report = self.report(roster, rows, plan_sha=pin)
+        self.assertTrue(report["observer_window_required"])
+        self.assertEqual(report["participant_outcomes"], {
+            "on-time": "success", "understated": "late", "started-late": "timing_unverified",
+            "ended-early": "timing_unverified", "future": "timing_unverified", "absent-window": "timing_unverified",
+        })
+        self.assertEqual(report["platforms"][self.platform]["attempts_preregistered"], 6)
 
     def test_replay_output_must_match_recomputed_result_and_appear_in_frozen_study(self):
         roster = ["matched", "changed-checks", "absent"]

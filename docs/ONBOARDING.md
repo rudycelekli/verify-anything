@@ -64,7 +64,7 @@ Create a directory outside Git worktrees owned by the observer and accessible on
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "study_id": "first-use-01",
   "classification": "observer-recorded",
   "delivery_route": "public-download",
@@ -88,6 +88,8 @@ plan_sha=$(python -m benchmarks.onboarding_study --root "$study_root" \
 
 `observations.json` is an array. For every observed attempt, record `participant`, `status` (`completed`, `failed`, or `abandoned`), `elapsed_seconds`, `assisted`, `python`, `wheel_sha256`, and `run_id`. For other rows, use `null` where those last three values were unavailable and include a short `failure_stage` such as `install` or `replay`.
 
+For each completed attempt, also record UTC `started_at` when the participant opens the quick start and UTC `finished_at` after the observer sees the accepted replay. Save timestamps in ISO 8601 format with a UTC offset, such as `2026-12-01T15:00:00.000000Z`. Check that the observer and participant clocks agree before the session. The scorer compares the observer's window with the frozen plan and the timestamps in the demo receipt and replay. It applies the five-minute limit to the longer of the recorded elapsed time and the observed UTC window. An absent or inconsistent window remains in the denominator as `timing_unverified`.
+
 Use a fresh virtual environment with pip 23 or newer for each trial. Add `--report install.json` to the frozen protocol's install command and have the observer confirm the install ran to completion. For a supplied wheel the command is `python -m pip install --report install.json ./WHEEL_FILE.whl`. Keep reports private because pip can record local file paths. Copy each observer's original report into `install-reports/<participant>.json` and enter its exact SHA-256 as `install_report_sha256` in the completed observation. [pip installation report format](https://pip.pypa.io/en/stable/reference/installation-report/)
 
 Include replay capture in the frozen protocol. Have the participant redirect replay output to a fresh file, then display it. Record completion after observing exit code 0 and the accepted result.
@@ -108,4 +110,4 @@ python -m benchmarks.onboarding_study --root "$study_root" \
   --out results.json
 ```
 
-The report keeps every rostered attempt in the platform denominator, including missing observations, unverified installations, and demo receipts dated before the freeze. It checks the protocol digest, install source, and wheel digest against the frozen plan. For an observed frozen study, the participant's captured replay must follow the original demo and agree with the scorer's replay on its source run ID, verdict, checks, and snapshots. Results include a conditional exact 95% interval and per-platform outcome counts. The command exits 0 if both platform targets are met, 1 if either remains unmet, and 2 if the study files cannot be processed. An observed plan needs a schema version 2 freeze before it can meet the targets. Historical plans can still be scored descriptively. The study owner establishes participant independence, actual installation and replay, elapsed time, and observed assistance. Log the plan hash separately before the first attempt and check that the participant and observer clocks agree.
+The report keeps every rostered attempt in the platform denominator, including missing observations, unverified installations, and demo receipts dated before the freeze. It checks the protocol, install source, and wheel digest against the frozen plan. For an observed frozen study, the participant's captured replay must follow the original demo and agree with the scorer's replay on its source run ID, verdict, checks, and snapshots. Results include a conditional exact 95% interval and per-platform outcome counts. The command exits 0 if both platform targets are met, 1 if either remains unmet, and 2 if the study files cannot be processed. Qualification requires a frozen schema version 3 plan. Historical plans can still be scored descriptively. The study owner confirms independence, timing, and observed assistance and logs the plan hash separately before the first attempt.

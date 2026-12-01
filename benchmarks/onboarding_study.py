@@ -22,6 +22,16 @@ from .run import binomial_diagnostic
 PLATFORMS = {"Linux": "Linux", "macOS": "Darwin"}
 DEADLINE_SECONDS = 300
 MINIMUM_ATTEMPTS = 30
+TIMED_STUDY_SCHEMA = 3
+
+
+def _utc(value):
+    if type(value) is not str:
+        raise ValueError("expected a UTC timestamp")
+    instant = datetime.fromisoformat(value)
+    if instant.utcoffset() != timedelta(0):
+        raise ValueError("expected a UTC timestamp")
+    return instant
 
 
 def _wheel_url(url, *, public):
@@ -49,16 +59,16 @@ def _plan(raw, *, frozen=False):
     required = ("schema_version", "study_id", "classification", "delivery_route", "wheel", "roster")
     fields(raw, required + (("frozen_at", "protocol") if frozen else ()))
     version = raw["schema_version"]
-    require(type(version) is int and version in (1, 2), "unsupported study schema")
+    require(type(version) is int and version in (1, 2, TIMED_STUDY_SCHEMA), "unsupported study schema")
     require(token(raw["study_id"]), "invalid study ID")
     require(raw["classification"] in ("synthetic-validation", "observer-recorded"), "invalid study classification")
     require(raw["delivery_route"] in ("public-download", "supplied-wheel"), "invalid cohort delivery route")
     public = raw["delivery_route"] == "public-download"
     wheel = raw["wheel"]
-    fields(wheel, ("path", "sha256") + (("public_source",) if version == 2 and public else ()))
+    fields(wheel, ("path", "sha256") + (("public_source",) if version >= 2 and public else ()))
     require(type(wheel["path"]) is str and wheel["path"].endswith(".whl") and digest(wheel["sha256"]),
             "invalid study wheel pin")
-    if version == 2 and public:
+    if version >= 2 and public:
         source = wheel["public_source"]
         fields(source, ("url", "is_direct"))
         try:
@@ -82,7 +92,8 @@ def freeze_plan(root, *, draft, protocol, out):
     _plan(plan)
     if plan["classification"] == "observer-recorded":
         require_untracked_root(root)
-        require(plan["schema_version"] == 2, "new observed studies require a delivery-bound schema version 2 plan")
+        require(plan["schema_version"] == TIMED_STUDY_SCHEMA,
+                "new observed studies require a timed schema version 3 plan")
     verify_installed_wheel(root, plan["wheel"])
     instructions = read_bytes(private_path(root, protocol))
     require(instructions.strip(), "study protocol must not be empty")
@@ -93,13 +104,10 @@ def freeze_plan(root, *, draft, protocol, out):
 
 
 def _preregistration(root, study):
-    timestamp = study["frozen_at"]
-    require(type(timestamp) is str, "invalid study freeze timestamp")
     try:
-        frozen_at = datetime.fromisoformat(timestamp)
+        frozen_at = _utc(study["frozen_at"])
     except ValueError as error:
-        raise VerifyAnythingError("invalid study freeze timestamp") from error
-    require(frozen_at.utcoffset() == timedelta(0), "study freeze timestamp must be UTC")
+        raise VerifyAnythingError("invalid UTC study freeze timestamp") from error
     protocol = study["protocol"]
     fields(protocol, ("path", "sha256"))
     instructions = _pinned_bytes(root, protocol["path"], protocol["sha256"])
@@ -112,7 +120,7 @@ def _observations(raw, roster):
     observations, used_evidence = {}, set()
     for row in raw:
         fields(row, ("participant", "status", "elapsed_seconds", "assisted", "python", "wheel_sha256", "run_id"),
-               ("failure_stage", "install_report_sha256", "replay_output_sha256"))
+               ("failure_stage", "install_report_sha256", "replay_output_sha256", "started_at", "finished_at"))
         participant = row["participant"]
         require(token(participant) and participant in roster and participant not in observations,
                 "duplicate or unregistered observation participant")
@@ -165,31 +173,47 @@ def _installation_matches(root, platform, row, study):
         return False
 
 
-def _replay_output_matches(root, platform, row, original, replay):
+def _verified_replay_window(root, platform, row, original, replay):
     try:
         output = _read_pinned(root, f"replay-outputs/{row['participant']}.json", row["replay_output_sha256"])
         expected = replay.to_dict()
         provenance = output["provenance"]
         environment = output["environment"]
-        started = datetime.fromisoformat(output["started_at"])
-        finished = datetime.fromisoformat(output["finished_at"])
-        original_finished = datetime.fromisoformat(original["finished_at"])
-        return (
+        started = _utc(output["started_at"])
+        finished = _utc(output["finished_at"])
+        original_finished = _utc(original["finished_at"])
+        if (
             provenance["observer"] == "evidence-replay/v1"
             and provenance["source_run_id"] == row["run_id"]
             and provenance["engine"] == expected["provenance"]["engine"]
             and environment["system"] == PLATFORMS[platform] and environment["python"] == row["python"]
-            and started.utcoffset() == finished.utcoffset() == timedelta(0)
             and original_finished <= started <= finished
             and all(canonical_json(output[key]) == canonical_json(expected[key]) for key in (
                 "contract", "snapshots", "verdict", "checks", "changed_paths", "missing_required_paths", "issues",
             ))
-        )
+        ):
+            return started, finished
     except (KeyError, TypeError, ValueError, OSError):
-        return False
+        pass
+    return None
 
 
-def _outcome(root, platform, row, study, contract_sha, *, observer_recorded, frozen_at):
+def _observed_duration(row, frozen_at, original, replay_window, scored_at):
+    if frozen_at is None or replay_window is None:
+        return None
+    try:
+        started = _utc(row["started_at"])
+        finished = _utc(row["finished_at"])
+        replay_started, replay_finished = replay_window
+        if (frozen_at <= started <= _utc(original["started_at"]) <= replay_started
+                and replay_finished <= finished <= scored_at):
+            return (finished - started).total_seconds()
+    except (KeyError, ValueError):
+        pass
+    return None
+
+
+def _outcome(root, platform, row, study, contract_sha, *, observer_recorded, frozen_at, scored_at):
     if row is None:
         return "missing"
     if row["status"] != "completed":
@@ -220,14 +244,22 @@ def _outcome(root, platform, row, study, contract_sha, *, observer_recorded, fro
         or replay.contract.sha256 != contract_sha or replay.verdict is not Verdict.ACCEPTED
     ):
         return "replay_unverified"
+    replay_window = None
     if "replay_output_sha256" in row:
-        if not _replay_output_matches(root, platform, row, original, replay):
+        replay_window = _verified_replay_window(root, platform, row, original, replay)
+        if replay_window is None:
             return "replay_output_unverified"
     elif observer_recorded and frozen_at is not None:
         return "replay_output_unverified"
+    duration = row["elapsed_seconds"]
+    if study["schema_version"] == TIMED_STUDY_SCHEMA:
+        verified_duration = _observed_duration(row, frozen_at, original, replay_window, scored_at)
+        if verified_duration is None:
+            return "timing_unverified"
+        duration = max(duration, verified_duration)
     if row["assisted"]:
         return "assisted"
-    return "success" if row["elapsed_seconds"] <= DEADLINE_SECONDS else "late"
+    return "success" if duration <= DEADLINE_SECONDS else "late"
 
 
 def score(root, *, plan, plan_sha, observations, observations_sha, out):
@@ -238,16 +270,18 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
     if observer_recorded:
         require_untracked_root(root)
     frozen_at = _preregistration(root, study) if frozen else None
-    delivery_bound = study["schema_version"] == 2
-    eligible_for_targets = not observer_recorded or (frozen and delivery_bound)
+    delivery_bound = study["schema_version"] >= 2
+    timing_bound = study["schema_version"] == TIMED_STUDY_SCHEMA
+    eligible_for_targets = not observer_recorded or (frozen and timing_bound)
     rows = _observations(_read_pinned(root, observations, observations_sha), roster)
     verify_installed_wheel(root, study["wheel"])
     destination = private_path(root, out)
     contract_sha = _demo_contract().sha256
     wheel_sha = study["wheel"]["sha256"]
+    scored_at = _utc(now())
     outcomes = {
         participant: _outcome(root, platform, rows.get(participant), study, contract_sha,
-                              observer_recorded=observer_recorded, frozen_at=frozen_at)
+                              observer_recorded=observer_recorded, frozen_at=frozen_at, scored_at=scored_at)
         for participant, platform in roster.items()
     }
     results = {}
@@ -271,6 +305,8 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
         "schema_version": 1, "study_id": study["study_id"], "classification": study["classification"],
         "delivery_route": study["delivery_route"], "wheel_sha256": wheel_sha,
         "delivery_route_binding_required": delivery_bound,
+        "observer_window_required": timing_bound,
+        "scored_at": scored_at.isoformat(),
         "plan_sha256": plan_sha, "observations_sha256": observations_sha,
         "plan_frozen_at": study.get("frozen_at"), "protocol_sha256": study["protocol"]["sha256"] if frozen else None,
         "platforms": results, "participant_outcomes": outcomes,
