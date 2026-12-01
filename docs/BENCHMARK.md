@@ -43,6 +43,8 @@ The published-alpha workflow also runs the literal README install and replay com
 
 Set `compare_readme` on an alpha 8 reproduction run to compare the automatic replay with the previous README at `00c5cda`. Each runner executes eight pairs in alternating order, with a fresh environment and the same exact published wheel on every trial. The `readme-comparison.json` artifact retains all trials, README hashes and paired median differences. Automated timing excludes the time a participant would spend finding and copying a run ID. [Published-alpha workflow](../.github/workflows/release-consumer.yml)
 
+All 32 automated trials reached an accepted replay. Automatic run ID selection added a median **19 ms per pair on Linux** and **40 ms per pair on macOS** to the replay step. Median installation and demo time was around 2.9 s on Linux and 2.6 s on macOS for both versions. [Paired trial results](https://github.com/rudycelekli/verify-anything/actions/runs/46655244191) · [Pinned evidence summary](release-evidence/0.1.0a8.json)
+
 | Manifest | SHA-256 |
 | --- | --- |
 | Development | `efe969584bc010d98cba73a126552cd922878c8991fc5fc51b4594a0b8fc504f` |

@@ -361,6 +361,65 @@
     "verification_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46623950786",
     "verification_workflow_revision": "807b6eaa8331257b5a8a3e97e453bd7827c75e98"
   },
+  "paired_public_quick_start": {
+    "baseline_readme_revision": "00c5cda43b6a236adcffe74ac99a82f715c65e1e",
+    "candidate_readme_revision": "ceb81ce1f558a8dcf120d6bca0e71f155ef9d8ae",
+    "hosts": [
+      {
+        "host": {
+          "machine": "arm64",
+          "python": "3.12.10",
+          "system": "Darwin"
+        },
+        "median_ms": {
+          "accepted_replay_ms": {
+            "baseline": 93.01316650000001,
+            "candidate": 131.04539599999998
+          },
+          "install_and_demo_ms": {
+            "baseline": 2553.6534165,
+            "candidate": 2562.2278125000003
+          }
+        },
+        "paired_median_candidate_minus_baseline_ms": {
+          "accepted_replay_ms": 39.93827050000001,
+          "install_and_demo_ms": -53.20604150000008
+        },
+        "pairs": 8,
+        "source_report_sha256": "8b3bfad62ab07d9811a3269ce159273189c98596be0da533287f329ed52b7ff5"
+      },
+      {
+        "host": {
+          "machine": "x86_64",
+          "python": "3.12.16",
+          "system": "Linux"
+        },
+        "median_ms": {
+          "accepted_replay_ms": {
+            "baseline": 77.851539,
+            "candidate": 96.588993
+          },
+          "install_and_demo_ms": {
+            "baseline": 2888.6159559999996,
+            "candidate": 2905.4048515
+          }
+        },
+        "paired_median_candidate_minus_baseline_ms": {
+          "accepted_replay_ms": 18.959915000000002,
+          "install_and_demo_ms": 8.53214550000007
+        },
+        "pairs": 8,
+        "source_report_sha256": "3b60bd2117a0ab2387162c95243dd37cc17f91df85653ec42d1509a8d8c8b560"
+      }
+    ],
+    "readme_sha256": {
+      "baseline": "62296388dfb42aba532e7a468b779cc37e46d70d5801071fa3c082bcdbb15e4d",
+      "candidate": "e6c30a0e61ed5e17386e56e91366d5c8dd6f190a66a07fec6b72dc4ae5f7585f"
+    },
+    "scope": "automated timings, excluding any participant time to copy an ID",
+    "verification_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46655244191",
+    "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+  },
   "protected_outcomes_measured": false,
   "published_files_sha256": {
     "verify_anything-0.1.0a8-py3-none-any.whl": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
