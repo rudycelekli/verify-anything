@@ -1,0 +1,80 @@
+{
+  "hosted_source_builds": {
+    "test (macos-15, 3.11)": {
+      "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46731241398/job/142942856773",
+      "passed_checks": [
+        "test_protected_role_check_rejects_declared_panel_adjudicator_conflicts",
+        "test_protected_packet_requires_blind_labels_and_exposes_baseline_without_verdicts"
+      ],
+      "tested_installed_wheel": true
+    },
+    "test (macos-15, 3.12)": {
+      "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46731241398/job/142942856609",
+      "passed_checks": [
+        "test_protected_role_check_rejects_declared_panel_adjudicator_conflicts",
+        "test_protected_packet_requires_blind_labels_and_exposes_baseline_without_verdicts"
+      ],
+      "tested_installed_wheel": true
+    },
+    "test (macos-15, 3.13)": {
+      "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46731241398/job/142942856815",
+      "passed_checks": [
+        "test_protected_role_check_rejects_declared_panel_adjudicator_conflicts",
+        "test_protected_packet_requires_blind_labels_and_exposes_baseline_without_verdicts"
+      ],
+      "tested_installed_wheel": true
+    },
+    "test (macos-15, 3.14)": {
+      "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46731241398/job/142942856708",
+      "passed_checks": [
+        "test_protected_role_check_rejects_declared_panel_adjudicator_conflicts",
+        "test_protected_packet_requires_blind_labels_and_exposes_baseline_without_verdicts"
+      ],
+      "tested_installed_wheel": true
+    },
+    "test (ubuntu-24.04, 3.11)": {
+      "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46731241398/job/142942856345",
+      "passed_checks": [
+        "test_protected_role_check_rejects_declared_panel_adjudicator_conflicts",
+        "test_protected_packet_requires_blind_labels_and_exposes_baseline_without_verdicts"
+      ],
+      "tested_installed_wheel": true
+    },
+    "test (ubuntu-24.04, 3.12)": {
+      "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46731241398/job/142942856617",
+      "passed_checks": [
+        "test_protected_role_check_rejects_declared_panel_adjudicator_conflicts",
+        "test_protected_packet_requires_blind_labels_and_exposes_baseline_without_verdicts"
+      ],
+      "tested_installed_wheel": true
+    },
+    "test (ubuntu-24.04, 3.13)": {
+      "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46731241398/job/142942856539",
+      "passed_checks": [
+        "test_protected_role_check_rejects_declared_panel_adjudicator_conflicts",
+        "test_protected_packet_requires_blind_labels_and_exposes_baseline_without_verdicts"
+      ],
+      "tested_installed_wheel": true
+    },
+    "test (ubuntu-24.04, 3.14)": {
+      "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46731241398/job/142942856520",
+      "passed_checks": [
+        "test_protected_role_check_rejects_declared_panel_adjudicator_conflicts",
+        "test_protected_packet_requires_blind_labels_and_exposes_baseline_without_verdicts"
+      ],
+      "tested_installed_wheel": true
+    }
+  },
+  "independent_evaluation_performed": false,
+  "local_installed_ci_candidate": {
+    "distribution_sha256": {
+      "verify_anything-0.1.0a9-py3-none-any.whl": "c4dcca5fdd57ce3528041b842507790b31667dffddfb96bbe4061e9e844e2edb",
+      "verify_anything-0.1.0a9.tar.gz": "27000f5f1ba2d4016319e25026b3464f1562b048123f46d6071b19b68d1f191f"
+    },
+    "tests_passed": 2
+  },
+  "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46731241398",
+  "schema_version": 1,
+  "scope": "Synthetic tests of declared role conflicts at protected decision time",
+  "source_revision": "3e6d7161ae3489c653c146ff6baa0eb5f05c6c8d"
+}

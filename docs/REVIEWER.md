@@ -365,6 +365,8 @@ python -m benchmarks.reviewer_decision --root "$review_root" --manifest manifest
 
 The command reloads the pinned reports and plans and rebuilds the packet summary. Acceptance requires a complete reviewer-held packet using `mvp` or `research-v1`, no unresolved reports, and all five checks affirmed. It checks that blind label reviewers, the reproduction operator, and panel adjudicators each use identifiers distinct from the declared producer and implementation owner. The check ignores case. A recorded acceptance returns 0, a recorded rejection or deferral returns 1, and invalid input returns 2. This record binds the declared decision to the evaluated wheel and reports. Verify the identity and independence of the people behind those identifiers and obtain release authorization separately.
 
+All eight hosted Linux and macOS Python configurations passed the synthetic role-conflict regressions. A separate local verification ran the same regressions against the exact alpha 9 CI wheel. The reproduction control replayed the packet and refused the conflicting acceptance before writing a decision record. [Pinned test results](release-evidence/0.1.0a9-protected-roles-3e6d716.json)
+
 ## Synthetic validation
 
 The following commands generate the same three synthetic cases used by the integration tests. They create a separate validation suite with no independent reviewer or protected cases.
