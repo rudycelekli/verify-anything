@@ -1,0 +1,56 @@
+{
+  "automated_summary": {
+    "artifact_archive_sha256": "3d9a28bcfc199ba1c84c34c6d0df5913b40b90d24ae8f817ae097ff7de085e3f",
+    "artifact_id": 15514911035,
+    "core_configurations_passed": 16,
+    "extra_configurations_passed": 12,
+    "extra_configurations_unavailable": 4,
+    "harness_revision": "96441fe515ef88a15c45833750a60aa64bf49afe",
+    "intel_source_probe": false,
+    "log": "https://github.com/rudycelekli/verify-anything/actions/runs/46697918886/job/142824684254",
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46697918886"
+  },
+  "build": {
+    "complete_cohort_receipts_per_host": 600,
+    "jobs_passed": 13,
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46696260683"
+  },
+  "distributions": {
+    "verify_anything-0.1.0a9-py3-none-any.whl": {
+      "sha256": "7a03a5d6b1a3117a5752fb6ce8d39120811dd3441136fe8033daef1ab25231fe"
+    },
+    "verify_anything-0.1.0a9.tar.gz": {
+      "sha256": "7fff7bc19b3c2da624f3be1f5b686bf49c613fd7fc924130bc562c8d878654e6"
+    }
+  },
+  "full_compatibility": {
+    "core_configurations_passed": 16,
+    "extra_configurations_passed": 16,
+    "harness_revision": "c89973c9f800bbd6ffe74926a400734012dcdfbb",
+    "intel_source_probe": true,
+    "job_ids": {
+      "Candidate on macos-15 with Python 3.11": 142819560075,
+      "Candidate on macos-15 with Python 3.12": 142819559872,
+      "Candidate on macos-15 with Python 3.13": 142819559837,
+      "Candidate on macos-15 with Python 3.14": 142819559940,
+      "Candidate on macos-15-intel with Python 3.11": 142819559805,
+      "Candidate on macos-15-intel with Python 3.12": 142819559910,
+      "Candidate on macos-15-intel with Python 3.13": 142819559878,
+      "Candidate on macos-15-intel with Python 3.14": 142819559841,
+      "Candidate on ubuntu-24.04 with Python 3.11": 142819560034,
+      "Candidate on ubuntu-24.04 with Python 3.12": 142819560118,
+      "Candidate on ubuntu-24.04 with Python 3.13": 142819559943,
+      "Candidate on ubuntu-24.04 with Python 3.14": 142819559767,
+      "Candidate on ubuntu-24.04-arm with Python 3.11": 142819559867,
+      "Candidate on ubuntu-24.04-arm with Python 3.12": 142819559665,
+      "Candidate on ubuntu-24.04-arm with Python 3.13": 142819559815,
+      "Candidate on ubuntu-24.04-arm with Python 3.14": 142819559948
+    },
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46696915023"
+  },
+  "local_complete_cohort_report_sha256": "b31ed315a3f1af59e36484d64479b39caf65c99aea699a76279be67823462e1e",
+  "schema_version": 1,
+  "scope": "Automated checks of one unpublished candidate. The Intel source-build matrix used the hosted toolchain.",
+  "source_revision": "c89973c9f800bbd6ffe74926a400734012dcdfbb",
+  "version": "0.1.0a9"
+}

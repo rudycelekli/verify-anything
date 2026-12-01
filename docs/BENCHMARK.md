@@ -129,6 +129,12 @@ A local Apple silicon run used 1,200 complete receipts. All receipts were compar
 | Declare all 800 changes | Pass (0) | 0 | 1.10 s |
 | Declare only the 400 new acceptances | Fail (1) | 400 | 1.06 s |
 
+### Alpha 0.1.0a9 candidate at `c89973c`
+
+The exact complete-cohort candidate passed clean install and replay on all 16 configurations across Linux and macOS, ARM and Intel, and Python 3.11 through 3.14. Signing, signed portable replay, and MCP also passed on all 16 configurations when the four Intel macOS runners built the pinned dependency from source. [Full compatibility matrix](https://github.com/rudycelekli/verify-anything/actions/runs/46696915023)
+
+The automated receipt audit checked the same wheel in a separate run using pinned binary dependencies. It reported 16 core passes, 12 optional-interface passes, and four unavailable Intel macOS configurations. The audit retains the artifact and report identities so the difference between those two dependency paths stays visible. [Audit log](https://github.com/rudycelekli/verify-anything/actions/runs/46697918886/job/142824684254) · [Exact artifact and run hashes](release-evidence/0.1.0a9-c89973c.json)
+
 ### Alpha 0.1.0a9 candidate at `74eac59`
 
 The locally rebuilt wheel and source archive matched the hosted distributions byte for byte. The exact wheel passed clean install and demo replay on all 16 combinations of Python 3.11–3.14, Linux x86-64 and ARM64, and macOS Intel and ARM64. The same configurations passed 480 optional signing, portable replay, and MCP tests, with no skips. Each Intel run built the pinned `cryptography` source with its hosted Rust, Xcode, and Homebrew OpenSSL toolchain. Compilation took 128–165 seconds. The Intel result verifies this source-build path on the hosted runner. [Exact artifact and report hashes](release-evidence/0.1.0a9-74eac59.json) · [Compatibility run](https://github.com/rudycelekli/verify-anything/actions/runs/46688328971)
