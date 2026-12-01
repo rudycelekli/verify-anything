@@ -17,6 +17,7 @@ from benchmarks.operator_packet import seal_report, stage_packet, verify_packet
 from benchmarks.protected_comparison import BASELINES, compare, prepare_plan
 from benchmarks.reviewer import run_cases, score
 from benchmarks.reviewer_cost import score_cost
+from benchmarks.reviewer_lineage import audit
 from benchmarks.reviewer_manifest import freeze, load_frozen, private_root, write_document
 from benchmarks.reviewer_repeatability import repeat
 from benchmarks.run import canonical, write_tree
@@ -93,6 +94,46 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_lineage_audit_binds_the_protected_roster_and_detects_cross_split_origin(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            cases = stage_example(root)
+            manifest_sha = freeze(root, "draft.json", "manifest.json")
+
+            def member(name, split):
+                return {"id": name, "split": split, "repository": f"{name}-repo",
+                        "template": f"{name}-template", "rule": f"{name}-rule"}
+
+            development = member("dev", "development")
+            regression = member("reg", "regression")
+            protected = [member(case["id"], "protected") for case in cases]
+
+            def score_ledger(name, rows):
+                path = f"{name}-ledger.json"
+                pin = write_document(root / path, {
+                    "schema_version": 1, "manifest_sha256": manifest_sha, "cases": rows,
+                })
+                address, passed = audit(root, manifest_path="manifest.json", manifest_sha=manifest_sha,
+                                        lineage_path=path, lineage_sha=pin, output=f"{name}.json")
+                payload = (root / f"{name}.json").read_bytes()
+                self.assertEqual(address, sha256(payload))
+                return passed, read_json(payload)
+
+            passed, clean = score_ledger("clean", [development, regression, *protected])
+            self.assertTrue(passed)
+            self.assertFalse(clean["independent_origin_verified"])
+            cross_split = protected[0] | {"repository": development["repository"].upper(),
+                                         "template": regression["template"]}
+            repeated_rule = protected[1] | {"rule": protected[2]["rule"]}
+            passed, shared = score_ledger("shared", [development, regression, cross_split, repeated_rule, protected[2]])
+            self.assertFalse(passed)
+            self.assertEqual([entry["dimension"] for entry in shared["cross_split_overlaps"]],
+                             ["repository", "template"])
+            self.assertEqual([entry["dimension"] for entry in shared["protected_group_conflicts"]], ["rule"])
+            with self.assertRaisesRegex(VerifyAnythingError, "omits frozen protected cases"):
+                score_ledger("omitted", [development, regression, *protected[:-1]])
+            self.assertFalse((root / "omitted.json").exists())
+
     def test_routine_cost_target_requires_complete_receipt_bound_measurements(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)

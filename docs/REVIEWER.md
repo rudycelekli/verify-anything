@@ -10,7 +10,19 @@ Use a reviewer-owned working directory with mode `0700` outside Git worktrees fo
 
 Preregister the candidate selection and grouping rules, label adjudication, planned comparisons, acceptance thresholds, and verifier artifact fingerprint before the evaluation. Give independent reviewers separate access to the protected cases and labels. Record adjudication, ambiguous labels, exclusions, and any corrections in the private review record. Freeze again under a new suite version when the case set, labels, thresholds, engine version, or inputs change. Preserve prior manifests, evidence, and failures.
 
-The kit checks observed inputs against public fixture IDs, exact before-and-after snapshot pairs, and public contract rule fingerprints. It indexes the generated development cases, authored workflows, evaluator intervention witnesses, and JSON Pointer relations. A known rule fingerprint stays the same when only a contract ID or version changes. Reviewers still establish repository, task-template, and underlying-rule separation. Near-duplicates, outside corpora, reviewer independence, confidentiality, and access control require review outside the kit.
+The kit checks observed inputs against public fixture IDs, exact before-and-after snapshot pairs, and public contract rule fingerprints. It indexes the generated development cases, authored workflows, evaluator intervention witnesses, and JSON Pointer relations. A known rule fingerprint stays the same when only a contract ID or version changes. Near-duplicates, outside corpora, reviewer independence, confidentiality, and access control require review outside the kit.
+
+### Audit declared origins
+
+Before executing cases, give the reviewer a private lineage ledger covering the development, regression, and protected splits. The `lineage.json` document contains `schema_version` 1, the frozen `manifest_sha256`, and a `cases` array. Each entry has `id`, `split` (`development`, `regression`, or `protected`), and reviewer-assigned `repository`, `template`, and `rule` identifiers. Use the same stable token for the same underlying origin, including renamed repositories or rules. Record the provenance behind those identifiers separately and log the ledger hash before the run.
+
+```sh
+python -m benchmarks.reviewer_lineage --root "$review_root" \
+  --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+  --lineage lineage.json --lineage-sha256 "$lineage_sha" --out lineage-report.json
+```
+
+The audit requires the ledger's protected roster to match the frozen manifest. It reports empty splits, origins shared across splits, and shared protected origins assigned to different dependence groups. Origin tokens compare case-insensitively. The audit checks the declared lineage and the reviewer confirms the provenance and independence of the underlying cases.
 
 ## Draft and freeze
 
