@@ -1,0 +1,126 @@
+{
+  "asset_api": "https://api.github.com/repos/rudycelekli/verify-anything/releases/assets/815683608",
+  "earlier_instrumented_failure": {
+    "artifact_id": 15520671647,
+    "canonical_follow_up_passed": 2,
+    "fresh_query_follow_up_passed": 2,
+    "probe_sha256": "0d2c6989549a04e91cd7deffd8ec274ccc8497bbceb6b533b78ab78caed1ce32",
+    "report_sha256": "078d7d9147eb55e1476341ee0dea6fdf411b089ee0b48dff59f7c1b26465555f",
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46708464449",
+    "trace": {
+      "hash_mismatch": {
+        "expected_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+        "observed_sha256": "05e8769888d2a3a2254dd8f8156fa81308248859a177ed8d203cbee83bca96f8"
+      },
+      "http_gets": [
+        {
+          "content_length": 0,
+          "host": "github.com",
+          "status": 302
+        }
+      ],
+      "log_limit_exceeded": false,
+      "trace_available": true
+    }
+  },
+  "hosted": {
+    "jobs_passed": 19,
+    "platforms": {
+      "Darwin": {
+        "altered_fallback_rejected": true,
+        "archive_sha256": "eef979401ced2779ccb2f7a1435852fc9a998c26f3ca2cf0271eee145ee64cdd",
+        "artifact_id": 15520677370,
+        "controlled_api_recovery_replayed": true,
+        "offline_replayed": true,
+        "ordinary_quick_start_route": "direct",
+        "readme_sha256": "142651a6b5c8ed9dd098934ae8d6fe62ba0fe5274d74ce51c0fe8c61d7b0c833",
+        "report_sha256": "1b2106860af44591ca830532c7ea4f0b38d515a6e5023d70704a463fff7f69bf"
+      },
+      "Linux": {
+        "altered_fallback_rejected": true,
+        "archive_sha256": "0e4f180439c072951d7ddb533f1927f85130727020490d674cbb12e3fb3d3fa2",
+        "artifact_id": 15518869972,
+        "controlled_api_recovery_replayed": true,
+        "offline_replayed": true,
+        "ordinary_quick_start_route": "direct",
+        "readme_sha256": "142651a6b5c8ed9dd098934ae8d6fe62ba0fe5274d74ce51c0fe8c61d7b0c833",
+        "report_sha256": "bae6e8132227d523e4294725fbd5637c3d6332f3cdb2be544f9602dc16eee0a3"
+      }
+    },
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46708961240"
+  },
+  "independent_onboarding_measured": false,
+  "public_direct_install_matrix": {
+    "first_attempt_failures": [
+      {
+        "artifact_id": 15519977462,
+        "follow_up_outcomes": {
+          "fresh_query": [
+            "verified_wheel",
+            "verified_wheel"
+          ],
+          "published": [
+            "verified_wheel",
+            "verified_wheel"
+          ]
+        },
+        "probe_sha256": "c51e8fdd862bf31f24b7101c637033bf45ab58925764385550951aedc6905b57",
+        "report_sha256": "d0dbfb78092ffc8cbc8b7f2a60f8bacf74a8518cfc14eae4b8628abbf036422a",
+        "trace": {
+          "hash_mismatch": {
+            "expected_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+            "observed_sha256": "cc05b331261e16ec313b929eb5a1c1c0a842cb1267d20e46baeea40ee1237c01"
+          },
+          "http_gets": [
+            {
+              "content_length": 0,
+              "host": "github.com",
+              "status": 302
+            }
+          ],
+          "log_limit_exceeded": false,
+          "trace_available": true
+        }
+      },
+      {
+        "artifact_id": 15517744064,
+        "follow_up_outcomes": {
+          "fresh_query": [
+            "verified_wheel",
+            "verified_wheel"
+          ],
+          "published": [
+            "verified_wheel",
+            "verified_wheel"
+          ]
+        },
+        "probe_sha256": "8cc99596033779234f78a4bae1193c5f065f47425e2a6dcb9a84db0d5e8de8c2",
+        "report_sha256": "86aac28fefbc49ac37b90630d4ba974b19344075b3b8780a4dc5511f907cea73",
+        "trace": {
+          "hash_mismatch": {
+            "expected_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+            "observed_sha256": "9ee0c5e45416e347169db1a0dec3d9f42b8674119895e2be52ba0563863c7c49"
+          },
+          "http_gets": [
+            {
+              "content_length": 0,
+              "host": "github.com",
+              "status": 302
+            }
+          ],
+          "log_limit_exceeded": false,
+          "trace_available": true
+        }
+      }
+    ],
+    "first_attempt_passed": 14,
+    "latest_attempt_passed": 16,
+    "summary_artifact_id": 15522310153,
+    "summary_sha256": "6a282a1389b6a849d9b7f4f07ea989e0a64b9fe2a94c4956559082cb452dfe2b"
+  },
+  "revision": "3f2320b069ea417fed67089126a4994d2bf9ce8a",
+  "schema_version": 1,
+  "scope": "Automated controls for exact public alpha 8 GitHub release delivery.",
+  "source_sha256": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb",
+  "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+}
