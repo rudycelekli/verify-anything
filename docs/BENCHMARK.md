@@ -77,18 +77,25 @@ The 18 failed first attempts all rejected a wheel hash mismatch. Failures appear
 
 Use `--configuration-table` in place of `--out` to reproduce the table.
 
-To reproduce a row while its GitHub Actions artifacts are available, download the raw attempt bundles, including failed attempts, and check the rebuilt summary against its recorded digest. This example reproduces run `46719758726`. Use `recomputed_summary_sha256` for older rows that include that field. The older hosted summaries retained only the final outcome for each configuration. [Recorded summary digests](release-evidence/0.1.0a8-install-reliability-summary.json)
+The repository archives all 210 raw attempt reports for these 12 matrices, including the 18 failed first attempts. The archive contains automated GitHub runner reports. Its SHA-256 and report counts are in the rollup. The earliest run's report bytes were preserved under numbered attempt directories, using the hosted run's verified attempt number. This evidence is kept in the repository outside the Python distributions. [Attempt archive](release-evidence/archives/0.1.0a8-public-install-attempts.tar.gz) · [Recorded summary digests](release-evidence/0.1.0a8-install-reliability-summary.json)
+
+From the repository checkout, verify and unpack the archive, then rebuild the summary against its recorded digest. This example reproduces run `46719758726` offline. Use `recomputed_summary_sha256` for older rows that include that field. Those digests bind the current summary format to the preserved reports.
 
 ```sh
-gh run download 46719758726 --repo rudycelekli/verify-anything \
-  --pattern 'published-smoke-*' --dir alpha8-attempts
-python -m benchmarks.public_install_summary --root alpha8-attempts \
+archive=docs/release-evidence/archives/0.1.0a8-public-install-attempts.tar.gz
+printf '%s  %s\n' f0535db069b728bcfc8669756765b98f76f2ebd083bdadb1400378410d37be54 "$archive" |
+  shasum -a 256 -c &&
+  mkdir alpha8-attempts &&
+  tar -xzf "$archive" -C alpha8-attempts &&
+  python -m benchmarks.public_install_summary --root alpha8-attempts/46719758726 \
   --repository rudycelekli/verify-anything --version 0.1.0a8 \
   --wheel-sha256 fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24 \
   --source-sha256 6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb \
   --expected-summary-sha256 05ab9402eb72be832aa38863ae546592bacab28a82926b282b005e8175d806a3 \
   --out alpha8-replayed-summary.json
 ```
+
+While the GitHub Actions artifacts are available, the same reports are downloadable with `gh run download RUN_ID --repo rudycelekli/verify-anything --pattern 'published-smoke-*'`.
 
 A digest mismatch exits 2 before writing the summary. A verified summary that still contains failed or missing final configurations is written with exit 1. A local recheck matched both the 16-attempt current run and the 21-attempt legacy run, including five retry bundles. Changing a recorded timing caused exit 2 before output. [Reproduction record](release-evidence/0.1.0a8-install-reliability-summary.json)
 

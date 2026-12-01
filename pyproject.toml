@@ -39,6 +39,7 @@ verify-anything = "verify_anything.cli:main"
 packages = ["src/verify_anything"]
 
 [tool.hatch.build.targets.sdist]
+exclude = ["/docs/release-evidence/archives"]
 include = [
     "/src", "/tests", "/benchmarks", "/examples", "/skills", "/docs",
     "/README.md", "/LICENSE", "/SECURITY.md", "/CONTRIBUTING.md", "/CHANGELOG.md",
