@@ -129,6 +129,28 @@ All 32 automated trials reached an accepted replay. Automatic run ID selection a
 | Evaluator interventions | `ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff` |
 | Paired workflows | `5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72` |
 
+#### Time to first accepted replay
+
+Across the **174 successful first attempts**, the median elapsed time from environment setup to the first accepted demo replay was **4.13 s**, with a **9.18 s p95**. Creating the environment took a median **3.19 s**. The demo and accepted replay commands together took a median **0.18 s**. [Pinned timing report](release-evidence/0.1.0a8-install-latency.json)
+
+| Hosted runner | Successful first attempts | Environment setup median | Download and install median | Demo and accepted replay median | Total median | Total p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Linux x86-64 | 42 | 3.12 s | 0.57 s | 0.14 s | 3.85 s | 4.81 s |
+| Linux ARM64 | 45 | 3.01 s | 0.66 s | 0.16 s | 3.87 s | 5.16 s |
+| macOS ARM64 | 44 | 2.65 s | 0.95 s | 0.20 s | 3.81 s | 5.37 s |
+| macOS Intel | 43 | 5.97 s | 1.25 s | 0.38 s | 7.67 s | 10.34 s |
+
+The total includes orchestration and pip report verification. Phase medians are calculated separately. The largest observed component of the Intel runner's median time was creating the virtual environment. Runner capacity and host load may affect the comparison. The 18 successful retries are reported separately, and their durations exclude the failed attempts and time waiting for another runner. These are automated timings. The independent study measures a participant's full experience.
+
+After extracting the archive into `alpha8-attempts`, regenerate the timing report offline. The command verifies the pinned summary for each matrix before using any of its observations.
+
+```sh
+python -m benchmarks.public_install_latency \
+  --attempts-root alpha8-attempts \
+  --evidence docs/release-evidence/0.1.0a8-install-reliability-summary.json \
+  --out alpha8-replayed-latency.json
+```
+
 ### Batch contract comparison
 
 One CSV rule change was tested across 32 requested runs. The candidate compared 30 synthetic alpha 8 receipts and recorded two unavailable runs, one revoked and one missing. Ten changed from accepted to rejected, ten changed from rejected to accepted, and ten stayed rejected. All five Apple silicon CLI runs produced identical JSON without the original input directories. The median was 103 ms including process startup. [Exact candidate evidence](release-evidence/0.1.0a9-bd1378e.json)
