@@ -8,10 +8,10 @@ import unittest
 from unittest.mock import patch
 
 from verify_anything import EvidenceStore, VerifyAnythingError, __version__
-from verify_anything.common import read_json
+from verify_anything.common import read_json, sha256
 from verify_anything.demo import run_demo
 
-from benchmarks.onboarding_study import freeze_plan, score
+from benchmarks.onboarding_study import capture_observations, freeze_plan, score
 from benchmarks.reviewer_manifest import write_document
 
 
@@ -193,6 +193,43 @@ class OnboardingStudyTests(unittest.TestCase):
             "ended-early": "timing_unverified", "future": "timing_unverified", "absent-window": "timing_unverified",
         })
         self.assertEqual(report["platforms"][self.platform]["attempts_preregistered"], 6)
+
+    def test_capture_pins_original_files_and_keeps_attempts_with_missing_evidence(self):
+        roster = ["complete", "bad-pip", "no-replay", "abandoned", "unobserved"]
+        self.write_plan("draft.json", roster, "observer-recorded")
+        (self.root / "protocol.md").write_text("Capture original installation and replay evidence.\n")
+        with patch("benchmarks.onboarding_study.verify_installed_wheel"):
+            plan = freeze_plan(self.root, draft="draft.json", protocol="protocol.md", out="plan.json")
+        draft = []
+        for name in roster[:3]:
+            self.installation(name)
+            observed = self.replay_output(self.attempt(name, elapsed_seconds=1))
+            draft.append({key: observed[key] for key in
+                          ("participant", "status", "elapsed_seconds", "assisted", "started_at", "finished_at")})
+        (self.root / "replay-outputs/no-replay.json").unlink()
+        malformed = self.root / "install-reports/bad-pip.json"
+        malformed.write_bytes(b"not a JSON report")
+        draft.append({"participant": "abandoned", "status": "abandoned", "elapsed_seconds": 20,
+                      "assisted": False, "failure_stage": "install"})
+        write_document(self.root / "observer-log.json", draft)
+        with patch("benchmarks.onboarding_study.verify_installed_wheel"):
+            pin = capture_observations(self.root, plan="plan.json", plan_sha=plan, draft="observer-log.json",
+                                       out="captured.json")
+            with self.assertRaises(FileExistsError):
+                capture_observations(self.root, plan="plan.json", plan_sha=plan, draft="observer-log.json",
+                                     out="captured.json")
+            score(self.root, plan="plan.json", plan_sha=plan, observations="captured.json",
+                  observations_sha=pin, out="results.json")
+        captured = read_json((self.root / "captured.json").read_bytes())
+        self.assertEqual(captured[0]["wheel_sha256"], self.wheel_sha)
+        self.assertEqual(captured[1]["install_report_sha256"], sha256(malformed.read_bytes()))
+        self.assertEqual(captured[1]["capture_issue"], "install_unverified")
+        self.assertEqual(captured[2]["capture_issue"], "replay_output_unverified")
+        report = read_json((self.root / "results.json").read_bytes())
+        self.assertEqual(report["participant_outcomes"], {
+            "complete": "success", "bad-pip": "install_unverified", "no-replay": "replay_output_unverified",
+            "abandoned": "abandoned", "unobserved": "missing",
+        })
 
     def test_replay_output_must_match_recomputed_result_and_appear_in_frozen_study(self):
         roster = ["matched", "changed-checks", "absent"]

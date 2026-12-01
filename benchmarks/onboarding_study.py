@@ -23,6 +23,7 @@ PLATFORMS = {"Linux": "Linux", "macOS": "Darwin"}
 DEADLINE_SECONDS = 300
 MINIMUM_ATTEMPTS = 30
 TIMED_STUDY_SCHEMA = 3
+CAPTURE_ISSUES = ("install_unverified", "replay_output_unverified")
 
 
 def _utc(value):
@@ -120,7 +121,8 @@ def _observations(raw, roster):
     observations, used_evidence = {}, set()
     for row in raw:
         fields(row, ("participant", "status", "elapsed_seconds", "assisted", "python", "wheel_sha256", "run_id"),
-               ("failure_stage", "install_report_sha256", "replay_output_sha256", "started_at", "finished_at"))
+               ("failure_stage", "install_report_sha256", "replay_output_sha256", "started_at", "finished_at",
+                "capture_issue"))
         participant = row["participant"]
         require(token(participant) and participant in roster and participant not in observations,
                 "duplicate or unregistered observation participant")
@@ -135,15 +137,67 @@ def _observations(raw, roster):
             if key in row:
                 require(digest(row[key]), f"invalid observation {key}")
         if row["status"] == "completed":
-            require(all(row[key] is not None for key in ("python", "wheel_sha256", "run_id"))
-                    and "failure_stage" not in row, "completed observation needs installation and replay identity")
+            require("failure_stage" not in row, "completed observation cannot have a failure stage")
+            if "capture_issue" in row:
+                require(row["capture_issue"] in CAPTURE_ISSUES, "invalid evidence capture issue")
+            else:
+                require(all(row[key] is not None for key in ("python", "wheel_sha256", "run_id")),
+                        "completed observation needs installation and replay identity")
         else:
-            require(token(row.get("failure_stage")), "incomplete observation needs a failure stage")
+            require(token(row.get("failure_stage")) and "capture_issue" not in row,
+                    "incomplete observation needs a failure stage")
         if row["run_id"] is not None:
             require(row["run_id"] not in used_evidence, "reused study evidence run ID")
             used_evidence.add(row["run_id"])
         observations[participant] = row
     return observations
+
+
+def _capture_artifact(root, path, row, field):
+    payload = read_bytes(private_path(root, path))
+    row[field] = sha256(payload)
+    return read_json(payload)
+
+
+def _capture_row(root, original):
+    row = {"python": None, "wheel_sha256": None, "run_id": None} | original
+    if row["status"] != "completed":
+        return row
+    participant = row["participant"]
+    try:
+        report = _capture_artifact(root, f"install-reports/{participant}.json", row, "install_report_sha256")
+        package, = report["install"]
+        version = report["environment"]["python_full_version"]
+        wheel_sha = package["download_info"]["archive_info"]["hashes"]["sha256"]
+        require(token(version) and digest(wheel_sha), "invalid pip report identity")
+        row.update(python=version, wheel_sha256=wheel_sha)
+    except (KeyError, TypeError, ValueError, OSError):
+        row["capture_issue"] = "install_unverified"
+    try:
+        report = _capture_artifact(root, f"replay-outputs/{participant}.json", row, "replay_output_sha256")
+        run_id = report["provenance"]["source_run_id"]
+        require(digest(run_id), "invalid replay run ID")
+        row["run_id"] = run_id
+    except (KeyError, TypeError, ValueError, OSError):
+        row.setdefault("capture_issue", "replay_output_unverified")
+    return row
+
+
+def capture_observations(root, *, plan, plan_sha, draft, out):
+    study, roster, _ = _load_study(root, plan, plan_sha)
+    require("frozen_at" in study, "observation capture requires a frozen study plan")
+    raw = read_json(read_bytes(private_path(root, draft)))
+    require(type(raw) is list, "draft observations must be a list")
+    seen = set()
+    for row in raw:
+        fields(row, ("participant", "status", "elapsed_seconds", "assisted"), ("started_at", "finished_at", "failure_stage"))
+        participant = row["participant"]
+        require(token(participant) and participant in roster and participant not in seen,
+                "duplicate or unregistered observation participant")
+        seen.add(participant)
+    captured = [_capture_row(root, row) for row in raw]
+    _observations(captured, roster)
+    return write_document(private_path(root, out), captured)
 
 
 def _installation_matches(root, platform, row, study):
@@ -218,6 +272,8 @@ def _outcome(root, platform, row, study, contract_sha, *, observer_recorded, fro
         return "missing"
     if row["status"] != "completed":
         return row["status"]
+    if "capture_issue" in row:
+        return row["capture_issue"]
     if row["wheel_sha256"] != study["wheel"]["sha256"]:
         return "wheel_mismatch"
     if "install_report_sha256" in row:
@@ -262,19 +318,24 @@ def _outcome(root, platform, row, study, contract_sha, *, observer_recorded, fro
     return "success" if duration <= DEADLINE_SECONDS else "late"
 
 
-def score(root, *, plan, plan_sha, observations, observations_sha, out):
+def _load_study(root, plan, plan_sha):
     study = _read_pinned(root, plan, plan_sha)
     frozen = isinstance(study, dict) and ("frozen_at" in study or "protocol" in study)
     roster = _plan(study, frozen=frozen)
-    observer_recorded = study["classification"] == "observer-recorded"
-    if observer_recorded:
+    if study["classification"] == "observer-recorded":
         require_untracked_root(root)
     frozen_at = _preregistration(root, study) if frozen else None
+    verify_installed_wheel(root, study["wheel"])
+    return study, roster, frozen_at
+
+
+def score(root, *, plan, plan_sha, observations, observations_sha, out):
+    study, roster, frozen_at = _load_study(root, plan, plan_sha)
+    observer_recorded = study["classification"] == "observer-recorded"
     delivery_bound = study["schema_version"] >= 2
     timing_bound = study["schema_version"] == TIMED_STUDY_SCHEMA
-    eligible_for_targets = not observer_recorded or (frozen and timing_bound)
+    eligible_for_targets = not observer_recorded or (frozen_at is not None and timing_bound)
     rows = _observations(_read_pinned(root, observations, observations_sha), roster)
-    verify_installed_wheel(root, study["wheel"])
     destination = private_path(root, out)
     contract_sha = _demo_contract().sha256
     wheel_sha = study["wheel"]["sha256"]
@@ -308,7 +369,7 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
         "observer_window_required": timing_bound,
         "scored_at": scored_at.isoformat(),
         "plan_sha256": plan_sha, "observations_sha256": observations_sha,
-        "plan_frozen_at": study.get("frozen_at"), "protocol_sha256": study["protocol"]["sha256"] if frozen else None,
+        "plan_frozen_at": study.get("frozen_at"), "protocol_sha256": study["protocol"]["sha256"] if frozen_at else None,
         "platforms": results, "participant_outcomes": outcomes,
         "targets_met": all(row["target_met"] for row in results.values()),
         "independence_verified": False,
@@ -321,7 +382,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--out", required=True)
-    parser.add_argument("--freeze-draft", help="validate a draft roster and record the protocol and UTC freeze time")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--freeze-draft", help="validate a draft roster and record the protocol and UTC freeze time")
+    actions.add_argument("--capture-observations", help="bind a draft observation log to the captured pip and replay files")
     parser.add_argument("--protocol", help="private file with the participant instructions and observer protocol")
     for name in ("plan", "plan-sha", "observations", "observations-sha"):
         parser.add_argument(f"--{name}")
@@ -330,12 +393,19 @@ def main() -> int:
     if args.freeze_draft:
         if not args.protocol or any(scoring):
             parser.error("--freeze-draft requires --protocol and cannot be used with scoring flags")
+    elif args.capture_observations:
+        if not all(scoring[:2]) or any(scoring[2:]) or args.protocol:
+            parser.error("--capture-observations requires --plan and --plan-sha")
     elif args.protocol or not all(scoring):
         parser.error("scoring requires --plan, --plan-sha, --observations, and --observations-sha")
     try:
         root = private_root(args.root)
         if args.freeze_draft:
             print(freeze_plan(root, draft=args.freeze_draft, protocol=args.protocol, out=args.out))
+            return 0
+        if args.capture_observations:
+            print(capture_observations(root, plan=args.plan, plan_sha=args.plan_sha,
+                                       draft=args.capture_observations, out=args.out))
             return 0
         result = score(root, plan=args.plan, plan_sha=args.plan_sha,
                        observations=args.observations, observations_sha=args.observations_sha, out=args.out)

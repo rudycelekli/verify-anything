@@ -86,11 +86,11 @@ plan_sha=$(python -m benchmarks.onboarding_study --root "$study_root" \
   --freeze-draft draft.json --protocol protocol.md --out plan.json)
 ```
 
-`observations.json` is an array. For every observed attempt, record `participant`, `status` (`completed`, `failed`, or `abandoned`), `elapsed_seconds`, `assisted`, `python`, `wheel_sha256`, and `run_id`. For other rows, use `null` where those last three values were unavailable and include a short `failure_stage` such as `install` or `replay`.
+Keep a private `observer-log.json` array. For every observed attempt, record `participant`, `status` (`completed`, `failed`, or `abandoned`), `elapsed_seconds`, and `assisted`. For failed or abandoned attempts, include a short `failure_stage` such as `install` or `replay`.
 
 For each completed attempt, also record UTC `started_at` when the participant opens the quick start and UTC `finished_at` after the observer sees the accepted replay. Save timestamps in ISO 8601 format with a UTC offset, such as `2026-12-01T15:00:00.000000Z`. Check that the observer and participant clocks agree before the session. The scorer compares the observer's window with the frozen plan and the timestamps in the demo receipt and replay. It applies the five-minute limit to the longer of the recorded elapsed time and the observed UTC window. An absent or inconsistent window remains in the denominator as `timing_unverified`.
 
-Use a fresh virtual environment with pip 23 or newer for each trial. Add `--report install.json` to the frozen protocol's install command and have the observer confirm the install ran to completion. For a supplied wheel the command is `python -m pip install --report install.json ./WHEEL_FILE.whl`. Keep reports private because pip can record local file paths. Copy each observer's original report into `install-reports/<participant>.json` and enter its exact SHA-256 as `install_report_sha256` in the completed observation. [pip installation report format](https://pip.pypa.io/en/stable/reference/installation-report/)
+Use a fresh virtual environment with pip 23 or newer for each trial. Add `--report install.json` to the frozen protocol's install command and have the observer confirm the install ran to completion. For a supplied wheel the command is `python -m pip install --report install.json ./WHEEL_FILE.whl`. Keep reports private because pip can record local file paths. Copy each observer's original report into `install-reports/<participant>.json`. [pip installation report format](https://pip.pypa.io/en/stable/reference/installation-report/)
 
 Include replay capture in the frozen protocol. Have the participant redirect replay output to a fresh file, then display it. Record completion after observing exit code 0 and the accepted result.
 
@@ -99,7 +99,14 @@ verify-anything replay RUN_ID --evidence-dir demo-evidence > replay.json
 cat replay.json
 ```
 
-Copy the output bytes to `replay-outputs/<participant>.json` and enter their SHA-256 as `replay_output_sha256` in the completed observation. Copy the demo evidence store to `evidence/<participant>/` for the scorer to replay. Keep prerequisites, delivery route, and intervention notes in the observer's log.
+Copy the output bytes to `replay-outputs/<participant>.json` and the demo evidence store to `evidence/<participant>/`. Keep prerequisites, delivery route, and intervention notes in the observer's study record.
+
+Use the capture command to derive the Python version, wheel hash, replay run ID, and file hashes from the original pip and replay files. It writes a new `observations.json` and prints its hash. Completed attempts with missing or unreadable evidence stay in the file with a capture issue. The scorer validates the captured artifacts before crediting an attempt.
+
+```sh
+observations_sha=$(python -m benchmarks.onboarding_study --root "$study_root" \
+  --plan plan.json --plan-sha "$plan_sha" --capture-observations observer-log.json --out observations.json)
+```
 
 With the pinned wheel installed, score from a checkout using the recorded plan hash and the frozen observations hash.
 
