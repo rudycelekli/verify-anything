@@ -1,0 +1,83 @@
+{
+  "baseline_wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+  "benchmark_report_sha256": "bfd3e530b0707590ddf763e9c435d016468e9763962178e2ba71a0c84897fec5",
+  "candidate_wheel_sha256": "fbdfc28ba6e9be9ee301a4300cf7c149e2d5acb406f67651f6fd1ac12a2cfe17",
+  "complete_cohort": {
+    "evidence_files_unchanged": 3600,
+    "requested": 1200,
+    "scenarios": {
+      "approved_changes": {
+        "changed": 800,
+        "compared": 1200,
+        "exit": 0,
+        "median_cli_ms": 1103.796,
+        "mismatches": 0,
+        "repeats": 5,
+        "report_sha256": "b3ca13710080e3498d51c83cbf765245e3db2b93815af44bd6f46403ab776b33",
+        "same_json_bytes": true,
+        "status": "PASS",
+        "transitions": {
+          "ACCEPTED": {
+            "ACCEPTED": 0,
+            "INCONCLUSIVE": 0,
+            "REJECTED": 400
+          },
+          "INCONCLUSIVE": {
+            "ACCEPTED": 0,
+            "INCONCLUSIVE": 0,
+            "REJECTED": 0
+          },
+          "REJECTED": {
+            "ACCEPTED": 400,
+            "INCONCLUSIVE": 0,
+            "REJECTED": 400
+          }
+        },
+        "transitions_declared": 800,
+        "unavailable": 0
+      },
+      "undeclared_rejections": {
+        "changed": 800,
+        "compared": 1200,
+        "exit": 1,
+        "median_cli_ms": 1058.193,
+        "mismatches": 400,
+        "repeats": 5,
+        "report_sha256": "b93665e323ddf8e8a5e689671e52f0b748910ae4363031065a07d94477a3d809",
+        "same_json_bytes": true,
+        "status": "FAIL",
+        "transitions": {
+          "ACCEPTED": {
+            "ACCEPTED": 0,
+            "INCONCLUSIVE": 0,
+            "REJECTED": 400
+          },
+          "INCONCLUSIVE": {
+            "ACCEPTED": 0,
+            "INCONCLUSIVE": 0,
+            "REJECTED": 0
+          },
+          "REJECTED": {
+            "ACCEPTED": 400,
+            "INCONCLUSIVE": 0,
+            "REJECTED": 400
+          }
+        },
+        "transitions_declared": 400,
+        "unavailable": 0
+      }
+    }
+  },
+  "local_distributions_sha256": {
+    "verify_anything-0.1.0a9-py3-none-any.whl": "fbdfc28ba6e9be9ee301a4300cf7c149e2d5acb406f67651f6fd1ac12a2cfe17",
+    "verify_anything-0.1.0a9.tar.gz": "3d92a5b2fbaa84a5f5a8183797269c8bc588535a9b4d8da6f66d125221a4e272"
+  },
+  "runtime": {
+    "architecture": "arm64",
+    "python": "3.13.13",
+    "system": "Darwin"
+  },
+  "scope": "Synthetic CSV outcomes. Median timings include CLI startup and replay of the complete cohort.",
+  "source_ci_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46695281939",
+  "source_revision": "1fecacf913590cd0856939928a201fd0ae24b97e"
+}

@@ -120,6 +120,15 @@ The locally installed candidate at `2cf5386` returned the expected exit code on 
 
 Add `--check-policy-cohort` with a candidate that reads run IDs directly from the policy. That scenario requests 20,000 IDs, evaluates one saved receipt, and checks that all 19,999 deliberately missing IDs remain visible in the result. The locally installed Apple silicon candidate processed the file and returned identical JSON on every repetition. Passing the same list to the process as arguments exceeded the OS limit. The separate 30-receipt test produced identical reports with explicit arguments and the policy file alone. [Exact local candidate and report hashes](release-evidence/0.1.0a9-8ad61ca.json)
 
+Add `--complete-cohort 600` to replay a larger set of complete receipts from the file-only policy. The hosted workflow generates all 600 receipts with the pinned alpha 8 wheel, removes the original input directories, and runs five CLI trials for each of two policies. One declares all changes. The other declares only new acceptances, so the oracle requires the gate to flag every unexpected rejection by receipt ID. The report includes the transition matrix, median CLI time including process startup, and file-integrity checks on the original evidence store.
+
+A local Apple silicon run used 1,200 complete receipts. All receipts were compared in every trial, and all 3,600 evidence files stayed byte-identical. [Installed wheel and report hashes](release-evidence/0.1.0a9-1fecacf-complete-cohort.json)
+
+| Policy | Result | Unexpected rejections | Median CLI |
+| --- | --- | ---: | ---: |
+| Declare all 800 changes | Pass (0) | 0 | 1.10 s |
+| Declare only the 400 new acceptances | Fail (1) | 400 | 1.06 s |
+
 ### Alpha 0.1.0a9 candidate at `74eac59`
 
 The locally rebuilt wheel and source archive matched the hosted distributions byte for byte. The exact wheel passed clean install and demo replay on all 16 combinations of Python 3.11–3.14, Linux x86-64 and ARM64, and macOS Intel and ARM64. The same configurations passed 480 optional signing, portable replay, and MCP tests, with no skips. Each Intel run built the pinned `cryptography` source with its hosted Rust, Xcode, and Homebrew OpenSSL toolchain. Compilation took 128–165 seconds. The Intel result verifies this source-build path on the hosted runner. [Exact artifact and report hashes](release-evidence/0.1.0a9-74eac59.json) · [Compatibility run](https://github.com/rudycelekli/verify-anything/actions/runs/46688328971)
