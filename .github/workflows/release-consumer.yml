@@ -247,11 +247,12 @@ jobs:
             jq -se --arg sha "$WHEEL_SHA" '
               length == 2 and all(.[]; .passed and .existing_environment_preserved and .wheel.sha256 == $sha) and
               (.[0].readme_sha256 == .[1].readme_sha256) and
+              all(.[]; .manual_run_id_required == false) and
               (map(.host.system) | sort == ["Darwin", "Linux"])
             ' "$linux/readme-quick-start.json" "$macos/readme-quick-start.json" >/dev/null
             jq -se --arg sha "$WHEEL_SHA" '
               length == 2 and all(.[]; .passed and .existing_environment_preserved and .wheel.sha256 == $sha and
-                .scope == "automated-participant-protocol" and
+                .scope == "automated-participant-protocol" and .manual_run_id_required == true and
                 (.install_report_sha256 | test("^[0-9a-f]{64}$")) and
                 (.replay_output_sha256 | test("^[0-9a-f]{64}$")) and
                 .handoff.install_report_sha256 == .install_report_sha256 and

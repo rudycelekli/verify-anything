@@ -16,13 +16,15 @@ verify_anything_python="${VERIFY_ANYTHING_PYTHON:-python3}"
   mkdir .venv &&
   "$verify_anything_python" -m venv .venv &&
   .venv/bin/python -m pip install 'https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify_anything-0.1.0a8-py3-none-any.whl#sha256=fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24' &&
-  .venv/bin/verify-anything demo --evidence-dir demo-evidence
+  .venv/bin/verify-anything demo --evidence-dir demo-evidence > .venv/demo.json &&
+  cat .venv/demo.json
 ```
 
-Copy the `run_id` from the `ACCEPTED` case and replay it.
+Replay the `ACCEPTED` case. This reads its run ID from the saved demo output.
 
 ```sh
-.venv/bin/verify-anything replay RUN_ID --evidence-dir demo-evidence
+verify_anything_run_id=$(.venv/bin/python -I -c 'import json; [run_id] = [case["run_id"] for case in json.load(open(".venv/demo.json"))["cases"] if case["verdict"] == "ACCEPTED"]; print(run_id)') &&
+  .venv/bin/verify-anything replay "$verify_anything_run_id" --evidence-dir demo-evidence
 ```
 
 The equivalent module commands start with `python -m verify_anything`. For offline installation, download the wheel and `SHA256SUMS` on a connected machine, verify the wheel against the published checksum, and install it with `python -m pip install --no-index ./verify_anything-0.1.0a8-py3-none-any.whl`. Tell us what happened on your first run, including successful replays and steps where you got stuck. [Release downloads](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8) · [First-use feedback](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml)

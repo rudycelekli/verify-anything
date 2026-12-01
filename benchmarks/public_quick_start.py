@@ -19,8 +19,11 @@ def _commands(document, wheel, *, study_protocol=False):
     heading = "Participant commands" if study_protocol else "Quick start"
     section = document.decode("utf-8").split(f"## {heading}\n", 1)[1].split("\n## ", 1)[0]
     blocks = re.findall(r"^\x60{3}sh\n(.*?)^\x60{3}$", section, re.MULTILINE | re.DOTALL)
-    if len(blocks) < 2 or f"{wheel.url}#sha256={wheel.digest}" not in blocks[0] or blocks[1].count("RUN_ID") != 1:
+    if len(blocks) < 2 or f"{wheel.url}#sha256={wheel.digest}" not in blocks[0]:
         raise ValueError("the documented commands do not match the approved public wheel and replay procedure")
+    placeholders = blocks[1].count("RUN_ID")
+    if placeholders > 1 or (study_protocol and placeholders != 1):
+        raise ValueError("the documented replay procedure has an invalid run ID placeholder")
     return blocks[0], blocks[1]
 
 
@@ -68,7 +71,10 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
             raise ValueError("README commands did not produce a demo result")
         demo = check_demo(b"\n".join(lines[first_line:]), with_evidence=True)
         accepted = next(case for case in demo["cases"] if case["verdict"] == "ACCEPTED")
-        output, replay_ms = _run(replay_command.replace("RUN_ID", accepted["run_id"]), directory, environment)
+        manual_run_id = "RUN_ID" in replay_command
+        if manual_run_id:
+            replay_command = replay_command.replace("RUN_ID", accepted["run_id"])
+        output, replay_ms = _run(replay_command, directory, environment)
         finished_at = datetime.now(timezone.utc).isoformat()
         elapsed_seconds = (perf_counter_ns() - study_started) / 1e9
         check_demo_replay(output, accepted)
@@ -102,6 +108,7 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
         "install_and_demo_ms": install_ms, "accepted_replay_ms": replay_ms,
         "accepted_run_id": accepted["run_id"],
         "existing_environment_preserved": True,
+        "manual_run_id_required": manual_run_id,
         **captured,
     }
 
