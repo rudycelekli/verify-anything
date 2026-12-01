@@ -5,6 +5,108 @@
     "python": "3.12.12",
     "system": "Darwin"
   },
+  "hosted_public_alpha": {
+    "platforms": {
+      "macos-15": {
+        "artifact_id": 15539693263,
+        "host": {
+          "machine": "arm64",
+          "python": "3.12.10",
+          "system": "Darwin"
+        },
+        "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46744484854/job/142990298426",
+        "network_recovery_controls": {
+          "asset_api_altered_retry": {
+            "accepted_replay": true,
+            "asset_api_url": "https://api.github.com/repos/rudycelekli/verify-anything/releases/assets/815683608",
+            "asset_response": "altered-fixture",
+            "initial_failure_detected": true,
+            "pip_attempts": 2,
+            "pip_network_policy": {
+              "retries": 0,
+              "socket_timeout_seconds": 10
+            },
+            "run_id": "b371d6f1952bb2de84ea3cef528b81a66d4083b1678cd99bb5f75205d50c4f38"
+          },
+          "asset_api_denied_retry": {
+            "accepted_replay": true,
+            "asset_api_url": "https://api.github.com/repos/rudycelekli/verify-anything/releases/assets/815683608",
+            "asset_response": "simulated-403",
+            "initial_failure_detected": true,
+            "pip_attempts": 2,
+            "pip_network_policy": {
+              "retries": 0,
+              "socket_timeout_seconds": 10
+            },
+            "run_id": "9f0f82b25c962b425fcdfb1587b872f271c20764fbd5658aa8a355a7964f81f4"
+          }
+        },
+        "offline_after_exhaustion": {
+          "accepted_offline_replay": true,
+          "api_status": 403,
+          "demo_started_before_offline_setup": false,
+          "online_exit_status": 1,
+          "original_environment_preserved": true,
+          "pip_attempts": 2,
+          "run_id": "1d2ff58e64df92aa688c28f6a1cdbcd2ffb8d9b213701c5150699c431bac8076"
+        },
+        "report_sha256": "25b154277696da5c06ce14f933b4d3c3e7b0b358826f43b8717eebfb9af807cb"
+      },
+      "ubuntu-24.04": {
+        "artifact_id": 15540022484,
+        "host": {
+          "machine": "x86_64",
+          "python": "3.12.16",
+          "system": "Linux"
+        },
+        "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46744484854/job/142990299596",
+        "network_recovery_controls": {
+          "asset_api_altered_retry": {
+            "accepted_replay": true,
+            "asset_api_url": "https://api.github.com/repos/rudycelekli/verify-anything/releases/assets/815683608",
+            "asset_response": "altered-fixture",
+            "initial_failure_detected": true,
+            "pip_attempts": 2,
+            "pip_network_policy": {
+              "retries": 0,
+              "socket_timeout_seconds": 10
+            },
+            "run_id": "cd3a13be9de566a2a3fae0f2815d149e21fc299f76473be71387ede1a6a3097a"
+          },
+          "asset_api_denied_retry": {
+            "accepted_replay": true,
+            "asset_api_url": "https://api.github.com/repos/rudycelekli/verify-anything/releases/assets/815683608",
+            "asset_response": "simulated-403",
+            "initial_failure_detected": true,
+            "pip_attempts": 2,
+            "pip_network_policy": {
+              "retries": 0,
+              "socket_timeout_seconds": 10
+            },
+            "run_id": "0f433ca569b7239b10784048d98416c51d678b407544a60ab51358d23feb4a29"
+          }
+        },
+        "offline_after_exhaustion": {
+          "accepted_offline_replay": true,
+          "api_status": 403,
+          "demo_started_before_offline_setup": false,
+          "online_exit_status": 1,
+          "original_environment_preserved": true,
+          "pip_attempts": 2,
+          "run_id": "38dd7a440069189d05371b84fe0fd944305273ac5027d4b4f97f3ec234d02ff4"
+        },
+        "report_sha256": "927da798176b079b9b46942bf4c9c522e971f0c8b8737c75f8622fc2d7495325"
+      }
+    },
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46744484854",
+    "separate_direct_install_matrix": {
+      "configurations": 16,
+      "first_attempt_passed": 16,
+      "latest_attempt_passed": 16,
+      "report_sha256": "2ca5955da5eeea4bd777de5630720b58872d604a9051fd6cbd485bb69cc536e2"
+    },
+    "source_revision": "59e43572024004b1198633f94f7a1a886fd52272"
+  },
   "independent_onboarding_measured": false,
   "observation_limit_seconds": 25,
   "readme_sha256": {
@@ -39,6 +141,40 @@
   },
   "samples_per_command_and_failure": 1,
   "schema_version": 1,
+  "second_local_environment": {
+    "host": {
+      "machine": "arm64",
+      "pip": "26.0.1",
+      "python": "3.14.4",
+      "system": "Darwin"
+    },
+    "results": {
+      "stall": {
+        "baseline": {
+          "elapsed_seconds": 25.011,
+          "requests": 2,
+          "status": "observation-limit"
+        },
+        "candidate": {
+          "elapsed_seconds": 10.393,
+          "requests": 1,
+          "status": "socket-read-timeout"
+        }
+      },
+      "status": {
+        "baseline": {
+          "elapsed_seconds": 7.894,
+          "requests": 6,
+          "status": "http-503"
+        },
+        "candidate": {
+          "elapsed_seconds": 0.369,
+          "requests": 1,
+          "status": "http-503"
+        }
+      }
+    }
+  },
   "wheel": {
     "filename": "verify_anything-0.1.0a8-py3-none-any.whl",
     "sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
