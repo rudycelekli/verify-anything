@@ -14,6 +14,7 @@ from .reviewer_manifest import (
 
 
 REPORTS = ("lineage", "candidate", "comparison", "repeatability", "cost")
+OPTIONAL_REPORTS = ("labels",)
 
 
 def _load_report(root, path, pin, manifest, manifest_sha, role):
@@ -33,19 +34,22 @@ def _load_report(root, path, pin, manifest, manifest_sha, role):
 
 
 def _status(role, report, manifest):
-    if role in ("candidate", "comparison"):
+    if role in ("candidate", "comparison", "labels"):
         require(type(report.get("case_count")) is int and report["case_count"] == len(manifest["cases"]),
                 f"{role} report case count differs from the frozen suite")
-    if role == "comparison":
+    if role == "labels":
+        require(digest(report.get("plan_sha256")), "label report lacks the blinded plan identity")
+        result = report.get("label_review_passed")
+    elif role == "comparison":
         require(digest(report.get("reviewer_report_sha256")) and type(report.get("paired")) is dict,
                 "comparison report lacks its candidate identity or paired results")
         return "RECORDED"
-    if role == "cost":
+    elif role == "cost":
         status = report.get("routine_cost_target")
         require(status in ("PASS", "FAIL", "NOT_EVALUABLE") and digest(report.get("receipt_index_sha256")),
                 "invalid cost target or receipt index identity")
         return status
-    if role == "lineage":
+    elif role == "lineage":
         result = report.get("declared_separation_checks_passed")
     elif role == "repeatability":
         result = report.get("repeatability_target_met")
@@ -82,7 +86,7 @@ def assemble(root, *, manifest_path, manifest_sha, reports, output):
     manifest = load_frozen(root, manifest_path, manifest_sha)
     loaded, entries = {}, {}
     for role, path, pin in reports:
-        require(role in REPORTS and role not in loaded, "unknown or repeated evaluation report role")
+        require(role in (*REPORTS, *OPTIONAL_REPORTS) and role not in loaded, "unknown or repeated evaluation report role")
         report = _load_report(root, path, pin, manifest, manifest_sha, role)
         entries[role] = {"path": path, "sha256": pin, "status": _status(role, report, manifest)}
         loaded[role] = report
@@ -93,6 +97,9 @@ def assemble(root, *, manifest_path, manifest_sha, reports, output):
         if "comparison" in loaded:
             require(loaded["comparison"]["reviewer_report_sha256"] == entries["candidate"]["sha256"],
                     "comparison report used a different candidate report")
+    if "labels" in loaded and "comparison" in loaded:
+        require(loaded["labels"]["plan_sha256"] == loaded["comparison"].get("plan_sha256"),
+                "label and comparison reports use different blinded plans")
     missing = [role for role in REPORTS if role not in entries]
     document = {
         "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,

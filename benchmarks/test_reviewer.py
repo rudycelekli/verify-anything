@@ -17,6 +17,7 @@ from benchmarks.operator_packet import run_method, seal_report, stage_packet, ve
 from benchmarks.protected_comparison import BASELINES, compare, prepare_plan
 from benchmarks.reviewer import run_cases, score
 from benchmarks.reviewer_cost import score_cost
+from benchmarks.reviewer_labels import audit as audit_labels
 from benchmarks.reviewer_lineage import audit
 from benchmarks.reviewer_manifest import freeze, load_frozen, private_root, write_document
 from benchmarks.reviewer_packet import assemble
@@ -95,6 +96,50 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_blinded_reference_labels_keep_unresolved_and_conflicting_cases(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            frozen = freeze(root, "draft.json", "manifest.json")
+            manifest = load_frozen(root, "manifest.json", frozen)
+            pins = {"implementation_sha256": "1" * 64, "protocol_sha256": "2" * 64}
+            write_document(root / "methods.json", {method: pins for method in BASELINES})
+            plan_sha = prepare_plan(root, manifest, frozen, "methods.json", "plan.json")
+            plan = read_json((root / "plan.json").read_bytes())
+            labels = {case["contract"]["sha256"]: case["expected"] for case in manifest["cases"]}
+
+            def ledger(name, reviewer, replace):
+                decisions = []
+                for case in plan["cases"]:
+                    label = labels[case["input"]["contract"]]
+                    decisions.append({"id": case["id"], "label": replace.get(label, label)})
+                ref = write_document(root / name, {
+                    "schema_version": 1, "reviewer": reviewer, "plan_sha256": plan_sha,
+                    "labels": decisions,
+                })
+                return name, ref
+
+            first = ledger("first.json", "first", {"REJECTED": "ACCEPTED"})
+            second = ledger("second.json", "second", {"REJECTED": "ACCEPTED", "INCONCLUSIVE": "UNRESOLVED"})
+            options = dict(manifest=manifest, manifest_sha=frozen, plan_path="plan.json", plan_sha=plan_sha)
+            report_pin, passed = audit_labels(root, **options, ledgers=[first, second], out="labels.json")
+            self.assertFalse(passed)
+            report = read_json((root / "labels.json").read_bytes())
+            self.assertEqual(report["dispositions"], {"match": 1, "frozen_label_conflict": 1, "unresolved": 1})
+            self.assertEqual(len(report["critical_cases_needing_review"]), 1)
+            self.assertFalse(report["reviewer_independence_verified"])
+            with self.assertRaisesRegex(VerifyAnythingError, "repeated reference reviewer"):
+                audit_labels(root, **options, ledgers=[first, first], out="duplicate.json")
+            with self.assertRaisesRegex(VerifyAnythingError, "at least two distinct"):
+                audit_labels(root, **options, ledgers=[first], out="single.json")
+            wrong = write_document(root / "comparison.json", {
+                "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": frozen,
+                "reviewer_report_sha256": "3" * 64, "case_count": 3, "plan_sha256": "4" * 64, "paired": {},
+            })
+            with self.assertRaisesRegex(VerifyAnythingError, "different blinded plans"):
+                assemble(root, manifest_path="manifest.json", manifest_sha=frozen, output="misbound.json",
+                         reports=[("labels", "labels.json", report_pin), ("comparison", "comparison.json", wrong)])
+
     def test_named_profiles_reject_looser_thresholds_and_survive_replay(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)

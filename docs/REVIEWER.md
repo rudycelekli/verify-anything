@@ -8,7 +8,7 @@ Independent reviewers can register interest through the public volunteer form. A
 
 Use a reviewer-owned working directory with mode `0700` outside Git worktrees for a `reviewer-held` suite. Keep case labels, frozen manifests, receipt indexes, reports, and the evidence store in that directory. Evidence bundles contain raw snapshots. The producer should receive only the task and inputs they are authorized to see. Keep protected labels, scoring thresholds, and oracle implementation in the reviewer's custody according to the evaluation plan.
 
-Preregister the candidate selection and grouping rules, label adjudication, planned comparisons, acceptance thresholds, and verifier artifact fingerprint before the evaluation. Give independent reviewers separate access to the protected cases and labels. Record adjudication, ambiguous labels, exclusions, and any corrections in the private review record. Freeze again under a new suite version when the case set, labels, thresholds, engine version, or inputs change. Preserve prior manifests, evidence, and failures.
+Preregister the candidate selection and grouping rules, label adjudication, planned comparisons, acceptance thresholds, and verifier artifact fingerprint before the evaluation. Give each independent reviewer separate access to the approved inputs. Collect judgments before revealing the frozen labels or candidate outcomes. Record adjudication, ambiguous labels, exclusions, and any corrections in the private review record. Freeze again under a new suite version when the case set, labels, thresholds, engine version, or inputs change. Preserve prior manifests, evidence, and failures.
 
 The kit checks observed inputs against public fixture IDs, exact before-and-after snapshot pairs, and public contract rule fingerprints. It indexes the generated development cases, authored workflows, evaluator intervention witnesses, and JSON Pointer relations. A known rule fingerprint stays the same when only a contract ID or version changes. Near-duplicates, outside corpora, reviewer independence, confidentiality, and access control require review outside the kit.
 
@@ -156,6 +156,21 @@ python -m benchmarks.operator_packet stage --root "$review_root" \
 ```
 
 The reviewer retains the full manifest and reference labels. Review the staged contracts and payloads for label leakage and share the approved packet over the authorized private channel. The operator supplies the separately recorded plan hash and can verify the copied packet from a checkout with Verify Anything installed. Transfer the packet in a way that preserves file modes. The verifier checks the canonical contract and both snapshot digests.
+
+### Audit blind reference labels
+
+For an agreement check, give at least two independent reviewers the same verified input packet before comparison results are available. Each submits a private ledger with `schema_version: 1`, `plan_sha256`, a pseudonymous `reviewer` ID, and a `labels` array of opaque case `id` and `label` entries. Each ledger covers every case. Use `UNRESOLVED` when the reviewer lacks confidence and `INCONCLUSIVE` when the case itself is deliberately unverifiable. Log ledger hashes separately.
+
+```sh
+python -m benchmarks.reviewer_labels --root "$review_root" \
+  --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+  --plan comparison-plan.json --plan-sha256 "$plan_sha" --out label-report.json \
+  --ledger first-labels.json "$first_sha" --ledger second-labels.json "$second_sha"
+```
+
+Exit 0 means every reviewer agreed with the frozen label on every case. Exit 1 preserves the report and flags unresolved cases, disagreements, or consensus that conflicts with the frozen label. Exit 2 indicates invalid intake. The report includes critical cases needing review. Confirm reviewer independence separately. Record any adjudication and freeze a new suite version if labels change. Add the audit to a review packet with `--report labels label-report.json "$label_report_sha"`. The packet checks that the comparison uses the same blinded plan.
+
+### Run and compare the baselines
 
 ```sh
 python -m benchmarks.operator_packet verify --packet "$operator_packet" --plan-sha256 "$plan_sha"
