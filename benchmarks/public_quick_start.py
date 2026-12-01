@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import platform
 import re
-from shutil import copyfile
+from shutil import copyfile, which
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -53,17 +53,21 @@ def _accepted_demo(output):
     return next(case for case in demo["cases"] if case["verdict"] == "ACCEPTED")
 
 
-def _check_installed_wheel(directory, environment, wheel, venv, *, source_url=None):
+def _check_installed_wheel(directory, environment, wheel, venv, *, source_url=None, allow_recovery=False):
     provenance = subprocess.check_output([
         directory / venv / "bin/python", "-I", "-c",
         "from importlib.metadata import distribution; print(distribution('verify-anything').read_text('direct_url.json'))",
     ], cwd=directory, env=environment, timeout=30)
     direct = json.loads(provenance)
-    if direct["url"] != (source_url or wheel.url) or direct["archive_info"]["hashes"]["sha256"] != wheel.digest:
+    approved = {source_url or wheel.url}
+    if allow_recovery:
+        approved.update(path.as_uri() for path in (directory / venv).glob(f"download.*/{wheel.name}"))
+    if direct["url"] not in approved or direct["archive_info"]["hashes"]["sha256"] != wheel.digest:
         raise ValueError("the commands did not install the approved public wheel")
+    return direct["url"]
 
 
-def _pip_failure_environment(directory, environment, failures):
+def _download_control(directory, environment, *, altered=False):
     driver = directory / "python"
     # Inject the certificate failure via real pip's command line. The runner
     # starts as the bootstrap interpreter, then instruments the new venv.
@@ -93,46 +97,78 @@ if args[:4] == ["-I", "-m", "pip", "--isolated"] and "install" in args:
     attempts = len(trace.read_bytes().splitlines()) if trace.exists() else 0
     with trace.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(args) + "\n")
-    if attempts < int(os.environ["VERIFY_ANYTHING_PIP_FAILURES"]):
+    if attempts == 0:
         args += ["--retries", "0", "--cert", str(trace.with_name("missing-ca.pem"))]
 os.execv(python, [str(python), *args])
 ''', encoding="utf-8")
     driver.chmod(0o700)
-    trace = directory / "pip-attempts.jsonl"
-    return trace, environment | {
+    curl = which("curl", path=environment["PATH"])
+    if curl is None:
+        raise ValueError("curl is required to check the documented release recovery")
+    asset_driver = directory / "curl"
+    asset_driver.write_text(f"#!{sys.executable}\n" + r'''
+import json
+import os
+from pathlib import Path
+import sys
+
+args = sys.argv[1:]
+Path(os.environ["VERIFY_ANYTHING_ASSET_TRACE"]).write_text(json.dumps(args), encoding="utf-8")
+if os.environ["VERIFY_ANYTHING_ALTER_ASSET"] == "yes":
+    Path(args[args.index("--output") + 1]).write_bytes(b"synthetic wrong wheel bytes")
+else:
+    os.execv(os.environ["VERIFY_ANYTHING_REAL_CURL"], [os.environ["VERIFY_ANYTHING_REAL_CURL"], *args])
+''', encoding="utf-8")
+    asset_driver.chmod(0o700)
+    pip_trace = directory / "pip-attempts.jsonl"
+    asset_trace = directory / "asset-request.json"
+    return pip_trace, asset_trace, environment | {
+        "PATH": f"{directory}:{environment['PATH']}",
         "VERIFY_ANYTHING_PYTHON": str(driver),
-        "VERIFY_ANYTHING_RETRY_TRACE": str(trace),
-        "VERIFY_ANYTHING_PIP_FAILURES": str(failures),
+        "VERIFY_ANYTHING_RETRY_TRACE": str(pip_trace),
+        "VERIFY_ANYTHING_ASSET_TRACE": str(asset_trace),
+        "VERIFY_ANYTHING_REAL_CURL": curl,
+        "VERIFY_ANYTHING_ALTER_ASSET": "yes" if altered else "no",
     }
+
+
+def _check_retry_pins(pip_trace, asset_trace, wheel):
+    attempts = [json.loads(line) for line in pip_trace.read_bytes().splitlines()]
+    asset = json.loads(asset_trace.read_bytes())
+    if not re.fullmatch(rf"https://api.github.com/repos/{re.escape(wheel.repository)}/releases/assets/[0-9]+", asset[-1]):
+        raise ValueError("the retry must use the release asset endpoint for the approved repository")
+    path = (asset_trace.parent / asset[asset.index("--output") + 1]).resolve()
+    if (path.name != wheel.name or len(attempts) != 2
+            or f"{wheel.url}#sha256={wheel.digest}" not in attempts[0]
+            or f"{path.as_uri()}#sha256={wheel.digest}" not in attempts[1]):
+        raise ValueError("both documented install attempts must verify the approved wheel hash")
+    return path.as_uri(), asset[-1]
 
 
 def _check_transient_install_retry(directory, environment, wheel, install, replay):
     directory.mkdir()
-    trace, hooked = _pip_failure_environment(directory, environment, 1)
+    pip_trace, asset_trace, hooked = _download_control(directory, environment)
     result = subprocess.run(["sh", "-c", install], cwd=directory, env=hooked, capture_output=True,
                             check=True, timeout=120)
-    attempts = [json.loads(line) for line in trace.read_bytes().splitlines()]
-    pinned = f"{wheel.url}#sha256={wheel.digest}"
-    if (b"missing-ca.pem" not in result.stderr or result.stderr.count(b"Retrying once") != 1
-            or len(attempts) != 2 or any(pinned not in args for args in attempts)):
+    source_url, asset_url = _check_retry_pins(pip_trace, asset_trace, wheel)
+    if b"missing-ca.pem" not in result.stderr or result.stderr.count(b"Retrying once") != 1:
         raise ValueError("README must recover from the first failure with one pinned retry")
     accepted = _accepted_demo(result.stdout)
     output, _ = _run(replay, directory, environment)
     check_demo_replay(output, accepted)
-    _check_installed_wheel(directory, environment, wheel, ".venv")
-    return {"initial_failure_detected": True, "pip_attempts": len(attempts), "accepted_replay": True,
-            "run_id": accepted["run_id"]}
+    _check_installed_wheel(directory, environment, wheel, ".venv", source_url=source_url)
+    return {"initial_failure_detected": True, "pip_attempts": 2, "accepted_replay": True,
+            "asset_api_url": asset_url, "run_id": accepted["run_id"]}
 
 
 def _check_install_retry(directory, environment, wheel, install, replay):
     directory.mkdir()
-    trace, hooked = _pip_failure_environment(directory, environment, 2)
+    pip_trace, asset_trace, hooked = _download_control(directory, environment, altered=True)
     failed = subprocess.run(["sh", "-c", install], cwd=directory, env=hooked, capture_output=True, timeout=120)
-    if len(trace.read_bytes().splitlines()) != 2:
-        raise ValueError("README must stop after two failed pip attempts")
+    _check_retry_pins(pip_trace, asset_trace, wheel)
     previous = directory / ".venv/pyvenv.cfg"
     evidence = directory / "demo-evidence"
-    if (failed.returncode == 0 or b"missing-ca.pem" not in failed.stderr
+    if (failed.returncode == 0 or b"missing-ca.pem" not in failed.stderr or b"DO NOT MATCH THE HASHES" not in failed.stderr
             or failed.stderr.count(b"Retrying once") != 1 or not previous.is_file()
             or evidence.exists() or (directory / ".venv/demo.json").exists()
             or (directory / ".venv/demo-evidence").exists()):
@@ -151,10 +187,11 @@ def _check_install_retry(directory, environment, wheel, install, replay):
     accepted = _accepted_demo(output)
     output, _ = _run(replay, directory, retry_environment)
     check_demo_replay(output, accepted)
-    _check_installed_wheel(directory, retry_environment, wheel, venv)
+    _check_installed_wheel(directory, retry_environment, wheel, venv, allow_recovery=True)
     if original_files() != original_environment or evidence.read_text() != "pre-existing file from another workflow":
         raise ValueError("retry changed the original environment or the working directory's evidence path")
-    return {"download_failure_detected": True, "original_environment_preserved": True, "accepted_replay": True,
+    return {"download_failure_detected": True, "altered_asset_rejected": True,
+            "original_environment_preserved": True, "accepted_replay": True,
             "unrelated_evidence_path_preserved": True, "run_id": accepted["run_id"]}
 
 
@@ -270,7 +307,10 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
         elapsed_seconds = (perf_counter_ns() - study_started) / 1e9
         check_demo_replay(output, accepted)
         source_url = (directory / wheel.name).as_uri() if supplied_wheel else None
-        _check_installed_wheel(directory, environment, wheel, ".venv", source_url=source_url)
+        origin = _check_installed_wheel(directory, environment, wheel, ".venv", source_url=source_url,
+                                        allow_recovery=not study_protocol)
+        if not study_protocol:
+            captured["install_route"] = "direct" if origin == wheel.url else "asset-api-recovery"
         if check_retry:
             captured["transient_install_retry"] = _check_transient_install_retry(
                 directory / "transient-install-failure", environment, wheel, install_command, replay_command,

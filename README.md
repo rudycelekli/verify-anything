@@ -18,12 +18,23 @@ Run this in a fresh working directory on Linux or macOS with Python 3.11 or newe
 verify_anything_python="${VERIFY_ANYTHING_PYTHON:-python3}"
 verify_anything_env="${VERIFY_ANYTHING_DEMO_ENV:-.venv}"
 verify_anything_url='https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify_anything-0.1.0a8-py3-none-any.whl#sha256=fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24'
+verify_anything_asset='https://api.github.com/repos/rudycelekli/verify-anything/releases/assets/815683608'
+verify_anything_install() {
+  PIP_CONFIG_FILE=/dev/null "$verify_anything_env/bin/python" -I -m pip \
+    --isolated --disable-pip-version-check install --no-index --no-deps --no-cache-dir "$@"
+}
 "$verify_anything_python" -I -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else f"Python {sys.version.split()[0]} is too old. Select Python 3.11 or newer with VERIFY_ANYTHING_PYTHON.")' &&
   mkdir -- "$verify_anything_env" &&
   "$verify_anything_python" -I -m venv "$verify_anything_env" &&
-  (PIP_CONFIG_FILE=/dev/null "$verify_anything_env/bin/python" -I -m pip --isolated --disable-pip-version-check install --no-index --no-deps --no-cache-dir "$verify_anything_url" || {
-    printf '%s\n' 'The wheel install failed. Retrying once with the same SHA-256 pin.' >&2
-    PIP_CONFIG_FILE=/dev/null "$verify_anything_env/bin/python" -I -m pip --isolated --disable-pip-version-check install --no-index --no-deps --no-cache-dir --force-reinstall "$verify_anything_url"
+  (verify_anything_install "$verify_anything_url" || {
+    printf '%s\n' 'The wheel install failed. Retrying once through the GitHub asset API with the same SHA-256 pin.' >&2
+    verify_anything_download=$(mktemp -d "$verify_anything_env/download.XXXXXX") &&
+    verify_anything_wheel="${verify_anything_download}/verify_anything-0.1.0a8-py3-none-any.whl" &&
+    curl -q --fail --silent --show-error --location --max-time 30 --max-filesize 1048576 \
+      --proto '=https' --proto-redir '=https' -H 'Accept: application/octet-stream' \
+      -H 'X-GitHub-Api-Version: 2022-11-28' --output "$verify_anything_wheel" "$verify_anything_asset" &&
+    verify_anything_file=$("$verify_anything_env/bin/python" -I -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve().as_uri())' "$verify_anything_wheel") &&
+    verify_anything_install --force-reinstall "$verify_anything_file#${verify_anything_url#*#}"
   }) &&
   "$verify_anything_env/bin/python" -I -m verify_anything demo --evidence-dir "$verify_anything_env/demo-evidence" > "$verify_anything_env/demo.json" &&
   cat "$verify_anything_env/demo.json"
@@ -37,7 +48,7 @@ verify_anything_run_id=$("$verify_anything_env/bin/python" -I -c 'import json, s
   "$verify_anything_env/bin/python" -I -m verify_anything replay "$verify_anything_run_id" --evidence-dir "$verify_anything_env/demo-evidence"
 ```
 
-If the pip command fails, the quick start reruns it once with the same wheel hash. If `.venv` already exists or the retry fails, run `export VERIFY_ANYTHING_DEMO_ENV=.venv-retry` and rerun both blocks, or use the offline fallback below. Choose an environment name that does not already exist. Each environment holds its own demo JSON and replay evidence.
+If the direct download fails, the quick start uses `curl` to fetch the same release asset through GitHub's API and pip checks the original wheel hash. Use the offline fallback if `curl` is unavailable. If `.venv` already exists or the retry fails, run `export VERIFY_ANYTHING_DEMO_ENV=.venv-retry` and rerun both blocks, or use the offline fallback below. Choose an environment name that does not already exist. Each environment holds its own demo JSON and replay evidence.
 
 The install ignores pip configuration and installs only the pinned wheel into the fresh environment. The demo and replay commands use Python's isolated mode so they load the verifier from the fresh environment even when `PYTHONPATH` points to another checkout. Tell us what happened on your first run, including successful replays and steps where you got stuck. [First-use feedback](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml)
 
