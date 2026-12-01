@@ -166,6 +166,10 @@ class OnboardingStudyTests(unittest.TestCase):
         with patch("benchmarks.onboarding_study.verify_installed_wheel"):
             initial = freeze_plan(self.root, draft="draft.json", protocol="protocol.md", out="plan-0.json")
             options = dict(plan="plan-0.json", plan_sha=initial, additions="first.json", out="plan-1.json")
+            state = self.root / f".enrollment-{initial}"
+            with self.assertRaisesRegex(VerifyAnythingError, "outside enrollment state directories"):
+                extend_plan(self.root, **(options | {"out": f"{state.name}/head.json"}))
+            self.assertFalse(state.exists())
             with patch("benchmarks.onboarding_study.replace_document", side_effect=OSError("interrupted publish")):
                 with self.assertRaisesRegex(OSError, "interrupted publish"):
                     extend_plan(self.root, **options)
@@ -177,7 +181,7 @@ class OnboardingStudyTests(unittest.TestCase):
                 extend_plan(self.root, **(options | {"additions": "second.json", "out": "fork.json"}))
             self.assertFalse((self.root / "fork.json").exists())
             final = extend_plan(self.root, plan="plan-1.json", plan_sha=pin, additions="second.json", out="plan-2.json")
-            head = read_json((self.root / f".enrollment-{initial}/head.json").read_bytes())
+            head = read_json((state / "head.json").read_bytes())
             self.assertEqual(head, {"path": "plan-2.json", "sha256": final})
             self.assertEqual([row["participant"] for row in read_json((self.root / "plan-2.json").read_bytes())["roster"]],
                              ["first", "second"])

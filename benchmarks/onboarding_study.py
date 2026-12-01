@@ -182,6 +182,8 @@ def extend_plan(root, *, plan, plan_sha, additions, out):
     extension = study | {"roster": study["roster"] + new, "parent_plan": previous}
     extension.pop("frozen_at")
     destination = private_path(root, out)
+    require(not destination.relative_to(root).parts[0].startswith(".enrollment-"),
+            "enrollment plan output must be outside enrollment state directories")
     state = private_path(root, f".enrollment-{genesis_sha}")
     state.mkdir(mode=0o700, exist_ok=True)
     private_root(state)
