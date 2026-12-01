@@ -667,6 +667,33 @@ class OnboardingStudyTests(unittest.TestCase):
             "matched": "success", "changed-checks": "replay_output_unverified", "absent": "replay_output_unverified",
         })
 
+    def test_withdrawal_during_later_replay_prevents_score_publication(self):
+        first = self.attempt("first")
+        second = self.attempt("second")
+        replay = EvidenceStore.replay
+
+        def withdraw_while_replaying(store, run_id):
+            result = replay(store, run_id)
+            if run_id == second["run_id"]:
+                EvidenceStore(self.root / "evidence/first").revoke(first["run_id"], "synthetic late withdrawal")
+            return result
+
+        rows = [first, second]
+        with patch.object(EvidenceStore, "replay", withdraw_while_replaying):
+            with self.assertRaisesRegex(VerifyAnythingError, "onboarding receipt was withdrawn during evaluation"):
+                self.report(["first", "second"], rows)
+        self.assertFalse((self.root / "report.json").exists())
+
+        with patch("benchmarks.onboarding_study.verify_installed_wheel"):
+            plan_sha = sha256((self.root / "plan.json").read_bytes())
+            observations_sha = sha256((self.root / "observations.json").read_bytes())
+            score(self.root, plan="plan.json", plan_sha=plan_sha, observations="observations.json",
+                  observations_sha=observations_sha, out="report.json")
+        current = read_json((self.root / "report.json").read_bytes())
+        self.assertEqual(current["participant_outcomes"], {"first": "replay_unverified", "second": "success"})
+        self.assertEqual(current["platforms"][self.platform]["attempts_preregistered"], 2)
+        self.assertEqual(current["platforms"][self.platform]["unassisted_on_time"], 1)
+
     def test_reused_evidence_is_rejected(self):
         first = self.attempt("p1")
         with self.assertRaisesRegex(VerifyAnythingError, "reused study evidence"):

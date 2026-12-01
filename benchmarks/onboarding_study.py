@@ -463,9 +463,10 @@ def _outcome(root, platform, architecture, row, study, contract_sha, *, observer
         if phases is None:
             return "timing_unverified", None, None
         duration = max(duration, phases["total"])
+    receipt = original["execution_id"], store, run_id
     if row["assisted"]:
-        return "assisted", phases, original["execution_id"]
-    return ("success" if duration <= DEADLINE_SECONDS else "late"), phases, original["execution_id"]
+        return "assisted", phases, receipt
+    return ("success" if duration <= DEADLINE_SECONDS else "late"), phases, receipt
 
 
 def _load_study(root, plan, plan_sha):
@@ -533,11 +534,20 @@ def _study_attempts(root, study, roster, rows, frozen_at, enrolled, scored_at):
                               frozen_at=frozen_at if enrolled is None else enrolled[participant], scored_at=scored_at)
         for participant, (platform, architecture) in roster.items()
     }
-    executions = Counter(execution_id for _, _, execution_id in evaluated.values() if execution_id is not None)
-    return {
-        participant: ("evidence_reused", None) if executions[execution_id] > 1 else (outcome, timing)
-        for participant, (outcome, timing, execution_id) in evaluated.items()
+    receipts = [receipt for _, _, receipt in evaluated.values() if receipt is not None]
+    executions = Counter(execution_id for execution_id, _, _ in receipts)
+    attempts = {
+        participant: ("evidence_reused", None) if receipt and executions[receipt[0]] > 1 else (outcome, timing)
+        for participant, (outcome, timing, receipt) in evaluated.items()
     }
+    return attempts, receipts
+
+
+def _require_current_receipts(receipts):
+    for _, store, run_id in receipts:
+        require(store.path.is_dir(), "onboarding evidence store disappeared during evaluation")
+        require(store.revocation(run_id) is None, "onboarding receipt was withdrawn during evaluation")
+        require(store.path.is_dir(), "onboarding evidence store disappeared during evaluation")
 
 
 def _pending_observation(root, participant):
@@ -557,12 +567,13 @@ def inspect_progress(root, *, plan, plan_sha, observer_log=None):
     inspected_at = _utc(now())
     payload = read_bytes(private_path(root, observer_log)) if observer_log is not None else None
     rows = _capture_draft(root, payload, roster) if payload is not None else {}
-    attempts = _study_attempts(root, study, roster, rows, frozen_at, enrolled, inspected_at)
+    attempts, receipts = _study_attempts(root, study, roster, rows, frozen_at, enrolled, inspected_at)
     platforms = {platform: Counter() for platform in PLATFORMS}
     for participant, (status, _) in attempts.items():
         if status == "missing":
             status = _pending_observation(root, participant)
         platforms[roster[participant][0]][status] += 1
+    _require_current_receipts(receipts)
     _require_current_head(root, genesis_sha, plan, plan_sha)
     return {
         "schema_version": 1, "study_id": study["study_id"], "classification": study["classification"],
@@ -620,7 +631,7 @@ def evaluate(root, *, plan, plan_sha, observations, observations_sha, scored_at,
         eligible_for_targets = eligible_for_targets and complete
     rows = _observations(_read_pinned(root, observations, observations_sha), roster)
     wheel_sha = study["wheel"]["sha256"]
-    attempts = _study_attempts(root, study, roster, rows, frozen_at, enrolled, scored_at)
+    attempts, receipts = _study_attempts(root, study, roster, rows, frozen_at, enrolled, scored_at)
     outcomes = {participant: outcome for participant, (outcome, _) in attempts.items()}
     results = {}
     for platform in PLATFORMS:
@@ -646,7 +657,8 @@ def evaluate(root, *, plan, plan_sha, observations, observations_sha, scored_at,
                 }
             results[platform]["by_architecture"] = by_architecture
     if require_current_head:
-        _require_current_head(root, genesis_sha, plan, plan_sha)
+        _require_current_receipts(receipts)
+    _require_current_head(root, genesis_sha, plan, plan_sha)
     return {
         "schema_version": 1, "study_id": study["study_id"], "classification": study["classification"],
         "delivery_route": study["delivery_route"], "wheel_sha256": wheel_sha,
