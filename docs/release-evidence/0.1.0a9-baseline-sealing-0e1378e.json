@@ -1,0 +1,62 @@
+{
+  "control": {
+    "case_count": 3,
+    "changed_packet_rejected_without_report": true,
+    "legacy_comparison_schemas_replayed": [
+      1,
+      2,
+      3
+    ],
+    "restored_packet_yields_original_report_sha256": true
+  },
+  "distributions": {
+    "verify_anything-0.1.0a9-py3-none-any.whl": "c50e4bd0eaab8d0daae247a4f6e51fe7aa7a6e444348f20399e14b631470f80e",
+    "verify_anything-0.1.0a9.tar.gz": "6a218204d32806ab4801d1d6520fac02c089c415f20e73c663d203ee482da37c"
+  },
+  "hosted": {
+    "artifact_id": 15523751784,
+    "distribution_archive_sha256": "4b152917646fbfa86af3c7b075ea581f5171fc81bbdd8fb6c8803c149fb609d9",
+    "installed_package_checks": {
+      "test (macos-15, 3.11)": {
+        "job_id": 142874861065,
+        "log_sha256": "ccf33c16300aa745d4fa6fe107f211b62da3f0c546564e6d9ac17d214bcd6766"
+      },
+      "test (macos-15, 3.12)": {
+        "job_id": 142874861099,
+        "log_sha256": "8a6abce59988f4ac625016321ef269d614e7f322efcac206dc245475a7f5ff67"
+      },
+      "test (macos-15, 3.13)": {
+        "job_id": 142874860934,
+        "log_sha256": "830f7b52fd6c2ecde3ce18e76dc29fad2d7e552494af82dcf4b11e571fb09cc0"
+      },
+      "test (macos-15, 3.14)": {
+        "job_id": 142874861130,
+        "log_sha256": "8e94336d1d1ada10e6a6a810f8cb2b29aab43bdf4a2c37d4246762937e0a941b"
+      },
+      "test (ubuntu-24.04, 3.11)": {
+        "job_id": 142874860860,
+        "log_sha256": "0a46243c72a7505335754879a31897b2ae435e16eff55c412308254402f79325"
+      },
+      "test (ubuntu-24.04, 3.12)": {
+        "job_id": 142874861217,
+        "log_sha256": "020c7a7a388e432fe85452efa1e960ec752c9c28c1cf67fa6c7d002a314a406f"
+      },
+      "test (ubuntu-24.04, 3.13)": {
+        "job_id": 142874861109,
+        "log_sha256": "11b9d1e2fc60caac14ccb8dcb3c72c44bad7435adb69bc7b2a59a00e0a798f36"
+      },
+      "test (ubuntu-24.04, 3.14)": {
+        "job_id": 142874861158,
+        "log_sha256": "d5e2afcfd665ba8e1f29f589fd199294f9d746b5eb22278b24d0cb6cb26c07cc"
+      }
+    },
+    "jobs_passed": 13,
+    "matches_local_rebuild": true,
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46712320153"
+  },
+  "protected_outcomes_measured": false,
+  "schema_version": 1,
+  "scope": "Synthetic check of externally measured baseline report sealing.",
+  "source_revision": "0e1378e6dba2309f1ac72c7132b73f9748f17746",
+  "version": "0.1.0a9"
+}
