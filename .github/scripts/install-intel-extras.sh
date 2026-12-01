@@ -24,6 +24,7 @@ if [[ "$(shasum -a 256 < "$source" | cut -d ' ' -f 1)" != "$source_sha" ]]; then
   exit 1
 fi
 base_python=$(command -v "${VA_EXTRAS_PYTHON:-python3}")
+base_python="$(cd "$(dirname "$base_python")" && pwd -P)/$(basename "$base_python")"
 script_dir=$(cd "$(dirname "$0")" && pwd -P)
 
 unset PYTHONPATH PYTHONHOME

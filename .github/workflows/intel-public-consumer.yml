@@ -31,8 +31,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release download "v$RELEASE" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/public" \
-            --pattern "verify_anything-$RELEASE-py3-none-any.whl" --pattern "verify_anything-$RELEASE.tar.gz"
+          set -euo pipefail
+          wheel="verify_anything-$RELEASE-py3-none-any.whl"
+          source="verify_anything-$RELEASE.tar.gz"
+          log="$RUNNER_TEMP/public-download.log"
+          for attempt in 1 2 3; do
+            staged="$RUNNER_TEMP/download-$attempt"
+            mkdir "$staged"
+            printf 'Download attempt %s\n' "$attempt" | tee -a "$log"
+            if [[ "$attempt" -eq 1 ]]; then
+              gh release download "v$RELEASE" --repo "$GITHUB_REPOSITORY" --dir "$staged" \
+                --pattern "$wheel" --pattern "$source" >> "$log" 2>&1 || continue
+            else
+              for file in "$wheel" "$source"; do
+                url="https://github.com/$GITHUB_REPOSITORY/releases/download/v$RELEASE/$file"
+                curl --fail --silent --show-error --location --retry 2 --retry-all-errors --max-time 30 \
+                  "$url?probe=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$attempt" --output "$staged/$file" >> "$log" 2>&1 || break
+              done
+            fi
+            if (cd "$staged" && printf '%s  %s\n' "$WHEEL_SHA" "$wheel" "$SOURCE_SHA" "$source" | shasum -a 256 -c -) \
+                2>&1 | tee -a "$log"; then
+              mv "$staged" "$RUNNER_TEMP/public"
+              exit 0
+            fi
+          done
+          cat "$log"
+          exit 1
       - name: Follow the documented Intel Mac install procedure
         shell: bash
         run: |
@@ -87,5 +111,6 @@ jobs:
             ${{ runner.temp }}/intel-extras/build/build-seconds.txt
             ${{ runner.temp }}/intel-extras/build/local-wheel.sha256
             ${{ runner.temp }}/interface-results.json
+            ${{ runner.temp }}/public-download.log
           if-no-files-found: error
           retention-days: 30
