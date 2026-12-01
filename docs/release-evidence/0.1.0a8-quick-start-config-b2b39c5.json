@@ -1,0 +1,50 @@
+{
+  "independent_onboarding_measured": false,
+  "local_baseline": {
+    "demo_produced": false,
+    "installed_to_caller_target": true,
+    "readme_revision": "c8ad810",
+    "readme_sha256": "55a32a3aeff93bc661c99fcc6829072175709745462b8aa19eae3a5c4145ae1f",
+    "scope": "synthetic",
+    "verifier_import_in_venv_failed": true,
+    "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+  },
+  "public_install_matrix": {
+    "configurations": 16,
+    "first_attempt_passed": 16,
+    "summary_artifact_id": 15517784396,
+    "summary_report_sha256": "61d2c331be6cd31dfae00b44bb8e6b4998152412b677b36db9e09c099a0a1c3a"
+  },
+  "rehearsal": {
+    "hosts": {
+      "Darwin": {
+        "artifact_archive_sha256": "ff2ea0583ea9bc60f72b630942a04f6ad8a655be96c0447a44ca66a1e944d812",
+        "artifact_id": 15518436354,
+        "custom_pip_settings_ignored_on_both_routes": true,
+        "download_and_replay_passed": true,
+        "offline_install_and_replay_passed": true,
+        "one_failed_download_recovered_after_attempts": 2,
+        "readme_sha256": "b9cd514752b78d29191c717d0a3f40612aa52d9602860aa2b5d612f33c161b66",
+        "report_sha256": "e8abdb905071303c09317d75b3fc3546407792aba43cd3a6bb60d74699158d43"
+      },
+      "Linux": {
+        "artifact_archive_sha256": "4c386c7a9f061b646af75cc5d43d38232551e4b4113a9cc7efc5eb0d1d525ae1",
+        "artifact_id": 15518360913,
+        "custom_pip_settings_ignored_on_both_routes": true,
+        "download_and_replay_passed": true,
+        "offline_install_and_replay_passed": true,
+        "one_failed_download_recovered_after_attempts": 2,
+        "readme_sha256": "b9cd514752b78d29191c717d0a3f40612aa52d9602860aa2b5d612f33c161b66",
+        "report_sha256": "04ba8874c8faffd02581df1eddf767fba5c8af706922deb5a0f2a97368d45850"
+      }
+    },
+    "jobs_passed": 19,
+    "url": "https://github.com/rudycelekli/verify-anything/actions/runs/46705547444"
+  },
+  "release_tag": "v0.1.0a8",
+  "schema_version": 1,
+  "scope": "Synthetic testing of public GitHub alpha 8 instructions.",
+  "source_sha256": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb",
+  "tested_instructions_revision": "b2b39c544358cb2faa563c83db3fe94892a91cd9",
+  "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+}

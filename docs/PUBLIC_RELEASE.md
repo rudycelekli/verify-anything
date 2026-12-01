@@ -2,6 +2,8 @@
 
 **Engineering alpha `0.1.0a8` is public on GitHub.** Start with the pinned quick start or the offline fallback. The public wheel has hosted install and replay evidence across 16 Linux and macOS configurations. [GitHub release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8) · [Quick start](../README.md#quick-start) · [Published wheel evidence](release-evidence/0.1.0a8.json)
 
+The alpha 8 quick start isolates pip and Python from local settings. The previous commands could put the package outside the virtual environment if `PIP_TARGET` was set. The revised instructions installed and replayed the same wheel online and offline on hosted Linux and macOS with conflicting settings. The separate public-download matrix passed all 16 first attempts. [Quick-start benchmark evidence](release-evidence/0.1.0a8-quick-start-config-b2b39c5.json)
+
 The `0.1.0a9` build at `aceddc3` is an unpublished candidate with its own artifact hashes and core compatibility results. PyPI publication, independent onboarding, protected evaluation, MVP promotion, and research v1 qualification remain open. [Candidate evidence](release-evidence/0.1.0a9-aceddc3.json) · [Acceptance and release decisions](ACCEPTANCE.md)
 
 Verify Anything evaluates a reviewer-owned contract against observed local state and records an accepted, rejected, or inconclusive outcome. Its initial scope is local software outputs, structured data transformations, and filesystem changes. A signed result is evidence that a trusted key attested to specific manifest bytes. The contract, method of observation, and current reviewer policy determine what those bytes establish. [Architecture](ARCHITECTURE.md) · [Signed evidence](ATTESTATIONS.md) · [Threat model](THREAT_MODEL.md)
