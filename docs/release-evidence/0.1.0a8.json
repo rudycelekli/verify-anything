@@ -448,6 +448,45 @@
     "verify_anything-0.1.0a8-py3-none-any.whl": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
     "verify_anything-0.1.0a8.tar.gz": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb"
   },
+  "quick_start_module_isolation": {
+    "configurations": [
+      {
+        "machine": "x86_64",
+        "offline_shadow_ignored": true,
+        "online_shadow_ignored": true,
+        "python": "3.12.16",
+        "quick_start_report_sha256": "bcdfdf5bb47a6d9c2be427a47f3eb946a7c30df1c4eb8b0f96d35b7f73a2601e",
+        "runner": "ubuntu-24.04",
+        "system": "Linux"
+      },
+      {
+        "machine": "arm64",
+        "offline_shadow_ignored": true,
+        "online_shadow_ignored": true,
+        "python": "3.12.10",
+        "quick_start_report_sha256": "78e50d5e5eebe80c7c4f9131d91ac8a9fa522d75ff9678196fbe37059d283cd5",
+        "runner": "macos-15",
+        "system": "Darwin"
+      }
+    ],
+    "local_offline_before_after": {
+      "baseline": {
+        "exit_code": 1,
+        "shadow_imported": true
+      },
+      "comparison_sha256": "2eed38b2520350fa5d85d10bf1f56c1b440ccc02bc4cb6fb1c8a06e5521d6695",
+      "current": {
+        "accepted_replay": true,
+        "exit_code": 0,
+        "shadow_imported": false
+      }
+    },
+    "readme_sha256": "cd9d2943e22a4d99d0f739b888213bf309595e492f211fbba05510389867d329",
+    "scope": "automated-readme-with-shadowing-pythonpath",
+    "verification_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46676703378",
+    "verification_workflow_revision": "58df54597fc16592a998eed98dca6eaeb4e3b905",
+    "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+  },
   "quick_start_recovery": {
     "configurations": [
       {
