@@ -271,6 +271,60 @@
     "verification_workflow_revision": "4077da4bb94c44603743b03a159016e2bc08e490",
     "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
   },
+  "first_use_saved_handoff_recovery": {
+    "configurations": [
+      {
+        "eligible_for_independent_targets": false,
+        "protocol_sha256": "48076ea094aed0c45e3b62ed078eb5d069f82fb6056434eacdedd542b677a226",
+        "recovery_hashes_match": true,
+        "report_sha256": "a090fb2d9f5da1a9fbbdc943573153d798964d7f07c84f1d50a1d4c69bf9e691",
+        "route": "public-download",
+        "runner": "ubuntu-24.04",
+        "score_sha256": "3f3934d409baa409676994b8e0bd6f384ac05bdec983f2a9ac39ef53b270cd8e"
+      },
+      {
+        "eligible_for_independent_targets": false,
+        "protocol_sha256": "ee56e72fe03c19d0f03a89ff8136bce7aced252b0f65d846902c6b9155b580e8",
+        "recovery_hashes_match": true,
+        "report_sha256": "021b9ef4739f5712875f03ff69b5a8cac927b348d1bcfc57710ae61821952770",
+        "route": "supplied-wheel",
+        "runner": "ubuntu-24.04",
+        "score_sha256": "aca3a906858521f6813b8b6e76686ee40da63854b358737707e6cb2c5da053d2"
+      },
+      {
+        "eligible_for_independent_targets": false,
+        "protocol_sha256": "48076ea094aed0c45e3b62ed078eb5d069f82fb6056434eacdedd542b677a226",
+        "recovery_hashes_match": true,
+        "report_sha256": "d4df4c73ae3ee8972817a910d0a75c4879878b7d14428a8edaecb67bcda8d1a8",
+        "route": "public-download",
+        "runner": "macos-15",
+        "score_sha256": "e97705f89afd8d5dbd455f00c32fcac2e274c1eca4df0347da5c01b1f1d5cd06"
+      },
+      {
+        "eligible_for_independent_targets": false,
+        "protocol_sha256": "ee56e72fe03c19d0f03a89ff8136bce7aced252b0f65d846902c6b9155b580e8",
+        "recovery_hashes_match": true,
+        "report_sha256": "865f1400bd6cef8ab0d9267f1e66dbe7bb40c467c7ef6fc0fa985e9a76bb5cc3",
+        "route": "supplied-wheel",
+        "runner": "macos-15",
+        "score_sha256": "bffb17e408be8edf278db6edaeed6f618403621e357f4c80e90169ec1cc9f7e0"
+      }
+    ],
+    "direct_install_smoke": {
+      "failed_python": "3.14",
+      "failed_runner": "macos-15",
+      "failure": "wheel hash mismatch",
+      "failure_report_sha256": "7e55854404a6653384df531cea6fbff0a130f3e64dfba5e98ba2514acc8b3b08",
+      "first_attempt_passed": 15,
+      "latest_attempt_passed": 16,
+      "recovered_after_failure": 1,
+      "summary_sha256": "f778c032c509552b62bc0f072c865a970cf049b43204152099913341b47696a7"
+    },
+    "scope": "automated-participant-recovery",
+    "verification_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46678637945",
+    "verification_workflow_revision": "9f747cfc8609bd614ddb04ab5c3f7ce9acdf3d27",
+    "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+  },
   "fixture_manifests_sha256": {
     "development-manifest.json": "efe969584bc010d98cba73a126552cd922878c8991fc5fc51b4594a0b8fc504f",
     "evaluator-manifest.json": "ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff",

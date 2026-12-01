@@ -116,6 +116,8 @@ The importer checks the pinned wheel, installation route, participant's interpre
 
 If an import is interrupted after saving the handoff, use the same command with `--recover` in place of `--source`. It revalidates the stored reports and receipt against the plan and returns their hashes. If the handoff was never saved, import from the original transfer.
 
+The hosted alpha 8 workflow recovered identical hashes for both install routes on Linux and macOS. These four recoveries used synthetic sessions. The separate public-download smoke matrix passed 15 of 16 configurations on the first run and all 16 after retrying one wheel hash mismatch with the original pin. [Pinned recovery evidence](release-evidence/0.1.0a8.json) · [Hosted run](https://github.com/rudycelekli/verify-anything/actions/runs/46678637945)
+
 The published-alpha workflow rehearses this import on Linux and macOS using the literal participant commands and the published wheel. It verifies one synthetic completion, an identical retry, and rejection of a pip report naming a different wheel. The `participant-protocol.json` artifact records the intake and scoring hashes. Each platform also retains `participant-handoff-proof/` with the pinned wheel, plan, reports and accepted demo evidence. A separate job uses the downloaded files to reproduce both synthetic scores byte for byte. [Published-alpha workflow](../.github/workflows/release-consumer.yml)
 
 The same workflow rehearses the supplied-wheel protocol separately. It retains `supplied-wheel-protocol.json` and `supplied-wheel-handoff-proof/` and checks that intake rejects a report with the correct wheel hash and a public download URL. The resulting synthetic score can be replayed with the same command below.
