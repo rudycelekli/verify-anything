@@ -38,6 +38,8 @@ gh workflow run candidate-consumer.yml --ref main \
 
 The workflow checks the selected CI run, source commit, and wheel digest. It installs those same wheel bytes in fresh environments on Linux and macOS, on ARM and Intel, with Python 3.11 through 3.14. Each job checks the standard replay commands and the single-command demo replay introduced in `0.1.0a9`. The retained receipts record the candidate and harness commits. After publication, use the separate public-release workflow to test delivery from the public download route. [Candidate workflow](workflows/candidate-consumer.yml) · [Public download workflow](workflows/release-consumer.yml)
 
+Add `-f source_sha="$source_sha"` to also qualify the signing and MCP interfaces on every matrix entry. This installs the exact wheel in a second clean environment and uses the verified source archive's lockfile and interface tests. The job records the interpreter, architecture, dependency versions, and test counts. All selected tests must run without skips.
+
 ## Audit the dependency versions in a candidate
 
 Use the CI artifact named `verify-anything-audit-inputs-<commit>` or generate the same inputs from the approved distributions.

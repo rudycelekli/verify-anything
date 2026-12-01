@@ -19,6 +19,10 @@ on:
         description: Approved SHA-256 of the candidate wheel
         required: true
         type: string
+      source_sha:
+        description: Approved SHA-256 of the source archive to also verify signing and MCP
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -38,6 +42,7 @@ jobs:
           COMMIT: ${{ inputs.commit }}
           VERSION: ${{ inputs.version }}
           WHEEL_SHA: ${{ inputs.wheel_sha }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
           [[ "$CI_RUN" =~ ^[0-9]+$ && "$COMMIT" =~ ^[0-9a-f]{40}$ && "$WHEEL_SHA" =~ ^[0-9a-f]{64}$ ]]
@@ -53,11 +58,19 @@ jobs:
           grep -Fx -- "$line" dist/SHA256SUMS
           (cd dist && printf '%s\n' "$line" | sha256sum -c -)
           cp "dist/$wheel" approved/
-      - name: Transfer the approved wheel
+          if [[ -n "$SOURCE_SHA" ]]; then
+            [[ "$SOURCE_SHA" =~ ^[0-9a-f]{64}$ ]]
+            source="verify_anything-$VERSION.tar.gz"
+            line=$(printf '%s  %s' "$SOURCE_SHA" "$source")
+            grep -Fx -- "$line" dist/SHA256SUMS
+            (cd dist && printf '%s\n' "$line" | sha256sum -c -)
+            cp "dist/$source" approved/
+          fi
+      - name: Transfer the approved distributions
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: approved-candidate-wheel
-          path: approved/*.whl
+          path: approved/
           if-no-files-found: error
           retention-days: 30
 
@@ -70,7 +83,7 @@ jobs:
         os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
         python: ["3.11", "3.12", "3.13", "3.14"]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
@@ -109,6 +122,72 @@ jobs:
           jq -e --arg sha "$WHEEL_SHA" --arg system "$system" --arg machine "$machine" --arg python "$PYTHON_MINOR." \
             '.passed and .core_wheel.sha256 == $sha and .host.system == $system and .host.machine == $machine
              and (.host.benchmark_python | startswith($python)) and .by_step.verify_demo_with_replay.samples == 1' "$report"
+      - name: Set up uv to export the candidate lockfile
+        if: inputs.source_sha != ''
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          version: "0.11.7"
+          enable-cache: false
+      - name: Verify the exact candidate's signing and MCP interfaces
+        if: inputs.source_sha != ''
+        env:
+          VERSION: ${{ inputs.version }}
+          WHEEL_SHA: ${{ inputs.wheel_sha }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="verify_anything-$VERSION"
+          unset PYTHONPATH PYTHONHOME
+          wheel="$archive-py3-none-any.whl"
+          dist="$RUNNER_TEMP/approved"
+          (
+            cd "$dist"
+            printf '%s  %s\n' "$WHEEL_SHA" "$wheel" "$SOURCE_SHA" "$archive.tar.gz" | shasum -a 256 -c -
+          )
+          workspace="$RUNNER_TEMP/extras-source"
+          mkdir "$workspace"
+          tar -xzf "$dist/$archive.tar.gz" -C "$workspace"
+          cd "$workspace/$archive"
+          requirements="$RUNNER_TEMP/extras-requirements.txt"
+          uv export --locked --extra signing --extra mcp --no-emit-project --output-file "$requirements" >/dev/null
+          python -I -m venv "$RUNNER_TEMP/extras-env"
+          consumer="$RUNNER_TEMP/extras-env/bin/python"
+          "$consumer" -I -m pip --isolated --disable-pip-version-check install --no-index --no-deps "$dist/$wheel"
+          "$consumer" -I -m pip --isolated --disable-pip-version-check install \
+            --require-hashes --only-binary :all: -r "$requirements"
+          "$consumer" -I -m pip check
+          "$consumer" -I - "$requirements" > "$RUNNER_TEMP/extras-results.json" <<'PY'
+          from hashlib import sha256
+          from importlib.metadata import version
+          import json
+          import os
+          from pathlib import Path
+          import platform
+          import sys
+          import unittest
+
+          import verify_anything
+
+          expected = os.environ["VERSION"]
+          installed = Path(verify_anything.__file__).resolve()
+          if (version("verify-anything") != expected or verify_anything.__version__ != expected
+                  or not installed.is_relative_to(Path(sys.prefix).resolve())):
+              raise SystemExit("Installed verifier version differs from the candidate")
+          suite = unittest.TestSuite()
+          for pattern in ("test_interfaces.py", "test_signing.py", "test_portable*.py"):
+              suite.addTests(unittest.TestLoader().discover("tests", pattern=pattern))
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          print(json.dumps({
+              "version": expected, "wheel_sha256": os.environ["WHEEL_SHA"], "source_sha256": os.environ["SOURCE_SHA"],
+              "python": platform.python_version(), "system": platform.system(), "machine": platform.machine(),
+              "mcp_version": version("mcp"), "cryptography_version": version("cryptography"),
+              "requirements_sha256": sha256(Path(sys.argv[1]).read_bytes()).hexdigest(),
+              "tests": result.testsRun, "skipped": len(result.skipped), "passed": result.wasSuccessful(),
+          }))
+          if not result.wasSuccessful() or not result.testsRun or result.skipped:
+              raise SystemExit("Candidate extras must run all interface tests successfully")
+          PY
       - name: Retain the candidate install receipt
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -117,5 +196,7 @@ jobs:
           path: |
             ${{ runner.temp }}/install-replay.json
             ${{ runner.temp }}/candidate-identity.json
+            ${{ runner.temp }}/extras-results.json
+            ${{ runner.temp }}/extras-requirements.txt
           if-no-files-found: error
           retention-days: 30
