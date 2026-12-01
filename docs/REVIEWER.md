@@ -257,6 +257,8 @@ python -m benchmarks.operator_packet verify-method \
 
 Use `--local-python` for the built-in Python runner. It checks the script syntax and the timeout configuration without executing the script. For a separately executed method, use the same command without that flag and supply the pinned implementation and protocol documents.
 
+On the three-case synthetic fixture, the preflight verified the pinned method and rejected a changed protocol before execution. Both preflight regressions passed on macOS and Ubuntu with Python 3.11–3.14. [Operator readiness evidence](release-evidence/0.1.0a9-operator-readiness-aaccbb7.json)
+
 Each operator records a result for every case, including failed executions. An independently usable packet follows the artifact-evaluation practice of documenting how to exercise the inputs and reproduce the measurements. [ACM SIGSIM artifact evaluation](https://sigsim.acm.org/conf/pads/2025/blog/artifact-evaluation/)
 
 Keep operator files in a separate private directory. Save `observations.json` as an array with one row per case. Each row has `id`, `verdict` (`ACCEPTED`, `REJECTED`, `INCONCLUSIVE`, or `ERROR`), and integer `elapsed_ns`. An `ERROR` row can also carry `error_kind` with a value of `timeout`, `execution-failed`, `invalid-output`, `unavailable`, or `not-run`. For an unattempted case, use `not-run` and `elapsed_ns: 0`. Errors with no specified kind are counted as `unspecified`. Seal the results with the implementation and protocol files whose hashes were preregistered. For a large model or multi-file implementation, use the frozen identity document that the reviewer pinned.

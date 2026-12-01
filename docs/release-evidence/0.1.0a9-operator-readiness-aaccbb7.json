@@ -1,0 +1,55 @@
+{
+  "classification": "synthetic-validation",
+  "hosted_source_build_jobs": {
+    "test (macos-15, 3.11)": "https://github.com/rudycelekli/verify-anything/actions/runs/46740234772/job/142975073363",
+    "test (macos-15, 3.12)": "https://github.com/rudycelekli/verify-anything/actions/runs/46740234772/job/142975073315",
+    "test (macos-15, 3.13)": "https://github.com/rudycelekli/verify-anything/actions/runs/46740234772/job/142975072798",
+    "test (macos-15, 3.14)": "https://github.com/rudycelekli/verify-anything/actions/runs/46740234772/job/142975073597",
+    "test (ubuntu-24.04, 3.11)": "https://github.com/rudycelekli/verify-anything/actions/runs/46740234772/job/142975073236",
+    "test (ubuntu-24.04, 3.12)": "https://github.com/rudycelekli/verify-anything/actions/runs/46740234772/job/142975073469",
+    "test (ubuntu-24.04, 3.13)": "https://github.com/rudycelekli/verify-anything/actions/runs/46740234772/job/142975073350",
+    "test (ubuntu-24.04, 3.14)": "https://github.com/rudycelekli/verify-anything/actions/runs/46740234772/job/142975073285"
+  },
+  "independent_evaluation_performed": false,
+  "local_installed_ci_candidate": {
+    "benchmark_suite_tests_passed": 97,
+    "distribution_sha256": {
+      "verify_anything-0.1.0a9-py3-none-any.whl": "b3e5583ea9252059a6ebf20dcb4a3529290a92671a2c5f4ea3023044904b95d9",
+      "verify_anything-0.1.0a9.tar.gz": "3b2a29f9a261a0c090d2e5b8628b695ec4980b4ed6b1d440ce05d48c8f7b166a"
+    },
+    "python": "3.12",
+    "regression_tests": [
+      "test_operator_preflight_checks_exact_method_bytes_without_executing_them",
+      "test_preregistered_baseline_coverage_detects_missing_invalid_case_verdicts"
+    ]
+  },
+  "schema_version": 1,
+  "source_revision": "aaccbb7501461bcdfaf76d4cceeecc8c54ccac90",
+  "synthetic_preflight_observations": {
+    "operator_cli": {
+      "baseline_executed": false,
+      "changed_protocol_exit_code": 2,
+      "output_files_created": false,
+      "positive_exit_code": 0,
+      "timeout_seconds": 10,
+      "verified_cases": 3
+    },
+    "operator_regression_test": {
+      "changed_implementation_rejected": true,
+      "pinned_invalid_python_rejected": true
+    },
+    "reviewer_required_verdicts": {
+      "REJECTED": {
+        "cases": 1,
+        "minimum_percent": 100,
+        "minimum_verdicts": 1
+      },
+      "overall": {
+        "cases": 3,
+        "minimum_percent": 66,
+        "minimum_verdicts": 2
+      }
+    }
+  },
+  "workflow_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46740234772"
+}
