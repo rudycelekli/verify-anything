@@ -1,0 +1,60 @@
+{
+  "hosted": {
+    "jobs_passed": 19,
+    "platforms": {
+      "Darwin": {
+        "altered_asset_rejected": true,
+        "archive_sha256": "7c6e238e1a4e9901926305fa6a74b0fc8e9aff39671db3115cddf6731bc357db",
+        "artifact_id": 15525450946,
+        "offline_after_exhaustion": {
+          "accepted_offline_replay": true,
+          "api_status": 403,
+          "demo_started_before_offline_setup": false,
+          "online_exit_status": 1,
+          "original_environment_preserved": true,
+          "pip_attempts": 2,
+          "run_id": "e9c527b3c3b514c7e36fe03011238b60c6e103432b0a2d039517c5be0f7d2dcb"
+        },
+        "original_url_pip_attempts": 2,
+        "readme_sha256": "dd9479c7ab44776ae263f093d75a3f5b7ec00bb20c1c71514bbf976aff1ccb93",
+        "report_sha256": "1435d67662469351cf41a34f3c69bd175133dac94ae51648a6554396166b174d",
+        "simulated_403_recovered_and_replayed": true,
+        "verified_offline_replay": true
+      },
+      "Linux": {
+        "altered_asset_rejected": true,
+        "archive_sha256": "06ecd7cdbd6c4e4b205a2dc870bd4db8c62596a050c5a25196d55764885c45ab",
+        "artifact_id": 15524433285,
+        "offline_after_exhaustion": {
+          "accepted_offline_replay": true,
+          "api_status": 403,
+          "demo_started_before_offline_setup": false,
+          "online_exit_status": 1,
+          "original_environment_preserved": true,
+          "pip_attempts": 2,
+          "run_id": "dd5b5a52115401bec1255310025f4fd2d8983d618d148870dd5773ce4594b37b"
+        },
+        "original_url_pip_attempts": 2,
+        "readme_sha256": "dd9479c7ab44776ae263f093d75a3f5b7ec00bb20c1c71514bbf976aff1ccb93",
+        "report_sha256": "dcdabc4b57401d0d90af9e9638547cc0e91b8b5cc9bb8c0af79edcff55476802",
+        "simulated_403_recovered_and_replayed": true,
+        "verified_offline_replay": true
+      }
+    },
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46716781537"
+  },
+  "independent_onboarding_measured": false,
+  "public_direct_install_matrix": {
+    "first_attempt_passed": 16,
+    "latest_attempt_passed": 16,
+    "summary_artifact_id": 15524423550,
+    "summary_sha256": "377f96df2c90ade8d22432a168ae3e6d9e5289820b8cd425d675c3deb168e658"
+  },
+  "readme_sha256": "dd9479c7ab44776ae263f093d75a3f5b7ec00bb20c1c71514bbf976aff1ccb93",
+  "release": "v0.1.0a8",
+  "revision": "d3b8f63e076c9a07654ba940265c3e65d5830b3d",
+  "schema_version": 1,
+  "scope": "Synthetic exhaustion of all online recovery paths followed by verified offline replay.",
+  "source_sha256": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb",
+  "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+}
