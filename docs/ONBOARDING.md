@@ -191,6 +191,8 @@ Before a session, verify the plan from the separate observer log and check remai
 
 When a local head exists, new sessions, handoff intake, observation capture, scoring, and acceptance decisions require its exact plan path and hash. Session exports, new handoffs, observation files, and scores share a short publication lock with enrollment updates. If another observer advances the plan during preparation, confirm the new hash against the separate log and repeat the command with the current plan. Keep existing reports for reproduction and for recording a deferral or rejection.
 
+The regression test advanced enrollment after a handoff, observation file, and score had each been prepared. All three stale publications were rejected, and each retry succeeded with the current plan. The test passed in eight hosted Linux and macOS Python configurations and locally with the pinned alpha 8 wheel. The same published wheel passed four hosted rehearsals across both delivery routes. [Pinned concurrency and release evidence](release-evidence/0.1.0a8-onboarding-publication-347ae8a.json)
+
 ```sh
 python -m benchmarks.onboarding_study --root "$study_root" \
   --inspect-plan --plan plan.json --plan-sha "$plan_sha"

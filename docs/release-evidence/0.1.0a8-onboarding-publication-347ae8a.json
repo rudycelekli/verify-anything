@@ -1,0 +1,57 @@
+{
+  "ci": "https://github.com/rudycelekli/verify-anything/actions/runs/46733639934",
+  "classification": "synthetic-validation",
+  "commit": "347ae8acf9b0fd5d1205e4fdeede69d0a1757071",
+  "independent_onboarding_measured": false,
+  "published_wheel_protocol_rehearsals": {
+    "macos-15": {
+      "artifact_id": 15535730450,
+      "attempt": 1,
+      "routes": {
+        "public-download": {
+          "protocol_sha256": "ff18df284d24cefe842ca4f09fd3e9f79c0b211fa17ad01ddff10287d8c6ca7d",
+          "report_sha256": "ba3b0d32e5704ba4e6b351c9ba4b1abe77d5a89a1c9f6f013a173a5744879bd0",
+          "score_sha256": "99102f62aeecd8491b1707092bc71d595fbc0ce78c7d623712e12b648d23cee9"
+        },
+        "supplied-wheel": {
+          "protocol_sha256": "ee56e72fe03c19d0f03a89ff8136bce7aced252b0f65d846902c6b9155b580e8",
+          "report_sha256": "c40f98ae2078ed45fed6a858644e91beb7f8941c2ecb06a143c7ad9010226af1",
+          "score_sha256": "6b5f1b421318aa9322f6b65b0f7d37c52d2e8ec29a5c7ef755163bef14df4aa8"
+        }
+      }
+    },
+    "ubuntu-24.04": {
+      "artifact_id": 15535025516,
+      "attempt": 1,
+      "routes": {
+        "public-download": {
+          "protocol_sha256": "ff18df284d24cefe842ca4f09fd3e9f79c0b211fa17ad01ddff10287d8c6ca7d",
+          "report_sha256": "f89862ebb906ee0483b5d18540deb99d4c12d3348953d6e10ed611e8123de33a",
+          "score_sha256": "c17c997a8bc21ba99bd29cb184d09a068313dc0db0b6dff44751ee8265b3282a"
+        },
+        "supplied-wheel": {
+          "protocol_sha256": "ee56e72fe03c19d0f03a89ff8136bce7aced252b0f65d846902c6b9155b580e8",
+          "report_sha256": "ba590874c7ce6b35fa1aa388ede9497e68b2a7aa2876615313d5ba3ace330835",
+          "score_sha256": "8ea7b0c51cec67606e78aab90b5d7f01b365f7ddd83bad27e07959630b86cb18"
+        }
+      }
+    }
+  },
+  "published_wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+  "race_regression": {
+    "hosted_source_build_jobs": {
+      "test (macos-15, 3.11)": "https://github.com/rudycelekli/verify-anything/actions/runs/46733639934/job/142951489217",
+      "test (macos-15, 3.12)": "https://github.com/rudycelekli/verify-anything/actions/runs/46733639934/job/142951488859",
+      "test (macos-15, 3.13)": "https://github.com/rudycelekli/verify-anything/actions/runs/46733639934/job/142951488909",
+      "test (macos-15, 3.14)": "https://github.com/rudycelekli/verify-anything/actions/runs/46733639934/job/142951488702",
+      "test (ubuntu-24.04, 3.11)": "https://github.com/rudycelekli/verify-anything/actions/runs/46733639934/job/142951489074",
+      "test (ubuntu-24.04, 3.12)": "https://github.com/rudycelekli/verify-anything/actions/runs/46733639934/job/142951488972",
+      "test (ubuntu-24.04, 3.13)": "https://github.com/rudycelekli/verify-anything/actions/runs/46733639934/job/142951488919",
+      "test (ubuntu-24.04, 3.14)": "https://github.com/rudycelekli/verify-anything/actions/runs/46733639934/job/142951488945"
+    },
+    "passed_with_installed_published_wheel_locally": true,
+    "test": "test_enrollment_advance_blocks_staged_handoff_and_observation_publication"
+  },
+  "release_reproduction": "https://github.com/rudycelekli/verify-anything/actions/runs/46733637692",
+  "schema_version": 1
+}
