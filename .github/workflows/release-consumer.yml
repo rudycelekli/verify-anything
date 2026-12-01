@@ -322,6 +322,7 @@ jobs:
                 .handoff.run_id == .accepted_run_id and .handoff.completion_outcome == "success" and
                 .handoff.targets_met == false and .handoff.retained_bundles == 1 and
                 .handoff.retry_hashes_match and .handoff.recovery_hashes_match and .handoff.wrong_wheel_rejected and
+                .handoff.late_withdrawal_rejected and
                 (.handoff.score_sha256 | test("^[0-9a-f]{64}$"))) and
               (.[0].protocol_sha256 == .[1].protocol_sha256) and
               (map(.host.system) | sort == ["Darwin", "Linux"])
@@ -330,7 +331,7 @@ jobs:
               length == 2 and all(.[]; .passed and .existing_environment_preserved and .wheel.sha256 == $sha and
                 .scope == "automated-supplied-wheel-protocol" and .shadowed_module_ignored == true and
                 .handoff.completion_outcome == "success" and .handoff.targets_met == false and
-                .handoff.wrong_wheel_rejected and .handoff.wrong_route_rejected and
+                .handoff.wrong_wheel_rejected and .handoff.wrong_route_rejected and .handoff.late_withdrawal_rejected and
                 .handoff.retry_hashes_match and .handoff.recovery_hashes_match) and
               (.[0].protocol_sha256 == .[1].protocol_sha256) and
               (map(.host.system) | sort == ["Darwin", "Linux"])

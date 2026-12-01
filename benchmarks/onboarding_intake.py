@@ -36,13 +36,18 @@ def _stage_bundle(destination, run_id, document, replay):
     EvidenceStore(destination / "evidence").replay(run_id)
 
 
-def _validate_handoff(source, *, evidence_name, study, platform, architecture, participant, attempt_start):
+def _require_current_handoff(store, run_id):
+    require(store.path.is_dir(), "handoff evidence store disappeared")
+    require(store.revocation(run_id) is None, "handoff evidence run has been revoked")
+    require(store.path.is_dir(), "handoff evidence store disappeared")
+
+
+def _validate_handoff(source, *, store, study, platform, architecture, participant, attempt_start):
     install = read_bytes(private_path(source, "install.json"))
     output = read_bytes(private_path(source, "replay.json"))
     python = read_json(install)["environment"]["python_full_version"]
     run_id = read_json(output)["provenance"]["source_run_id"]
     require(token(python) and digest(run_id), "invalid installation interpreter or replay identity")
-    store = EvidenceStore(private_path(source, evidence_name))
     document = store.read(run_id)
     require(_receipt_in_attempt_window(document["result"], attempt_start),
             "handoff demo started before enrollment or finished before it started")
@@ -83,8 +88,10 @@ def intake(root, *, plan, plan_sha, participant, source=None):
             flock(lock, LOCK_EX | LOCK_NB)
         except BlockingIOError:
             require(False, "another handoff for this participant is being imported")
+        evidence_name = "evidence" if recovering else "demo-evidence"
+        store = EvidenceStore(private_path(source, evidence_name))
         pins, install, output, document, replay = _validate_handoff(
-            source, evidence_name="evidence" if recovering else "demo-evidence", study=study, platform=platform,
+            source, store=store, study=study, platform=platform,
             architecture=architecture, participant=participant, attempt_start=attempt_start,
         )
         run_id = pins["run_id"]
@@ -93,6 +100,7 @@ def intake(root, *, plan, plan_sha, participant, source=None):
                     and read_bytes(private_path(destination, "replay.json")) == output,
                     "a different handoff is already imported for this participant")
             EvidenceStore(private_path(destination, "evidence")).replay(run_id)
+            _require_current_handoff(store, run_id)
         elif not recovering:
             require(not any(private_path(root, name).exists() for name in _participant_files(root, participant)),
                     "participant already has manually filed evidence")
@@ -102,7 +110,10 @@ def intake(root, *, plan, plan_sha, participant, source=None):
                 write_bytes(staged / "replay.json", output)
                 _stage_bundle(staged, run_id, document, replay)
                 sync_directory(staged)
+                _require_current_handoff(store, run_id)
                 os.rename(staged, destination)
+        else:
+            _require_current_handoff(store, run_id)
         sync_directory(directory)
         sync_directory(root)
         return pins

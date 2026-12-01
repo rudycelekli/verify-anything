@@ -5,11 +5,12 @@ from pathlib import Path
 import platform
 from shutil import copyfile, copytree
 import sys
+from unittest.mock import patch
 
-from verify_anything import VerifyAnythingError
+from verify_anything import EvidenceStore, VerifyAnythingError
 from verify_anything.common import read_json
 
-from .onboarding_intake import intake
+from .onboarding_intake import _stage_bundle, intake
 from .onboarding_study import (
     PLATFORMS, _architecture, _pinned_bytes, capture_observations, evaluate, freeze_plan, inspect_progress, score,
 )
@@ -50,6 +51,29 @@ def _reject_handoff(root, options, source, label, install_report):
     require(not (root / "intake/wrong-wheel-control").exists(), "invalid handoff left published evidence")
 
 
+def _reject_late_withdrawal(root, options, source, run_id):
+    transferred = root / "withdrawn-handoff"
+    for name in ("demo-evidence", "install.json", "replay.json"):
+        original, copy = source / name, transferred / name
+        if original.is_dir():
+            copytree(original, copy)
+        else:
+            copyfile(original, copy)
+
+    def withdraw_after_staging(*args):
+        _stage_bundle(*args)
+        EvidenceStore(transferred / "demo-evidence").revoke(run_id, "synthetic withdrawal")
+
+    with patch("benchmarks.onboarding_intake._stage_bundle", side_effect=withdraw_after_staging):
+        try:
+            intake(root, **options, participant="wrong-wheel-control", source=transferred)
+        except VerifyAnythingError as error:
+            require("handoff evidence run has been revoked" in str(error), "withdrawal failed unexpectedly")
+        else:
+            require(False, "intake accepted a handoff withdrawn during staging")
+    require(not (root / "intake/wrong-wheel-control").exists(), "withdrawal left published evidence")
+
+
 def exercise_intake(root, plan_sha, source, *, started_at, finished_at, elapsed_seconds, proof=None, wrong_route_url=None):
     options = {"plan": "plan.json", "plan_sha": plan_sha}
     imported = intake(root, **options, participant="fixture", source=source)
@@ -81,12 +105,14 @@ def exercise_intake(root, plan_sha, source, *, started_at, finished_at, elapsed_
         report = read_json((source / "install.json").read_bytes())
         report["install"][0]["download_info"]["url"] = wrong_route_url
         _reject_handoff(root, options, source, "wrong-route-handoff", report)
+    _reject_late_withdrawal(root, options, source, imported["run_id"])
     if proof is not None:
         _retain(root, proof)
     return imported | {"score_sha256": result["report_sha256"], "completion_outcome": outcomes["fixture"],
                        "targets_met": result["targets_met"], "retained_bundles": len(bundles),
                        "progress_preview": {"before_observer_log": before_log, "after_observer_log": after_log},
                        "retry_hashes_match": True, "recovery_hashes_match": True, "wrong_wheel_rejected": True,
+                       "late_withdrawal_rejected": True,
                        **({"wrong_route_rejected": True} if wrong_route_url is not None else {})}
 
 

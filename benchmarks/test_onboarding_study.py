@@ -137,7 +137,19 @@ class OnboardingStudyTests(unittest.TestCase):
                 with self.assertRaisesRegex(OSError, "interrupted handoff"):
                     intake(self.root, **args)
             self.assertFalse(saved.exists())
-            from benchmarks.onboarding_intake import sync_directory
+            from benchmarks.onboarding_intake import _stage_bundle, sync_directory
+
+            withdrawing = self.root / "withdrawn-handoff"
+            copytree(source, withdrawing)
+
+            def withdraw_after_stage(*stage_args):
+                _stage_bundle(*stage_args)
+                EvidenceStore(withdrawing / "demo-evidence").revoke(original["run_id"], "synthetic withdrawal")
+
+            with patch("benchmarks.onboarding_intake._stage_bundle", side_effect=withdraw_after_stage):
+                with self.assertRaisesRegex(VerifyAnythingError, "handoff evidence run has been revoked"):
+                    intake(self.root, **(args | {"source": withdrawing}))
+            self.assertFalse(saved.exists())
 
             def fail_after_publish(directory):
                 if directory == saved.parent and saved.is_dir():
@@ -176,6 +188,15 @@ class OnboardingStudyTests(unittest.TestCase):
             result = read_json((self.root / "report.json").read_bytes())
             self.assertEqual(result["participant_outcomes"], {"fixture": "success"})
             self.assertFalse(result["targets_met"])
+
+            EvidenceStore(saved / "evidence").revoke(original["run_id"], "synthetic local withdrawal")
+            with self.assertRaisesRegex(VerifyAnythingError, "revoked"):
+                intake(self.root, **recovery)
+            score(self.root, plan="plan.json", plan_sha=plan, observations="observations.json",
+                  observations_sha=observations, out="withdrawn-report.json")
+            withdrawn = read_json((self.root / "withdrawn-report.json").read_bytes())
+            self.assertEqual(withdrawn["participant_outcomes"], {"fixture": "replay_unverified"})
+            self.assertEqual(withdrawn["platforms"][self.platform]["attempts_preregistered"], 1)
 
     def test_rolling_enrollment_preserves_attempt_windows_and_checks_parent_history(self):
         draft = {
