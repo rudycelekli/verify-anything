@@ -1,11 +1,11 @@
 {
   "chart_renderer": "Matplotlib 3.10.8",
-  "chart_sha256": "a31b74d6cbb4a87efe22798b4605542791569731f78ac9fdf8c51c52ae86c44b",
-  "configuration_runs": 176,
+  "chart_sha256": "06c28c703b07cfb46b234a0606dc82dd3202a1846a31689fbae197b2725c6dfd",
+  "configuration_runs": 192,
   "first_attempt_hash_mismatches": 18,
-  "first_attempt_passed": 158,
+  "first_attempt_passed": 174,
   "independent_onboarding_measured": false,
-  "latest_attempt_passed": 176,
+  "latest_attempt_passed": 192,
   "release_tag": "v0.1.0a8",
   "runs": [
     {
@@ -203,6 +203,15 @@
       "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46716781537",
       "summary_artifact_id": 15524423550,
       "summary_sha256": "377f96df2c90ade8d22432a168ae3e6d9e5289820b8cd425d675c3deb168e658"
+    },
+    {
+      "configurations": 16,
+      "failed_first_attempts": [],
+      "first_attempt_passed": 16,
+      "latest_attempt_passed": 16,
+      "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46719758726",
+      "summary_artifact_id": 15526648588,
+      "summary_sha256": "05ab9402eb72be832aa38863ae546592bacab28a82926b282b005e8175d806a3"
     }
   ],
   "schema_version": 1,

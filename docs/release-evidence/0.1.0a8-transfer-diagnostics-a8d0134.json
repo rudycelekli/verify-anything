@@ -1,0 +1,486 @@
+{
+  "attempt": 1,
+  "first_attempt_traces": [
+    {
+      "artifact_id": 15526578025,
+      "configuration": "macos-15-3.11",
+      "passed": true,
+      "probe_outcomes": {
+        "fresh_query:verified_wheel": 2,
+        "published:verified_wheel": 2
+      },
+      "report_sha256": "5a4ab51140f991630025fa920723059c0d08f385890946bad3cfad9262d1bb44",
+      "trace": {
+        "hash_mismatch": null,
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          },
+          {
+            "content_length": 48179,
+            "host": "release-assets.githubusercontent.com",
+            "status": 200
+          }
+        ],
+        "log_limit_exceeded": false,
+        "reported_download_bytes": [],
+        "trace_available": true
+      }
+    },
+    {
+      "artifact_id": 15525683010,
+      "configuration": "macos-15-3.12",
+      "passed": true,
+      "probe_outcomes": {
+        "fresh_query:verified_wheel": 2,
+        "published:verified_wheel": 2
+      },
+      "report_sha256": "19751de14c0d5a7196f8dbb016927108f1e7ec88b5248179c27565ebf06244e9",
+      "trace": {
+        "hash_mismatch": null,
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          },
+          {
+            "content_length": 48179,
+            "host": "release-assets.githubusercontent.com",
+            "status": 200
+          }
+        ],
+        "log_limit_exceeded": false,
+        "reported_download_bytes": [],
+        "trace_available": true
+      }
+    },
+    {
+      "artifact_id": 15524813379,
+      "configuration": "macos-15-3.13",
+      "passed": true,
+      "probe_outcomes": {
+        "fresh_query:verified_wheel": 2,
+        "published:verified_wheel": 2
+      },
+      "report_sha256": "5e54ad3d503948819c8600195071b5ba3da53c7f4485de55066c3311f11f822b",
+      "trace": {
+        "hash_mismatch": null,
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          },
+          {
+            "content_length": 48179,
+            "host": "release-assets.githubusercontent.com",
+            "status": 200
+          }
+        ],
+        "log_limit_exceeded": false,
+        "reported_download_bytes": [],
+        "trace_available": true
+      }
+    },
+    {
+      "artifact_id": 15526402428,
+      "configuration": "macos-15-3.14",
+      "passed": true,
+      "probe_outcomes": {
+        "fresh_query:verified_wheel": 2,
+        "published:verified_wheel": 2
+      },
+      "report_sha256": "e1b64cdc6a67b12a3b3835876c4fe4353512a955441e558f18130c1f8f147aab",
+      "trace": {
+        "hash_mismatch": null,
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          },
+          {
+            "content_length": 48179,
+            "host": "release-assets.githubusercontent.com",
+            "status": 200
+          }
+        ],
+        "log_limit_exceeded": false,
+        "reported_download_bytes": [],
+        "trace_available": true
+      }
+    },
+    {
+      "artifact_id": 15525138478,
+      "configuration": "macos-15-intel-3.11",
+      "passed": true,
+      "probe_outcomes": {
+        "fresh_query:verified_wheel": 2,
+        "published:verified_wheel": 2
+      },
+      "report_sha256": "3a74952d75451eb897a909b638bdb595badd96433c5fd19935cb38e340204e5d",
+      "trace": {
+        "hash_mismatch": null,
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          },
+          {
+            "content_length": 48179,
+            "host": "release-assets.githubusercontent.com",
+            "status": 200
+          }
+        ],
+        "log_limit_exceeded": false,
+        "reported_download_bytes": [],
+        "trace_available": true
+      }
+    },
+    {
+      "artifact_id": 15526127784,
+      "configuration": "macos-15-intel-3.12",
+      "passed": true,
+      "probe_outcomes": {
+        "fresh_query:verified_wheel": 2,
+        "published:verified_wheel": 2
+      },
+      "report_sha256": "b8dbda7458fe5f2120641e6cb47cd17557857b46ea79f3c7c023a66de4d7f7e8",
+      "trace": {
+        "hash_mismatch": null,
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          },
+          {
+            "content_length": 48179,
+            "host": "release-assets.githubusercontent.com",
+            "status": 200
+          }
+        ],
+        "log_limit_exceeded": false,
+        "reported_download_bytes": [],
+        "trace_available": true
+      }
+    },
+    {
+      "artifact_id": 15527046652,
+      "configuration": "macos-15-intel-3.13",
+      "passed": true,
+      "probe_outcomes": {
+        "fresh_query:verified_wheel": 2,
+        "published:verified_wheel": 2
+      },
+      "report_sha256": "bdc912389eb003bc275294c6e44889ade937eacfda1744df42978984c66b8406",
+      "trace": {
+        "hash_mismatch": null,
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          },
+          {
+            "content_length": 48179,
+            "host": "release-assets.githubusercontent.com",
+            "status": 200
+          }
+        ],
+        "log_limit_exceeded": false,
+        "reported_download_bytes": [],
+        "trace_available": true
+      }
+    },
+    {
+      "artifact_id": 15526783217,
+      "configuration": "macos-15-intel-3.14",
+      "passed": true,
+      "probe_outcomes": {
+        "fresh_query:verified_wheel": 2,
+        "published:verified_wheel": 2
+      },
+      "report_sha256": "f3a69dd7d47f43dafa13a606bd0c744d544052e41df640d3eb54cdddae871a2b",
+      "trace": {
+        "hash_mismatch": null,
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          },
+          {
+            "content_length": 48179,
+            "host": "release-assets.githubusercontent.com",
+            "status": 200
+          }
+        ],
+        "log_limit_exceeded": false,
+        "reported_download_bytes": [],
+        "trace_available": true
+      }
+    },
+    {
+      "artifact_id": 15525443015,
+      "configuration": "ubuntu-24.04-3.11",
+      "passed": true,
+      "probe_outcomes": {
+        "fresh_query:verified_wheel": 2,
+        "published:verified_wheel": 2
+      },
+      "report_sha256": "9d8e803652ff4b6561efbfb84c5c7ee1460300ef3f204cd79c734536b40ddd5d",
+      "trace": {
+        "hash_mismatch": null,
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          },
+          {
+            "content_length": 48179,
+            "host": "release-assets.githubusercontent.com",
+            "status": 200
+          }
+        ],
+        "log_limit_exceeded": false,
+        "reported_download_bytes": [],
+        "trace_available": true
+      }
+    },
+    {
+      "artifact_id": 15527056386,
+      "configuration": "ubuntu-24.04-3.12",
+      "passed": true,
+      "probe_outcomes": {
+        "fresh_query:verified_wheel": 2,
+        "published:verified_wheel": 2
+      },
+      "report_sha256": "b18d3acb11fab69aff217b9895e3d3c2052856c7f9428cb6b87a7edd82244481",
+      "trace": {
+        "hash_mismatch": null,
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          },
+          {
+            "content_length": 48179,
+            "host": "release-assets.githubusercontent.com",
+            "status": 200
+          }
+        ],
+        "log_limit_exceeded": false,
+        "reported_download_bytes": [],
+        "trace_available": true
+      }
+    },
+    {
+      "artifact_id": 15525832916,
+      "configuration": "ubuntu-24.04-3.13",
+      "passed": true,
+      "probe_outcomes": {
+        "fresh_query:verified_wheel": 2,
+        "published:verified_wheel": 2
+      },
+      "report_sha256": "6891deaa2051f07c528e208c569cec2340e8c83a99bad771dd81af028330c93c",
+      "trace": {
+        "hash_mismatch": null,
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          },
+          {
+            "content_length": 48179,
+            "host": "release-assets.githubusercontent.com",
+            "status": 200
+          }
+        ],
+        "log_limit_exceeded": false,
+        "reported_download_bytes": [],
+        "trace_available": true
+      }
+    },
+    {
+      "artifact_id": 15526272509,
+      "configuration": "ubuntu-24.04-3.14",
+      "passed": true,
+      "probe_outcomes": {
+        "fresh_query:verified_wheel": 2,
+        "published:verified_wheel": 2
+      },
+      "report_sha256": "b14dc93a8171e35777309f4a6b52d5b7aa4d9eeec66f673b3635416afb9b47b5",
+      "trace": {
+        "hash_mismatch": null,
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          },
+          {
+            "content_length": 48179,
+            "host": "release-assets.githubusercontent.com",
+            "status": 200
+          }
+        ],
+        "log_limit_exceeded": false,
+        "reported_download_bytes": [],
+        "trace_available": true
+      }
+    },
+    {
+      "artifact_id": 15526072600,
+      "configuration": "ubuntu-24.04-arm-3.11",
+      "passed": true,
+      "probe_outcomes": {
+        "fresh_query:verified_wheel": 2,
+        "published:verified_wheel": 2
+      },
+      "report_sha256": "a07386ba0e6d9f76a217f892e474bbe674b067b7c5c1ba5c3346a77e99d2beac",
+      "trace": {
+        "hash_mismatch": null,
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          },
+          {
+            "content_length": 48179,
+            "host": "release-assets.githubusercontent.com",
+            "status": 200
+          }
+        ],
+        "log_limit_exceeded": false,
+        "reported_download_bytes": [],
+        "trace_available": true
+      }
+    },
+    {
+      "artifact_id": 15526082655,
+      "configuration": "ubuntu-24.04-arm-3.12",
+      "passed": true,
+      "probe_outcomes": {
+        "fresh_query:verified_wheel": 2,
+        "published:verified_wheel": 2
+      },
+      "report_sha256": "ee7dcfec5c07bab11e1257b961f263f051fe7f029d18f76dc4373b27426f08a9",
+      "trace": {
+        "hash_mismatch": null,
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          },
+          {
+            "content_length": 48179,
+            "host": "release-assets.githubusercontent.com",
+            "status": 200
+          }
+        ],
+        "log_limit_exceeded": false,
+        "reported_download_bytes": [],
+        "trace_available": true
+      }
+    },
+    {
+      "artifact_id": 15525432778,
+      "configuration": "ubuntu-24.04-arm-3.13",
+      "passed": true,
+      "probe_outcomes": {
+        "fresh_query:verified_wheel": 2,
+        "published:verified_wheel": 2
+      },
+      "report_sha256": "59d6f98b4ddb07a0414abc8a5292620f296c4c401f9da3a2f474d4c7e56914ea",
+      "trace": {
+        "hash_mismatch": null,
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          },
+          {
+            "content_length": 48179,
+            "host": "release-assets.githubusercontent.com",
+            "status": 200
+          }
+        ],
+        "log_limit_exceeded": false,
+        "reported_download_bytes": [],
+        "trace_available": true
+      }
+    },
+    {
+      "artifact_id": 15526887353,
+      "configuration": "ubuntu-24.04-arm-3.14",
+      "passed": true,
+      "probe_outcomes": {
+        "fresh_query:verified_wheel": 2,
+        "published:verified_wheel": 2
+      },
+      "report_sha256": "e1391f1f8c9a3becf2e5c6607c6513e28864b60a08936668cda23cc178ea2fb3",
+      "trace": {
+        "hash_mismatch": null,
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          },
+          {
+            "content_length": 48179,
+            "host": "release-assets.githubusercontent.com",
+            "status": 200
+          }
+        ],
+        "log_limit_exceeded": false,
+        "reported_download_bytes": [],
+        "trace_available": true
+      }
+    }
+  ],
+  "independent_onboarding_measured": false,
+  "local_report_sha256": "973ebf8318740d1aa7b7adb836017bd51b257093ba7e3a0008041c6d5117a6c5",
+  "local_trace": {
+    "hash_mismatch": null,
+    "http_gets": [
+      {
+        "content_length": 0,
+        "host": "github.com",
+        "status": 302
+      },
+      {
+        "content_length": 48179,
+        "host": "release-assets.githubusercontent.com",
+        "status": 200
+      }
+    ],
+    "log_limit_exceeded": false,
+    "reported_download_bytes": [],
+    "trace_available": true
+  },
+  "public_direct_install_matrix": {
+    "configurations": 16,
+    "first_attempt_passed": 16,
+    "latest_attempt_passed": 16,
+    "summary_artifact_id": 15526648588,
+    "summary_sha256": "05ab9402eb72be832aa38863ae546592bacab28a82926b282b005e8175d806a3"
+  },
+  "revision": "a8d01348edaf393ed1c2e8e95c8e11f06ae3836d",
+  "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46719758726",
+  "schema_version": 1,
+  "scope": "Redacted public wheel transfer diagnostics and automated install replay.",
+  "source_sha256": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb",
+  "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+}

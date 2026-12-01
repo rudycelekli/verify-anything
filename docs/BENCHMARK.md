@@ -55,9 +55,9 @@ The current quick start runs the demo and replay in Python's isolated mode. A lo
 
 The direct-install summary retains each configuration's initial result and every reported retry. It counts first-attempt passes, unobserved first attempts, and recoveries after a recorded failure separately. When pip rejects a wheel hash, the attempt records the failed step and report digest. Use the first-attempt count to assess immediate availability and the latest-attempt count to assess whether the matrix eventually passed.
 
-Across 11 retained hosted matrices for the same alpha 8 wheel, **158 of 176 configuration-runs passed on the first attempt**, ranging from 10 to 16 of 16 per run. All **176 of 176** had passed by the final attempt. The same configurations recur across runs, so these counts describe the retained automation runs. Independent onboarding results are tracked separately. [Run-level counts and artifact hashes](release-evidence/0.1.0a8-install-reliability-summary.json)
+Across 12 retained hosted matrices for the same alpha 8 wheel, **174 of 192 configuration-runs passed on the first attempt**, ranging from 10 to 16 of 16 per run. All **192 of 192** had passed by the final attempt. The same configurations recur across runs, so these counts describe the retained automation runs. Independent onboarding results are tracked separately. [Run-level counts and artifact hashes](release-evidence/0.1.0a8-install-reliability-summary.json)
 
-![Across 11 retained alpha 8 matrices, first-attempt passes ranged from 10 to 16 of 16. Every configuration passed after retries where needed.](images/alpha8-install-reliability.png)
+![Across 12 retained alpha 8 matrices, first-attempt passes ranged from 10 to 16 of 16. Every configuration passed after retries where needed.](images/alpha8-install-reliability.png)
 
 Regenerate the figure from the retained JSON records with Matplotlib 3.10.8.
 
@@ -66,7 +66,7 @@ python -m benchmarks.plot_release_installs \
   --evidence-dir docs/release-evidence --out docs/images/alpha8-install-reliability.png
 ```
 
-The 18 failed first attempts all rejected a wheel hash mismatch. Failures appeared on every runner type and Python version. Each cell below had 11 first attempts. These counts describe the observed failures, and the available traces leave the cause unresolved. [Per-run failure records](release-evidence/0.1.0a8-install-reliability-summary.json)
+The 18 failed first attempts all rejected a wheel hash mismatch. Failures appeared on every runner type and Python version. Each cell below had 12 first attempts. These counts describe the observed failures, and the available traces leave the cause unresolved. [Per-run failure records](release-evidence/0.1.0a8-install-reliability-summary.json)
 
 | Runner | 3.11 | 3.12 | 3.13 | 3.14 | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -92,6 +92,8 @@ Set `probe_downloads` to compare the canonical wheel URL with a fresh query stri
 With `probe_downloads` enabled, the smoke attempt also records redacted metadata from pip's own request in `install-replay.json`. The trace includes allowlisted response hosts, numeric HTTP statuses including nonstandard codes, and reported content lengths. It also records pip's exact byte counts where available and the expected and observed SHA-256 values when verification fails. Rounded size displays such as `48 kB` are excluded from the byte counts. The report drops signed URLs, request paths, response bodies, and pip's verbose output. These instrumented timings include logging overhead.
 
 The first instrumented matrix passed 15 of 16 installs on the first attempt and all 16 on retry. The failed Linux attempt recorded a GitHub redirect and the rejected digest. The trace did not capture the final response metadata. All four follow-up requests returned the approved wheel. The cause of the mismatched response remains unknown. [Pinned trace evidence](release-evidence/0.1.0a8.json) · [Hosted run](https://github.com/rudycelekli/verify-anything/actions/runs/46680393088)
+
+The expanded diagnostic run recorded a GitHub redirect followed by HTTP 200 from the asset server in all 16 first-attempt traces. Every install and replay passed. A synthetic log verified nonstandard status and exact size capture, and the live run left the earlier mismatch cause unresolved. [Exact wheel and redacted traces](release-evidence/0.1.0a8-transfer-diagnostics-a8d0134.json)
 
 The first hosted experiment verified the exact wheel in **32 of 32 requests on each route** across 16 configurations. One preceding pip install failed, and both probes on that runner then succeeded. The comparison did not reproduce the pip failure or establish a benefit from adding a fresh query string. [Hosted probe reports](https://github.com/rudycelekli/verify-anything/actions/runs/46659687614) · [Pinned summary](release-evidence/0.1.0a8.json)
 
