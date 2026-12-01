@@ -35,6 +35,15 @@ sh .github/scripts/reproduce-release.sh \
 shasum -a 256 alpha8-results/*-manifest.json
 ```
 
+Verify the regenerated outcomes against the hosted Linux and macOS fingerprints.
+
+```sh
+python -m benchmarks.release_benchmark_check --results alpha8-results \
+  --evidence docs/release-evidence/0.1.0a8-benchmark-fingerprints.json
+```
+
+The checker covers the distribution checksum list, three fixture manifests, per-method verdicts for all 336 cases, workflow check results and snapshot digests, evaluator intervention results, repeatability, reliability counts, and accepted-receipt completeness. Timings, host details, and execution IDs can vary between runs. An outcome mismatch exits 1 and names the affected section. Invalid or incomplete input exits 2. The published-alpha workflow runs this check on both platforms. [Pinned fingerprints and hosted report hashes](release-evidence/0.1.0a8-benchmark-fingerprints.json)
+
 A maintainer-operated macOS rehearsal using those two release downloads matched all 336 authored verdicts, reproduced the three manifest hashes below, and passed five clean-room install and replay attempts. The median time to save the demo evidence and replay the accepted case was 138 ms on that host, after installation.
 
 Maintainers can run the [published-alpha workflow](../.github/workflows/release-consumer.yml) with the release tag and both approved hashes. It rebuilds the hash-pinned source archive on Linux x86-64 and macOS ARM64 using its locked build requirements and release commit timestamp. Each runner compares the rebuilt wheel byte for byte and repeats the offline benchmark under Python 3.12. The separate direct-download matrix installs the published wheel from GitHub on all 16 combinations of Python 3.11 through 3.14, Linux x86-64, Linux ARM64, macOS Intel, and macOS ARM64. The comparison job verifies each pip report's URL, hash, interpreter, and architecture. Its `published-direct-install-summary-attempt-*` artifact gives one automated start-to-first-replay timing per configuration. Keep these single-run timings separate from the five-attempt offline measurements and independent human timings.

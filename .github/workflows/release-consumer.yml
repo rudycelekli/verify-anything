@@ -117,6 +117,11 @@ jobs:
             printf '%s\n' "$RELEASE_TAG" > "$results/release-tag.txt"
           fi
           exit "$status"
+      - name: Verify retained alpha 8 benchmark outcomes
+        if: inputs.tag == 'v0.1.0a8'
+        run: |
+          python -m benchmarks.release_benchmark_check --results "$RUNNER_TEMP/release-results" \
+            --evidence docs/release-evidence/0.1.0a8-benchmark-fingerprints.json
       - name: Run the public quick start and participant protocol
         if: inputs.check_readme
         shell: bash

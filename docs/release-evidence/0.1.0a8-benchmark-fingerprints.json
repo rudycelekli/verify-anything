@@ -1,0 +1,42 @@
+{
+  "fingerprints": {
+    "accepted_receipt_completeness": "6c9833c57186c531302f39a61c0f23d856c9cce868a7a0fa2029096c18f915ec",
+    "development_case_outcomes": "17432ff64b8689e3ad465be4d548743abfe21ed9eeda5ec1285cf23a99c21f44",
+    "development_sources": "bc3a34acf9e200094c54d29771e96153022daeaa257d424640eb0d85e066d15b",
+    "distribution_checksums_sha256": "5a55c6877436c4def9774c7485a0e9ab19742f9abfeccab36abdb58281f11b9e",
+    "evaluator_interventions": "23aa2098d36ec562ea00c5c4775cd1c17ff29e0a70eb3c082e7cf341ade5e86d",
+    "manifests": {
+      "development-manifest.json": "efe969584bc010d98cba73a126552cd922878c8991fc5fc51b4594a0b8fc504f",
+      "evaluator-manifest.json": "ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff",
+      "workflow-manifest.json": "5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72"
+    },
+    "reliability": "049dd85fb1b5cc0b3c50168f49dc33c08bd8b9f529d161811201df838c7dfabf",
+    "repeatability": "390d175a473e57c92fa7fadfa238a5ad36da7b1247b84de7c76bc2a3c28bb1e0",
+    "workflow_case_outcomes": "1f75276892644835c22e3521d66d01aed9e372dd3c874714ba62c4f371353383",
+    "workflow_sources": "bc3a34acf9e200094c54d29771e96153022daeaa257d424640eb0d85e066d15b"
+  },
+  "hosted_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46734916006",
+  "independent_onboarding_measured": false,
+  "platforms": {
+    "macos-15": {
+      "artifact_id": 15533559644,
+      "artifact_sha256": "6cb52762f1f79fd4d9a819f066235965678b8aaafce9acf97a94435743c2dd03",
+      "reports": {
+        "development-report.json": "7555b984de1f29b090b4c44e7275bec5a71e35a52185a38643e66d6192e50271",
+        "workflow-report.json": "ed9f8c764b4c937c0af0822d4c5d4a10b74273321c434f1ed118bbb097ed5c9d"
+      }
+    },
+    "ubuntu-24.04": {
+      "artifact_id": 15536250306,
+      "artifact_sha256": "047a6dc9f5d5e19c40724e7f9649fd8304d89145e389bb21df605ed80ba2495e",
+      "reports": {
+        "development-report.json": "0e82ce5de1ade7885717cc642a0a44209e08ed692861a4f03c8f77b9bdfc52d3",
+        "workflow-report.json": "1cb3adfae78cce55e61e822dacacb8f19b4419dc6aa092147adf29d25b6c09cf"
+      }
+    }
+  },
+  "protected_evaluation_measured": false,
+  "schema_version": 1,
+  "scope": "Synthetic release benchmark outcome reproducibility",
+  "source_revision": "b0e1ba26c8e2064ce141186ad9004df875312048"
+}
