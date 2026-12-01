@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, distribution
 from io import BytesIO
+from itertools import chain
 import os
 from pathlib import Path, PurePosixPath
 import stat
@@ -16,6 +17,8 @@ from verify_anything.contract import MAX_CONTRACT_BYTES, snapshot_limits
 from verify_anything.snapshot import Entry, Snapshot, capture
 
 from .corpus import generate_cases
+from .evaluator_audit import interventions
+from .json_pointer_relations import fixture_files, fixtures as pointer_fixtures
 from .run import canonical
 from .workflow_run import parent_directories
 from .workflows import workflows
@@ -241,7 +244,9 @@ def _generated_snapshot(files: dict, directories: tuple[str, ...]) -> str:
 @lru_cache(maxsize=1)
 def development_sources() -> tuple[set[str], set[str], set[tuple[str, str]]]:
     ids, rules, snapshots = set(), set(), set()
-    for case in generate_cases():
+    generated = generate_cases()
+    audit_cases = (case for intervention in interventions(generated) for case in intervention.cases)
+    for case in chain(generated, audit_cases):
         ids.update((case.id, case.template, case.contract["id"]))
         rules.add(rules_sha256(case.contract))
         snapshots.add(tuple(_generated_snapshot(files, case.directories) for files in (case.before, case.after)))
@@ -253,6 +258,13 @@ def development_sources() -> tuple[set[str], set[str], set[tuple[str, str]]]:
         for variant in workflow.variants:
             ids.add(f"{workflow.id}/{variant.id}")
             snapshots.add((before, _generated_snapshot(variant.after, directories)))
+    empty = _generated_snapshot({}, ())
+    for contract, variants in pointer_fixtures():
+        ids.add(contract["id"])
+        rules.add(rules_sha256(contract))
+        for name, payload, proof, _ in variants:
+            ids.add(f"{contract['id']}/{name}")
+            snapshots.add((empty, _generated_snapshot(fixture_files(payload, proof), ())))
     return ids, rules, snapshots
 
 

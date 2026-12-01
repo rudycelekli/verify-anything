@@ -11,13 +11,15 @@ from verify_anything import Contract, EvidenceStore, VerifyAnythingError, __vers
 from verify_anything.common import read_json, sha256
 
 from benchmarks.corpus import generate_cases
+from benchmarks.evaluator_audit import interventions
+from benchmarks.json_pointer_relations import fixture_files, fixtures as pointer_fixtures
 from benchmarks.operator_packet import seal_report, stage_packet, verify_packet
 from benchmarks.protected_comparison import BASELINES, compare, prepare_plan
 from benchmarks.reviewer import run_cases, score
 from benchmarks.reviewer_cost import score_cost
 from benchmarks.reviewer_manifest import freeze, load_frozen, private_root, write_document
 from benchmarks.reviewer_repeatability import repeat
-from benchmarks.run import write_tree
+from benchmarks.run import canonical, write_tree
 
 
 def thresholds(*, upper=None) -> dict:
@@ -487,6 +489,39 @@ class ReviewerKitTests(unittest.TestCase):
             with (patch("benchmarks.reviewer_manifest.verify_installed_wheel"),
                   self.assertRaisesRegex(VerifyAnythingError, "known public development")):
                 freeze(root, "draft.json", "manifest.json")
+
+    def test_public_pointer_rules_and_audit_only_snapshots_stay_out_of_holdouts(self):
+        pointer, variants = next(pointer_fixtures())
+        _, payload, proof, _ = variants[0]
+        changed_rules = read_json(canonical(pointer))
+        changed_rules["checks"][0]["params"]["expected"] = "independent-value"
+        public_after = fixture_files(payload, proof)
+        novel_after = fixture_files(b'{"service":{"tier":"independent-value"}}', True)
+        stale = next(case for group in interventions(generate_cases()) for case in group.cases
+                     if case.kind == "stale-matching-bytes")
+        changed_audit_rules = stale.contract | {"allowed_changes": [*stale.contract["allowed_changes"], "new-file.txt"]}
+        attempts = (
+            ("pointer-rules", pointer, {}, novel_after, (), True),
+            ("pointer-inputs", changed_rules, {}, public_after, (), True),
+            ("audit-only-inputs", changed_audit_rules, stale.before, stale.after, stale.directories, True),
+            ("new-pointer", changed_rules, {}, novel_after, (), False),
+        )
+        for name, contract, before, after, directories, should_reject in attempts:
+            with self.subTest(name=name), TemporaryDirectory() as temporary:
+                root = private_root(temporary)
+                case = make_case(root, name, "ACCEPTED", b"", declaration=contract | {"id": name, "version": "2"},
+                                 family=contract["family"], risk=contract["risk"],
+                                 before=before, after=after, directories=directories)
+                make_draft(root, [case], classification="reviewer-held",
+                           wheel={"path": "test.whl", "sha256": "0" * 64})
+                with patch("benchmarks.reviewer_manifest.verify_installed_wheel"):
+                    if should_reject:
+                        with self.assertRaisesRegex(VerifyAnythingError, "known public development"):
+                            freeze(root, "draft.json", "manifest.json")
+                        self.assertFalse((root / "manifest.json").exists())
+                    else:
+                        manifest_sha = freeze(root, "draft.json", "manifest.json")
+                        self.assertTrue(load_frozen(root, "manifest.json", manifest_sha))
 
     def test_checkers_and_reference_paths_are_bounded(self):
         with TemporaryDirectory() as temporary:

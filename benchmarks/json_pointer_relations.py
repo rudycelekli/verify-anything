@@ -53,12 +53,16 @@ def fixtures():
             yield contract, changes
 
 
+def fixture_files(payload, proof):
+    return {TARGET: payload, **({PROOF_PATH: PROOF} if proof else {})}
+
+
 def evaluate(manifest_path, report_path):
     groups = list(fixtures())
     manifest = canonical([
         {"contract": contract, "before_sha256": {}, "cases": [
             {"transformation": name, "expected": verdict,
-             "after_sha256": {TARGET: sha256(payload), **({PROOF_PATH: sha256(PROOF)} if proof else {})}}
+             "after_sha256": {path: sha256(data) for path, data in fixture_files(payload, proof).items()}}
             for name, payload, proof, verdict in variants
         ]} for contract, variants in groups
     ])
@@ -76,10 +80,7 @@ def evaluate(manifest_path, report_path):
             for name, payload, proof, expected in variants:
                 case_id = f"{document['id']}/{name}"
                 after = case_root / name
-                files = {TARGET: payload}
-                if proof:
-                    files[PROOF_PATH] = PROOF
-                write_tree(after, files)
+                write_tree(after, fixture_files(payload, proof))
                 result = attempt(lambda: verify(contract, before=before, after=after).verdict.value)
                 observations.append({"case_id": case_id, "transformation": name, "expected": expected, **result})
     outcomes = Counter(row["transformation"] for row in observations if row["verdict"] == row["expected"])
