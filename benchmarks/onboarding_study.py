@@ -202,6 +202,8 @@ def extend_plan(root, *, plan, plan_sha, additions, out):
                 require(current["path"] == out, f"enrollment parent is stale. Use {current['path']} as the next parent")
                 recovered = _same_extension(destination, extension, frozen_at)
                 require(recovered == current["sha256"], "published enrollment differs from its head")
+                sync_directory(state)
+                sync_directory(root)
                 return recovered
         if destination.exists():
             pin = _same_extension(destination, extension, frozen_at)
