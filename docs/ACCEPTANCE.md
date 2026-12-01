@@ -82,3 +82,5 @@ python -m benchmarks.release_studies --root "$status_root" \
 ```
 
 The command replays the onboarding score and rebuilds the protected packet where available. It checks that both decision records still match their inputs and refer to the selected wheel. Exit 0 means both records declare acceptance for the requested scope. Exit 1 retains the observed rejection, deferral, missing result, or profile mismatch. A profile mismatch preserves the original declaration and its profile under `studies.protected` and sets `protected_profile_matches` and `study_acceptances_declared` to false. Exit 2 indicates invalid input or evidence whose identity fails verification. Legacy version 1 requests still replay and report both declarations without evaluating a requested profile. Verify reviewer identity, independence and release authorization separately.
+
+All eight hosted Linux and macOS Python configurations passed the profile controls. A separate synthetic CLI run using the published alpha 8 wheel replayed an onboarding deferral and returned exit 1 with the protected study missing. [Exact build and rehearsal hashes](release-evidence/0.1.0a9-study-profile-103bab5.json)

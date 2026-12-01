@@ -1,0 +1,61 @@
+{
+  "distributions": {
+    "verify_anything-0.1.0a9-py3-none-any.whl": "aa4a9fce48a5fab5bba8ad70b2441e34302efdf47c72888ff863a87d658141cb",
+    "verify_anything-0.1.0a9.tar.gz": "4bae3d9824eec38695e34a7a20224bff478921b0863460381471b80633f6d22f"
+  },
+  "hosted": {
+    "artifact_id": 15522141365,
+    "distribution_archive_sha256": "1adef3505a77c35cdc6c75297defee91e2cc237ebf81b1f74a347962ef14ca33",
+    "installed_package_checks": {
+      "test (macos-15, 3.11)": {
+        "job_id": 142871509535,
+        "log_sha256": "2f63533e2a9c55341dd005371877ad4bf59492a66ff47b36846047e2335cd778"
+      },
+      "test (macos-15, 3.12)": {
+        "job_id": 142871509312,
+        "log_sha256": "65ef68bab695f16bedd8718893c8da98cca8d8539ca7518f0b542e68cf2a6134"
+      },
+      "test (macos-15, 3.13)": {
+        "job_id": 142871509763,
+        "log_sha256": "136e7aa10f3f0a62cac2819a77cd9a90db23a0f1c69172b17a1861ef727517e1"
+      },
+      "test (macos-15, 3.14)": {
+        "job_id": 142871509492,
+        "log_sha256": "3aec9d0672b5bdfe923af2e0e959ac19e17cb0f146e939e69de1ef075d5b4b6d"
+      },
+      "test (ubuntu-24.04, 3.11)": {
+        "job_id": 142871509380,
+        "log_sha256": "77931c2be2156d57e9cc20bd625a4f0482d78456527180ba9751d49dad7fa01a"
+      },
+      "test (ubuntu-24.04, 3.12)": {
+        "job_id": 142871509811,
+        "log_sha256": "ea368aa4434653ee581bf6122f818009fe7134e2ce7489198e5e5921fe2962b6"
+      },
+      "test (ubuntu-24.04, 3.13)": {
+        "job_id": 142871509773,
+        "log_sha256": "b189014aa431413852fee194b3542c95d0127f4c6b290042bca04edb6422da59"
+      },
+      "test (ubuntu-24.04, 3.14)": {
+        "job_id": 142871509465,
+        "log_sha256": "cae85e8d6a48ddaacf00b24e49e9d86e0b844db91f47ae42dccd8edb8ecca2ce"
+      }
+    },
+    "jobs_passed": 13,
+    "matches_local_rebuild": true,
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46711382882"
+  },
+  "independent_onboarding_measured": false,
+  "protected_outcomes_measured": false,
+  "public_alpha8_synthetic_cli": {
+    "exit_status": 1,
+    "onboarding_decision": "DEFER",
+    "protected_decision": "MISSING",
+    "requested_profile": "research-v1",
+    "status_sha256": "eb9efae2a9c9d95d5e508380c77f272066f7b2afb7a224df0c42c05e074c5f39",
+    "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+  },
+  "schema_version": 1,
+  "scope": "Synthetic release-study profile controls. Combined-declaration controls use stubbed review replay.",
+  "source_revision": "103bab5104aaaf0b6e742542a99e0f575b238b7c",
+  "version": "0.1.0a9"
+}
