@@ -112,6 +112,8 @@ python -m benchmarks.reviewer_reproduction --root "$review_root" \
 
 Before replay, the comparison verifies that both receipt indexes record the same panel hashes. A reviewer-held run needs both the mutation and valid-alternative plans to qualify for technical comparison. The report replays every receipt, rejects reused executions, and reports agreement separately from the frozen expected labels. Technical agreement passes when all verdicts match, all receipts replay consistently, and each run records one distinct environment. Same or mixed environments leave the check unevaluable. The operator IDs are declarations. The reviewer verifies operator independence and custody separately.
 
+The main CI workflow transfers a frozen three-case synthetic suite and its exact wheel between Linux and macOS in both directions. Each receiver evaluates the inputs afresh and uses the same reproduction command to replay both sets of receipts. The resulting `reviewer-reproduction-report.json` is retained with the other handoff reports. [Hosted workflow](../.github/workflows/ci.yml)
+
 ### Score protected mutations
 
 For V-04, have an independent adjudicator identify invalid output mutations and their corresponding valid controls. Before execution, log a private mutation plan's SHA-256. Use `schema_version` 1, the frozen `manifest_sha256`, an `adjudicator` identifier, and a `pairs` array. Each pair gives the frozen case IDs as `mutant` and `control`, and a short `operator` identifier for the change. The cases share a dependence group, contract rules, and before snapshot, with distinct after snapshots and opposite labels. Keep the adjudicator's rationale, excluded mutations, and evidence of independence in the private study record.

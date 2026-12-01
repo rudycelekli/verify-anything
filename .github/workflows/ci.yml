@@ -230,6 +230,44 @@ jobs:
           "$baseline/bin/python" -m benchmarks.demo_handoff sign "$handoff"
           printf '%s  %s\n' "$BASELINE_WHEEL_SHA" "$wheel" > "$handoff/wheel-pin.txt"
           cp "$baseline_dist/$wheel" "$handoff/"
+      - name: Freeze and run the synthetic reviewer suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          review="$RUNNER_TEMP/reviewer-reproduction"
+          reports="$RUNNER_TEMP/benchmark-reports"
+          dist="$RUNNER_TEMP/benchmark-dist"
+          verifier="$RUNNER_TEMP/signing-env/bin/python"
+          mkdir -m 700 "$review"
+          "$verifier" - "$review" "$dist" <<'PY'
+          from pathlib import Path
+          from shutil import copyfile
+          import sys
+
+          from benchmarks.reviewer_manifest import freeze, write_document
+          from benchmarks.test_reviewer import stage_example
+          from verify_anything.common import read_json, sha256
+
+          review, dist = map(Path, sys.argv[1:])
+          wheel, = dist.glob("*.whl")
+          copyfile(wheel, review / wheel.name)
+          wheel_sha = sha256(wheel.read_bytes())
+          stage_example(review)
+          draft = read_json((review / "draft.json").read_bytes())
+          write_document(review / "pinned-draft.json", draft | {
+              "wheel": {"path": wheel.name, "sha256": wheel_sha},
+          })
+          print(freeze(review, "pinned-draft.json", "manifest.json"))
+          PY
+          manifest_sha=$(shasum -a 256 < "$review/manifest.json" | cut -d ' ' -f 1)
+          "$verifier" -m benchmarks.reviewer --root "$review" run \
+            --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+            --evidence primary-evidence --index primary.json
+          tar -czf "$reports/reviewer-reproduction.tar.gz" -C "$review" .
+          (
+            cd "$reports"
+            shasum -a 256 reviewer-reproduction.tar.gz > reviewer-reproduction.sha256
+          )
       - name: Retain benchmark reports and manifests
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -302,6 +340,29 @@ jobs:
           uv export --locked --extra signing --no-emit-project --output-file "$requirements" >/dev/null
           "$consumer/bin/python" -m pip --isolated --disable-pip-version-check install \
             --require-hashes --only-binary :all: -r "$requirements"
+          review="$RUNNER_TEMP/reviewer-reproduction"
+          (cd "$sender" && shasum -a 256 -c reviewer-reproduction.sha256)
+          mkdir -m 700 "$review"
+          tar -xpzf "$sender/reviewer-reproduction.tar.gz" -C "$review"
+          manifest_sha=$(shasum -a 256 < "$review/manifest.json" | cut -d ' ' -f 1)
+          primary_sha=$(shasum -a 256 < "$review/primary.json" | cut -d ' ' -f 1)
+          "$consumer/bin/python" -m benchmarks.reviewer --root "$review" run \
+            --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+            --evidence reproduced-evidence --index reproduced.json
+          reproduced_sha=$(shasum -a 256 < "$review/reproduced.json" | cut -d ' ' -f 1)
+          "$consumer/bin/python" -m benchmarks.reviewer_reproduction --root "$review" \
+            --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+            --primary synthetic-sender primary.json "$primary_sha" primary-evidence \
+            --reproduction synthetic-receiver reproduced.json "$reproduced_sha" reproduced-evidence \
+            --out reproduction.json
+          jq -e --arg wheel "$wheel_sha" --arg source "$SOURCE_SYSTEM" --arg receiver "$(uname -s)" '
+            .wheel_sha256 == $wheel and .classification == "synthetic-validation" and
+            .technical_reproduction == "PASS" and .matching_verdicts == 3 and
+            ([.primary.environments[].system] == [$source]) and
+            ([.reproduction.environments[].system] == [$receiver]) and
+            .operator_independence_verified == false
+          ' "$review/reproduction.json" >/dev/null
+          cp "$review/reproduction.json" "$RUNNER_TEMP/reviewer-reproduction-report.json"
           "$consumer/bin/python" -m benchmarks.demo_handoff replay "$sender/demo-handoff" \
             --source-system "$SOURCE_SYSTEM" --source-version "$version" --receiver-version "$version" \
             --require-revocation --require-signature \
@@ -333,6 +394,7 @@ jobs:
             ${{ runner.temp }}/demo-handoff-report.json
             ${{ runner.temp }}/upgrade-handoff-report.json
             ${{ runner.temp }}/rollback-handoff-report.json
+            ${{ runner.temp }}/reviewer-reproduction-report.json
             ${{ runner.temp }}/replay-requirements.txt
           if-no-files-found: error
           retention-days: 30
