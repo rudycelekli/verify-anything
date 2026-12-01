@@ -6,7 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        This is a public sign-up. Share only your volunteer role and operating system.
+        This is a public expression of interest. Use a short title such as “First-use volunteer” or “Reviewer volunteer.”
+        Share only your volunteer role and operating system.
         Keep contact details, installation reports, raw receipts, and protected cases private.
 
         First-time sessions use the packaged demo on Linux or macOS with Python 3.11 or newer. Wait for an observed
@@ -22,6 +23,8 @@ body:
     id: role
     attributes:
       label: How would you like to help?
+      description: Select the roles you can take.
+      multiple: true
       options:
         - First-time user
         - Independent reviewer of protected outcomes
@@ -31,10 +34,11 @@ body:
     id: platform
     attributes:
       label: Available platform
+      description: Select each platform you have available, or select Reviewing only.
+      multiple: true
       options:
         - Linux
         - macOS
-        - Both Linux and macOS
         - Reviewing only
     validations:
       required: true

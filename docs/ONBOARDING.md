@@ -58,6 +58,10 @@ For the independent onboarding study, target at least 95% unassisted first succe
 
 First-time Linux and macOS users can volunteer before opening the quick start. The public sign-up collects the volunteer role and platform. An observer confirms eligibility and consent before adding a pseudonymous participant to the private roster. Keep pip reports, receipts, and the roster in the private study directory. If someone has already tried the demo, their feedback can help identify setup problems, but their prior attempt stays outside the observed cohort. [Volunteer sign-up](https://github.com/rudycelekli/verify-anything/issues/new?template=study_volunteer.yml) · [First-use feedback](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml)
 
+1. Choose how you can help and which platforms you have available in the public form. Use a short title without contact details.
+2. For a first-use session, wait for the observer before running the demo. The observer confirms eligibility, explains what will be collected, and asks for consent before enrollment. The timed task is to install the alpha and replay an accepted demo result within five minutes. Arranging the session and handing off evidence happen outside that window.
+3. For protected review, choose the reviewer role and agree on your responsibilities and a private channel with the study owner before receiving any evaluation material. [Protected reviewer procedure](REVIEWER.md)
+
 Use the `onboarding-volunteer` queue for public sign-ups and `first-use-feedback` for reports from people who have already tried the demo. Confirm whether a volunteer needs a supplied wheel through the agreed private channel before starting a session. [Volunteer queue](https://github.com/rudycelekli/verify-anything/issues?q=is%3Aissue%20is%3Aopen%20label%3Aonboarding-volunteer) · [First-use feedback queue](https://github.com/rudycelekli/verify-anything/issues?q=is%3Aissue%20is%3Aopen%20label%3Afirst-use-feedback)
 
 ### Score a preregistered cohort

@@ -1,5 +1,7 @@
 # Contributing
 
+You can help by volunteering for an observed first-use session or an independent review of protected outcomes. If you want to join the first-use study, sign up before installing or running the demo. [Volunteer form](https://github.com/rudycelekli/verify-anything/issues/new?template=study_volunteer.yml) · [Protected reviewer procedure](docs/REVIEWER.md)
+
 Use Python 3.11 or newer on macOS or Linux. From the checkout run:
 
 ```sh
