@@ -382,7 +382,7 @@ def _timing_summary(attempts):
     return summaries
 
 
-def score(root, *, plan, plan_sha, observations, observations_sha, out):
+def evaluate(root, *, plan, plan_sha, observations, observations_sha, scored_at):
     study, roster, frozen_at = _load_study(root, plan, plan_sha)
     observer_recorded = study["classification"] == "observer-recorded"
     delivery_bound = study["schema_version"] >= 2
@@ -390,10 +390,8 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
     architecture_bound = study["schema_version"] >= ARCHITECTURE_STUDY_SCHEMA
     eligible_for_targets = observer_recorded and frozen_at is not None and timing_bound
     rows = _observations(_read_pinned(root, observations, observations_sha), roster)
-    destination = private_path(root, out)
     contract_sha = _demo_contract().sha256
     wheel_sha = study["wheel"]["sha256"]
-    scored_at = _utc(now())
     attempts = {
         participant: _outcome(root, platform, architecture, rows.get(participant), study, contract_sha,
                               observer_recorded=observer_recorded, frozen_at=frozen_at, scored_at=scored_at)
@@ -423,7 +421,7 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
                     "verified_timing_by_outcome": _timing_summary(selected),
                 }
             results[platform]["by_architecture"] = by_architecture
-    report = {
+    return {
         "schema_version": 1, "study_id": study["study_id"], "classification": study["classification"],
         "delivery_route": study["delivery_route"], "wheel_sha256": wheel_sha,
         "delivery_route_binding_required": delivery_bound,
@@ -438,7 +436,12 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
         "targets_met": all(row["target_met"] for row in results.values()),
         "independence_verified": False,
     }
-    address = write_document(destination, report)
+
+
+def score(root, *, plan, plan_sha, observations, observations_sha, out):
+    report = evaluate(root, plan=plan, plan_sha=plan_sha, observations=observations,
+                      observations_sha=observations_sha, scored_at=_utc(now()))
+    address = write_document(private_path(root, out), report)
     return {"report_sha256": address, "targets_met": report["targets_met"]}
 
 

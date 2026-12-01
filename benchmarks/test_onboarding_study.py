@@ -11,6 +11,7 @@ from verify_anything import EvidenceStore, VerifyAnythingError, __version__
 from verify_anything.common import read_json, sha256
 from verify_anything.demo import run_demo
 
+from benchmarks.onboarding_review import CHECKS, record
 from benchmarks.onboarding_study import capture_observations, freeze_plan, score
 from benchmarks.reviewer_manifest import write_document
 
@@ -122,6 +123,33 @@ class OnboardingStudyTests(unittest.TestCase):
             self.assertEqual(row["unassisted_on_time"], 30)
             self.assertTrue(row["numeric_target_met"])
             self.assertFalse(row["target_met"])
+
+    def test_review_checks_the_pinned_score_and_leaves_independence_unverified(self):
+        result = self.report(["fixture"], [self.attempt("fixture")])
+        report_sha = sha256((self.root / "report.json").read_bytes())
+        declaration = {
+            "schema_version": 1, "report_sha256": report_sha, "reviewer": "test-reviewer", "observer": "test-observer",
+            "decision": "DEFER", "decided_at": datetime.now(timezone.utc).isoformat(),
+            "checks": {key: False for key in CHECKS},
+        }
+        options = dict(report_path="report.json", report_sha=report_sha, plan="plan.json", observations="observations.json")
+        pin = write_document(self.root / "review.json", declaration)
+        with patch("benchmarks.onboarding_study.verify_installed_wheel"):
+            address, accepted = record(self.root, **options, review_path="review.json", review_sha=pin, output="record.json")
+            proof = (self.root / "record.json").read_bytes()
+            self.assertEqual(address, sha256(proof))
+            self.assertFalse(accepted)
+            self.assertFalse(read_json(proof)["independence_verified"])
+            accepted_pin = write_document(self.root / "accept.json", declaration | {
+                "decision": "ACCEPT", "checks": {key: True for key in CHECKS},
+            })
+            with self.assertRaisesRegex(VerifyAnythingError, "requires met targets"):
+                record(self.root, **options, review_path="accept.json", review_sha=accepted_pin, output="invalid.json")
+            edited = write_document(self.root / "edited-score.json", result | {"targets_met": True})
+            revised = write_document(self.root / "edited-review.json", declaration | {"report_sha256": edited})
+            with self.assertRaisesRegex(VerifyAnythingError, "differs from replayed study records"):
+                record(self.root, **(options | {"report_path": "edited-score.json", "report_sha": edited}),
+                       review_path="edited-review.json", review_sha=revised, output="invalid.json")
 
     def test_observed_completions_require_pinned_installation_reports(self):
         valid = self.installation("observed")

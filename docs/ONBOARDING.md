@@ -126,3 +126,16 @@ Schema version 4 checks the planned architecture against the original pip report
 Timed plans also report `verified_timing_by_outcome` by OS and, for version 4 plans, by interpreter architecture. Successful, late, and assisted completions have separate sample counts, medians, and nearest-rank p95 values in seconds. The phases run from opening the quick start to the start of the accepted demo case, through its verification, the gap before replay, replay, and the observer's stop. The first phase includes setup and installation. These timings use the verified UTC window. The success deadline still uses the longer of that window and the observer's recorded elapsed time. Failed, abandoned, and unverified attempts remain in the outcome counts without phase timings.
 
 The report separates the per-OS numbers from study eligibility. `numeric_targets_met` checks the sample counts, coverage of the roster, and success rates. `targets_met` also requires a frozen, timed observer-recorded plan. A synthetic rehearsal can satisfy the numerical rules while remaining ineligible. The command exits 0 if an eligible study meets both OS targets, 1 if targets are unmet or the study is ineligible, and 2 if the study files cannot be processed. Freeze new observed plans using version 4. Already frozen version 3 plans retain their OS-level scoring. Versions 1 and 2 can still be scored descriptively. The study owner confirms independence, timing, and observed assistance and logs the plan hash separately before the first attempt.
+
+### Record the review decision
+
+Have a reviewer inspect the private enrollment and consent records, the frozen plan, observer log, and original evidence. The reviewer writes a private `review.json` with `schema_version: 1`, the exact `report_sha256`, distinct pseudonymous `reviewer` and `observer` identifiers, a UTC `decided_at` timestamp, and a `decision` of `ACCEPT`, `REJECT`, or `DEFER`. The `checks` object records four explicit booleans named `first_use_and_consent`, `preregistration_and_custody`, `timing_and_assistance`, and `reviewer_independent`. Keep the reasoning and identities in the authorized private study record. Log the review hash separately.
+
+```sh
+python -m benchmarks.onboarding_review --root "$study_root" \
+  --plan plan.json --observations observations.json \
+  --report results.json --report-sha256 "$results_sha" \
+  --review review.json --review-sha256 "$review_sha" --out review-record.json
+```
+
+Use the same scorer revision that generated the results. The command recomputes the report from the original evidence and records the declared decision only if the report matches. Acceptance requires an eligible cohort that meets both OS targets and all four declared checks. A recorded rejection or deferral returns 1. An invalid declaration or mismatched evidence returns 2. The record binds the bytes and declared checks. The study owner still verifies reviewer identity and independence through the approved channel.
