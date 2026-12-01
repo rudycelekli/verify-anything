@@ -29,7 +29,7 @@ class OnboardingStudyTests(unittest.TestCase):
         return {"participant": participant, "status": "completed", "assisted": False, "elapsed_seconds": 300,
                 "python": platform.python_version(), "wheel_sha256": self.wheel_sha, "run_id": run_id} | overrides
 
-    def installation(self, participant, environment=None):
+    def installation(self, participant, environment=None, *, url="file:///tmp/test.whl", direct=True):
         directory = self.root / "install-reports"
         directory.mkdir(exist_ok=True)
         return write_document(directory / f"{participant}.json", {
@@ -38,7 +38,8 @@ class OnboardingStudyTests(unittest.TestCase):
                 "metadata": {"name": "verify-anything", "version": __version__},
                 "requested": True,
                 "is_yanked": False,
-                "download_info": {"archive_info": {"hashes": {"sha256": self.wheel_sha}}},
+                "is_direct": direct,
+                "download_info": {"url": url, "archive_info": {"hashes": {"sha256": self.wheel_sha}}},
             }],
             "environment": environment or {
                 "python_full_version": platform.python_version(), "platform_system": platform.system(),
@@ -53,10 +54,13 @@ class OnboardingStudyTests(unittest.TestCase):
         pin = write_document(directory / f"{participant}.json", store.replay(row["run_id"]).to_dict() | overrides)
         return row | {"replay_output_sha256": pin}
 
-    def write_plan(self, path, roster, classification):
+    def write_plan(self, path, roster, classification, *, version=2, source=None):
+        wheel = {"path": "test.whl", "sha256": self.wheel_sha}
+        if source is not None:
+            wheel["public_source"] = source
         return write_document(self.root / path, {
-            "schema_version": 1, "study_id": "synthetic", "classification": classification,
-            "delivery_route": "supplied-wheel", "wheel": {"path": "test.whl", "sha256": self.wheel_sha},
+            "schema_version": version, "study_id": "synthetic", "classification": classification,
+            "delivery_route": "supplied-wheel" if source is None else "public-download", "wheel": wheel,
             "roster": [{"participant": name, "platform": self.platform} for name in roster],
         })
 
@@ -93,17 +97,20 @@ class OnboardingStudyTests(unittest.TestCase):
             "python_full_version": platform.python_version(),
             "platform_system": "Darwin" if platform.system() == "Linux" else "Linux",
         })
+        remote = self.installation("remote-in-local", url="https://github.com/example/test.whl")
         self.installation("changed")
         rows = [
             self.attempt("observed", install_report_sha256=valid),
             self.attempt("missing-install"),
             self.attempt("wrong-host", install_report_sha256=wrong_host),
+            self.attempt("remote-in-local", install_report_sha256=remote),
             self.attempt("changed", install_report_sha256="0" * 64),
         ]
         report = self.report([row["participant"] for row in rows], rows, classification="observer-recorded")
         self.assertEqual(report["participant_outcomes"], {
             "observed": "success", "missing-install": "install_unverified",
             "wrong-host": "install_unverified", "changed": "install_unverified",
+            "remote-in-local": "install_unverified",
         })
 
     def test_freeze_pins_protocol_and_excludes_pre_registration_receipts(self):
@@ -128,6 +135,34 @@ class OnboardingStudyTests(unittest.TestCase):
             score(self.root, plan="plan.json", plan_sha=pin, observations="observations.json",
                   observations_sha="0" * 64, out="changed-report.json")
         self.assertFalse((self.root / "changed-report.json").exists())
+
+    def test_public_frozen_study_distinguishes_delivery_routes_for_identical_bytes(self):
+        roster = ["matched", "local", "mirror", "index"]
+        url = "https://github.com/example/verify-anything/releases/download/v0.1.0a8/test.whl"
+        self.write_plan("draft.json", roster, "observer-recorded", source={"url": url, "is_direct": True})
+        (self.root / "protocol.md").write_text("Install from the documented URL.\n")
+        with patch("benchmarks.onboarding_study.verify_installed_wheel"):
+            pin = freeze_plan(self.root, draft="draft.json", protocol="protocol.md", out="plan.json")
+        rows = [
+            self.replay_output(self.attempt(name, install_report_sha256=self.installation(name, url=origin, direct=direct)))
+            for name, origin, direct in zip(roster, (url, "file:///tmp/test.whl", "https://example.com/test.whl", url),
+                                            (True, True, True, False))
+        ]
+        report = self.report(roster, rows, plan_sha=pin)
+        self.assertTrue(report["delivery_route_binding_required"])
+        self.assertEqual(report["participant_outcomes"], {
+            "matched": "success", "local": "install_unverified", "mirror": "install_unverified",
+            "index": "install_unverified",
+        })
+
+    def test_legacy_study_can_be_scored_but_cannot_be_preregistered_again(self):
+        pin = self.write_plan("plan.json", ["legacy"], "observer-recorded", version=1)
+        row = self.attempt("legacy", install_report_sha256=self.installation("legacy"))
+        report = self.report(["legacy"], [row], plan_sha=pin)
+        self.assertEqual(report["participant_outcomes"], {"legacy": "success"})
+        self.assertFalse(report["delivery_route_binding_required"])
+        with self.assertRaisesRegex(VerifyAnythingError, "schema version 2"):
+            freeze_plan(self.root, draft="plan.json", protocol="protocol.md", out="frozen.json")
 
     def test_replay_output_must_match_recomputed_result_and_appear_in_frozen_study(self):
         roster = ["matched", "changed-checks", "absent"]

@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from math import isfinite
 from pathlib import Path
 import sys
+from urllib.parse import urlsplit
 
 from verify_anything import EvidenceStore, Verdict, VerifyAnythingError, __version__
 from verify_anything.common import canonical_json, digest, fields, read_json, sha256, token
@@ -23,6 +24,17 @@ DEADLINE_SECONDS = 300
 MINIMUM_ATTEMPTS = 30
 
 
+def _wheel_url(url, *, public):
+    if type(url) is not str or any(character.isspace() or ord(character) < 32 for character in url):
+        return False
+    parsed = urlsplit(url)
+    if "?" in url or "#" in url or not parsed.path.startswith("/") or not parsed.path.endswith(".whl"):
+        return False
+    if public:
+        return parsed.scheme == "https" and bool(parsed.hostname) and parsed.username is None
+    return parsed.scheme == "file" and parsed.netloc in ("", "localhost")
+
+
 def _read_pinned(root, path, expected):
     return read_json(_pinned_bytes(root, path, expected))
 
@@ -36,14 +48,24 @@ def _pinned_bytes(root, path, expected):
 def _plan(raw, *, frozen=False):
     required = ("schema_version", "study_id", "classification", "delivery_route", "wheel", "roster")
     fields(raw, required + (("frozen_at", "protocol") if frozen else ()))
-    require(type(raw["schema_version"]) is int and raw["schema_version"] == 1, "unsupported study schema")
+    version = raw["schema_version"]
+    require(type(version) is int and version in (1, 2), "unsupported study schema")
     require(token(raw["study_id"]), "invalid study ID")
     require(raw["classification"] in ("synthetic-validation", "observer-recorded"), "invalid study classification")
     require(raw["delivery_route"] in ("public-download", "supplied-wheel"), "invalid cohort delivery route")
+    public = raw["delivery_route"] == "public-download"
     wheel = raw["wheel"]
-    fields(wheel, ("path", "sha256"))
+    fields(wheel, ("path", "sha256") + (("public_source",) if version == 2 and public else ()))
     require(type(wheel["path"]) is str and wheel["path"].endswith(".whl") and digest(wheel["sha256"]),
             "invalid study wheel pin")
+    if version == 2 and public:
+        source = wheel["public_source"]
+        fields(source, ("url", "is_direct"))
+        try:
+            valid_source = _wheel_url(source["url"], public=True)
+        except ValueError:
+            valid_source = False
+        require(valid_source and type(source["is_direct"]) is bool, "invalid public wheel source")
     require(type(raw["roster"]) is list and raw["roster"], "study roster must be a nonempty list")
     roster = {}
     for row in raw["roster"]:
@@ -60,6 +82,7 @@ def freeze_plan(root, *, draft, protocol, out):
     _plan(plan)
     if plan["classification"] == "observer-recorded":
         require_untracked_root(root)
+        require(plan["schema_version"] == 2, "new observed studies require a delivery-bound schema version 2 plan")
     verify_installed_wheel(root, plan["wheel"])
     instructions = read_bytes(private_path(root, protocol))
     require(instructions.strip(), "study protocol must not be empty")
@@ -115,7 +138,7 @@ def _observations(raw, roster):
     return observations
 
 
-def _installation_matches(root, platform, row, wheel_sha):
+def _installation_matches(root, platform, row, study):
     name = f"install-reports/{row['participant']}.json"
     try:
         report = _read_pinned(root, name, row["install_report_sha256"])
@@ -123,15 +146,22 @@ def _installation_matches(root, platform, row, wheel_sha):
             return False
         package = report["install"][0]
         environment = report["environment"]
-        return (
+        valid_identity = (
             package["metadata"]["name"] == "verify-anything"
             and package["metadata"]["version"] == __version__
             and package["requested"] is True and package["is_yanked"] is False
-            and package["download_info"]["archive_info"]["hashes"]["sha256"] == wheel_sha
+            and package["download_info"]["archive_info"]["hashes"]["sha256"] == study["wheel"]["sha256"]
             and environment["platform_system"] == PLATFORMS[platform]
             and environment["python_full_version"] == row["python"]
         )
-    except (KeyError, TypeError, VerifyAnythingError, OSError):
+        if not valid_identity or study["schema_version"] == 1:
+            return valid_identity
+        url = package["download_info"]["url"]
+        if study["delivery_route"] == "public-download":
+            source = study["wheel"]["public_source"]
+            return url == source["url"] and package["is_direct"] is source["is_direct"]
+        return package["is_direct"] is True and _wheel_url(url, public=False)
+    except (KeyError, TypeError, ValueError, VerifyAnythingError, OSError):
         return False
 
 
@@ -159,15 +189,15 @@ def _replay_output_matches(root, platform, row, original, replay):
         return False
 
 
-def _outcome(root, platform, row, wheel_sha, contract_sha, *, observer_recorded, frozen_at):
+def _outcome(root, platform, row, study, contract_sha, *, observer_recorded, frozen_at):
     if row is None:
         return "missing"
     if row["status"] != "completed":
         return row["status"]
-    if row["wheel_sha256"] != wheel_sha:
+    if row["wheel_sha256"] != study["wheel"]["sha256"]:
         return "wheel_mismatch"
     if "install_report_sha256" in row:
-        if not _installation_matches(root, platform, row, wheel_sha):
+        if not _installation_matches(root, platform, row, study):
             return "install_unverified"
     elif observer_recorded:
         return "install_unverified"
@@ -208,13 +238,15 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
     if observer_recorded:
         require_untracked_root(root)
     frozen_at = _preregistration(root, study) if frozen else None
+    delivery_bound = study["schema_version"] == 2
+    eligible_for_targets = not observer_recorded or (frozen and delivery_bound)
     rows = _observations(_read_pinned(root, observations, observations_sha), roster)
     verify_installed_wheel(root, study["wheel"])
     destination = private_path(root, out)
     contract_sha = _demo_contract().sha256
     wheel_sha = study["wheel"]["sha256"]
     outcomes = {
-        participant: _outcome(root, platform, rows.get(participant), wheel_sha, contract_sha,
+        participant: _outcome(root, platform, rows.get(participant), study, contract_sha,
                               observer_recorded=observer_recorded, frozen_at=frozen_at)
         for participant, platform in roster.items()
     }
@@ -232,15 +264,17 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
             "exact_95_if_independent": interval["two_sided_95"] if interval else None,
             "outcomes": dict(counts),
             "failure_stages": dict(failure_stages),
-            "target_met": total >= MINIMUM_ATTEMPTS and not counts["missing"] and 100 * successes >= 95 * total,
+            "target_met": (eligible_for_targets and total >= MINIMUM_ATTEMPTS
+                           and not counts["missing"] and 100 * successes >= 95 * total),
         }
     report = {
         "schema_version": 1, "study_id": study["study_id"], "classification": study["classification"],
         "delivery_route": study["delivery_route"], "wheel_sha256": wheel_sha,
+        "delivery_route_binding_required": delivery_bound,
         "plan_sha256": plan_sha, "observations_sha256": observations_sha,
         "plan_frozen_at": study.get("frozen_at"), "protocol_sha256": study["protocol"]["sha256"] if frozen else None,
         "platforms": results, "participant_outcomes": outcomes,
-        "targets_met": (frozen or not observer_recorded) and all(row["target_met"] for row in results.values()),
+        "targets_met": all(row["target_met"] for row in results.values()),
         "independence_verified": False,
     }
     address = write_document(destination, report)
