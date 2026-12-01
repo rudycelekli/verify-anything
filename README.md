@@ -8,7 +8,7 @@ Verify Anything is an Apache-2.0 engineering alpha. It covers local software con
 
 ![Benchmark snapshot showing 20 of 30 synthetic verdicts changed, two receipts unavailable, three CI gate decisions, and 16 of 16 public install configurations passing after retry](docs/images/benchmark-impact.png)
 
-See the [batch comparison and its benchmark evidence](docs/BENCHMARK.md#batch-contract-comparison), or use the public quick start below.
+See the [batch comparison results](docs/BENCHMARK.md#batch-contract-comparison) and [public install reliability across runs](docs/BENCHMARK.md#public-download-reliability-across-runs), or use the quick start below.
 
 ## Quick start
 

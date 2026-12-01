@@ -1,0 +1,105 @@
+{
+  "chart_renderer": "Matplotlib 3.10.8",
+  "chart_sha256": "a31b74d6cbb4a87efe22798b4605542791569731f78ac9fdf8c51c52ae86c44b",
+  "configuration_runs": 176,
+  "first_attempt_passed": 158,
+  "independent_onboarding_measured": false,
+  "latest_attempt_passed": 176,
+  "release_tag": "v0.1.0a8",
+  "runs": [
+    {
+      "configurations": 16,
+      "first_attempt_passed": 16,
+      "latest_attempt_passed": 16,
+      "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46614296695",
+      "summary_artifact_id": 15470250223,
+      "summary_sha256": "e37abe28896a5a0539ef2656b3eb5e63eb1c0d3f13ecf8c7ab65f6d36a238903"
+    },
+    {
+      "configurations": 16,
+      "first_attempt_passed": 11,
+      "latest_attempt_passed": 16,
+      "recomputed_summary_sha256": "8aa2a4e606cc2bf0c47424b02a407096b16bf36e18372433bc9d234bb575ba43",
+      "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46656245441",
+      "summary_artifact_id": 15492900133,
+      "summary_sha256": "29dc90e50e53052dee3d8091b5d81fd738e34419b48a5eb38a4a044f64d2e7ef"
+    },
+    {
+      "configurations": 16,
+      "first_attempt_passed": 12,
+      "latest_attempt_passed": 16,
+      "recomputed_summary_sha256": "765cb72df3e3e133878e9799ce10f4101670d6a33d96e8781cf6f5a35e819a4e",
+      "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46657341214",
+      "summary_artifact_id": 15493156354,
+      "summary_sha256": "468824121a842526868e72c8d67ad595d98adc3f8627d24b09270abbbe0251d1"
+    },
+    {
+      "configurations": 16,
+      "first_attempt_passed": 15,
+      "latest_attempt_passed": 16,
+      "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46680393088",
+      "summary_artifact_id": 15503714237,
+      "summary_sha256": "ec2c7c2260f2ce231bc6bc878ea9f685c3a8c4c691b74b4dba65ca4e0f700c3f"
+    },
+    {
+      "configurations": 16,
+      "first_attempt_passed": 16,
+      "latest_attempt_passed": 16,
+      "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46702492781",
+      "summary_artifact_id": 15517453418,
+      "summary_sha256": "450df5ef68baaaf6d9d9faef78a997eeac8b939a906b2a8a90318ca80a9abc3a"
+    },
+    {
+      "configurations": 16,
+      "first_attempt_passed": 16,
+      "latest_attempt_passed": 16,
+      "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46705547444",
+      "summary_artifact_id": 15517784396,
+      "summary_sha256": "61d2c331be6cd31dfae00b44bb8e6b4998152412b677b36db9e09c099a0a1c3a"
+    },
+    {
+      "configurations": 16,
+      "first_attempt_passed": 10,
+      "latest_attempt_passed": 16,
+      "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46707495884",
+      "summary_artifact_id": 15519012265,
+      "summary_sha256": "6f41ffbcd850d573b87d9c3575e75ec34b8484d1bd15ef165eb88859fa384dcf"
+    },
+    {
+      "configurations": 16,
+      "first_attempt_passed": 14,
+      "latest_attempt_passed": 16,
+      "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46708961240",
+      "summary_artifact_id": 15522310153,
+      "summary_sha256": "6a282a1389b6a849d9b7f4f07ea989e0a64b9fe2a94c4956559082cb452dfe2b"
+    },
+    {
+      "configurations": 16,
+      "first_attempt_passed": 16,
+      "latest_attempt_passed": 16,
+      "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46714241543",
+      "summary_artifact_id": 15522244532,
+      "summary_sha256": "bcd95cd7e93d574f09d5f65c68e936166fee55700f564fa4da1624115b84e83e"
+    },
+    {
+      "configurations": 16,
+      "first_attempt_passed": 16,
+      "latest_attempt_passed": 16,
+      "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46715757246",
+      "summary_artifact_id": 15525885067,
+      "summary_sha256": "8a82552ac1f2aca2263ea5e0f148455174165c1fdbcb2fccfdc7508c351daf89"
+    },
+    {
+      "configurations": 16,
+      "first_attempt_passed": 16,
+      "latest_attempt_passed": 16,
+      "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46716781537",
+      "summary_artifact_id": 15524423550,
+      "summary_sha256": "377f96df2c90ade8d22432a168ae3e6d9e5289820b8cd425d675c3deb168e658"
+    }
+  ],
+  "schema_version": 1,
+  "scope": "Automated public install and replay counts from retained complete matrices.",
+  "source_sha256": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb",
+  "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+}

@@ -51,7 +51,20 @@ The revised alpha 8 quick start passed on Linux x86-64 and macOS ARM64. On both 
 
 The current quick start runs the demo and replay in Python's isolated mode. A local control made the previous offline instructions import a test module on `PYTHONPATH` and fail. The revised instructions replayed the approved wheel. Linux and macOS then passed both the online and offline routes with the same shadowing control. [Pinned isolation receipts](release-evidence/0.1.0a8.json) · [Hosted run](https://github.com/rudycelekli/verify-anything/actions/runs/46676703378)
 
+#### Public download reliability across runs
+
 The direct-install summary retains each configuration's initial result and every reported retry. It counts first-attempt passes, unobserved first attempts, and recoveries after a recorded failure separately. When pip rejects a wheel hash, the attempt records the failed step and report digest. Use the first-attempt count to assess immediate availability and the latest-attempt count to assess whether the matrix eventually passed.
+
+Across 11 retained hosted matrices for the same alpha 8 wheel, **158 of 176 configuration-runs passed on the first attempt**, ranging from 10 to 16 of 16 per run. All **176 of 176** had passed by the final attempt. The same configurations recur across runs, so these counts describe the retained automation runs. Independent onboarding results are tracked separately. [Run-level counts and artifact hashes](release-evidence/0.1.0a8-install-reliability-summary.json)
+
+![Across 11 retained alpha 8 matrices, first-attempt passes ranged from 10 to 16 of 16. Every configuration passed after retries where needed.](images/alpha8-install-reliability.png)
+
+Regenerate the figure from the retained JSON records with Matplotlib 3.10.8.
+
+```sh
+python -m benchmarks.plot_release_installs \
+  --evidence-dir docs/release-evidence --out docs/images/alpha8-install-reliability.png
+```
 
 Reprocessing two retained alpha 8 runs showed **11/16** and **12/16** first-attempt passes. All nine failures rejected a wheel hash mismatch. Both runs reached **16/16** after retrying the failed configurations with the original pin. These are hosted observations for two runs. [Retained run summaries](release-evidence/0.1.0a8.json)
 
