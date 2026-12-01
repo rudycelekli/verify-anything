@@ -147,11 +147,7 @@ jobs:
           set -euo pipefail
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+a[0-9]+$ && "$WHEEL_SHA" =~ ^[0-9a-f]{64}$ ]]
           version=${RELEASE_TAG#v}
-          wheel="verify_anything-$version-py3-none-any.whl"
-          curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-max-time 65 --max-time 30 \
-            "https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$wheel" \
-            --output "$RUNNER_TEMP/$wheel"
-          python -m benchmarks.onboarding --wheel "$RUNNER_TEMP/$wheel" --wheel-sha256 "$WHEEL_SHA" \
+          python -m benchmarks.onboarding --github-release "$GITHUB_REPOSITORY" --wheel-sha256 "$WHEEL_SHA" \
             --version "$version" --runs 1 --replay-demo --out "$RUNNER_TEMP/install-replay.json"
       - name: Retain the install and replay report
         if: ${{ !cancelled() }}
@@ -205,7 +201,10 @@ jobs:
               jq -e --arg sha "$WHEEL_SHA" --arg system "$system" --arg machine "$machine" --arg python "$python." \
                 '.core_wheel.sha256 == $sha and .host.system == $system and .host.machine == $machine and
                  (.host.benchmark_python | startswith($python)) and .passed == true and
-                 (.attempts | length == 1 and all(.[]; .passed == true))' \
+                 .first_demo_replay.samples == 1 and
+                 (.attempts | length == 1 and all(.[]; .passed == true and
+                    (.pip_install_report.install | length == 1 and .[0].is_direct == true and
+                      .[0].download_info.archive_info.hashes.sha256 == $sha)))' \
                 "published-smoke-$os-$python/install-replay.json" >/dev/null
             done
           done <<'MATRIX'

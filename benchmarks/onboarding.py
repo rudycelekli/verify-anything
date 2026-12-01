@@ -1,4 +1,4 @@
-"""Measure first use of a pinned release wheel in fresh offline Python environments."""
+"""Measure first use of a pinned local or GitHub release wheel in fresh Python environments."""
 
 import argparse
 from dataclasses import dataclass, field
@@ -82,6 +82,47 @@ class PinnedWheel:
 
     def describe(self) -> dict:
         return {"filename": self.name, "sha256": self.digest, "size_bytes": len(self.content)}
+
+
+@dataclass(frozen=True)
+class GitHubWheel:
+    repository: str
+    version: str
+    digest: str
+
+    def __post_init__(self):
+        if (
+            not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_][A-Za-z0-9_.-]*", self.repository)
+            or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+a[0-9]+", self.version)
+            or not DIGEST.fullmatch(self.digest)
+        ):
+            raise ValueError("GitHub wheels require an owner/repository, an alpha version, and a lowercase SHA-256")
+
+    @property
+    def name(self) -> str:
+        return f"verify_anything-{self.version}-py3-none-any.whl"
+
+    @property
+    def url(self) -> str:
+        return f"https://github.com/{self.repository}/releases/download/v{self.version}/{self.name}"
+
+    def describe(self) -> dict:
+        return {"filename": self.name, "sha256": self.digest, "url": self.url}
+
+    def check_install_report(self, path: Path) -> dict:
+        report = json.loads(path.read_bytes())
+        entries = report["install"]
+        if report["version"] != "1" or type(entries) is not list or len(entries) != 1:
+            raise ValueError("pip did not report exactly one installation")
+        entry = entries[0]
+        download = entry["download_info"]
+        if (
+            entry["requested"] is not True or entry["is_direct"] is not True or entry["is_yanked"] is not False
+            or entry["metadata"]["name"] != PACKAGE or entry["metadata"]["version"] != self.version
+            or download["url"] != self.url or download["archive_info"]["hashes"]["sha256"] != self.digest
+        ):
+            raise ValueError("pip install report does not match the approved GitHub wheel")
+        return report
 
 
 class AttemptFailed(Exception):
@@ -314,8 +355,18 @@ def check_wrong_key(raw: bytes) -> None:
         raise ValueError("wrong signing key did not fail closed")
 
 
+def replay_demo_cases(trace, cli, store, demo, started_demo, result):
+    for case in demo["cases"]:
+        verdict = case["verdict"]
+        trace.command(f"replay_demo_{verdict.lower()}", [
+            cli, "replay", case["run_id"], "--evidence-dir", store,
+        ], expected_exit=EXIT_CODES[verdict], inspect=lambda raw: check_demo_replay(raw, case))
+        if verdict == "ACCEPTED":
+            result["demo_to_first_replay_ns"] = perf_counter_ns() - started_demo
+
+
 def exercise(
-    number: int, base_python: Path, wheel: PinnedWheel, version: str, signing: list[PinnedWheel], *,
+    number: int, base_python: Path, wheel: PinnedWheel | GitHubWheel, version: str, signing: list[PinnedWheel], *,
     replay_demo: bool = False,
 ) -> dict:
     started = perf_counter_ns()
@@ -333,13 +384,32 @@ def exercise(
                 record["artifacts"] = [item.describe() for item in (wheel, *signing)]
                 return [item.stage(wheelhouse) for item in (wheel, *signing)]
 
-            core_wheel, *signed_wheels = trace.step("stage_pinned_wheels", stage_wheels)
+            if isinstance(wheel, PinnedWheel):
+                core_wheel, *signed_wheels = trace.step("stage_pinned_wheels", stage_wheels)
             venv = directory / "venv"
             trace.command("create_fresh_venv", [base_python, "-I", "-m", "venv", venv])
             interpreter, cli = venv / "bin" / "python", venv / "bin" / "verify-anything"
-            install(trace, interpreter, [core_wheel], "install_core_wheel")
-            trace.command("first_cli_demo", [cli, "demo"], inspect=check_demo)
+            if isinstance(wheel, GitHubWheel):
+                install_report = directory / "pip-install.json"
+                trace.command("install_public_wheel", [
+                    interpreter, "-I", "-m", "pip", "install", "--no-index", "--no-deps", "--no-cache-dir",
+                    "--report", install_report, f"{wheel.url}#sha256={wheel.digest}",
+                ])
+                result["pip_install_report"] = trace.step(
+                    "verify_public_install_report", lambda _: wheel.check_install_report(install_report),
+                )
+            else:
+                install(trace, interpreter, [core_wheel], "install_core_wheel")
+            demo_store = directory / "demo-evidence"
+            public_demo = isinstance(wheel, GitHubWheel) and replay_demo
+            started_demo = perf_counter_ns()
+            demo_args = ["--evidence-dir", demo_store] if public_demo else []
+            demo = trace.command("first_cli_demo", [cli, "demo", *demo_args],
+                                 inspect=lambda raw: check_demo(raw, with_evidence=public_demo))
             result["time_to_first_cli_outcome_ns"] = perf_counter_ns() - started
+            if public_demo:
+                replay_demo_cases(trace, cli, demo_store, demo, started_demo, result)
+                result["time_to_first_demo_replay_ns"] = started_demo - started + result["demo_to_first_replay_ns"]
             result["environment"] = trace.command(
                 "verify_installed_provenance", [interpreter, "-I", "-c", ENVIRONMENT_PROBE],
                 inspect=lambda raw: check_installation(raw, version),
@@ -369,19 +439,12 @@ def exercise(
                 trace.command(f"replay_{verdict.lower()}", [
                     cli, "replay", runs[verdict]["run_id"], "--evidence-dir", receiver,
                 ], expected_exit=code, inspect=lambda raw: check_verdict(raw, verdict, identity, original=False))
-            if replay_demo:
+            if replay_demo and not public_demo:
                 started_demo = perf_counter_ns()
-                demo_store = directory / "demo-evidence"
                 demo = trace.command("save_demo_evidence", [cli, "demo", "--evidence-dir", demo_store],
                                      inspect=lambda raw: check_demo(raw, with_evidence=True))
-                for case in demo["cases"]:
-                    verdict = case["verdict"]
-                    trace.command(f"replay_demo_{verdict.lower()}", [
-                        cli, "replay", case["run_id"], "--evidence-dir", demo_store,
-                    ], expected_exit=EXIT_CODES[verdict], inspect=lambda raw: check_demo_replay(raw, case))
-                    if verdict == "ACCEPTED":
-                        result["demo_to_first_replay_ns"] = perf_counter_ns() - started_demo
-            if signed_wheels:
+                replay_demo_cases(trace, cli, demo_store, demo, started_demo, result)
+            if isinstance(wheel, PinnedWheel) and signed_wheels:
                 signed_handoff(
                     trace, interpreter, base_python, cli, core_wheel,
                     signed_wheels, sender, runs["ACCEPTED"], identity,
@@ -417,7 +480,12 @@ def evaluate(args) -> dict:
         "attempts": [],
     }
     try:
-        wheel = PinnedWheel.read(args.wheel, args.wheel_sha256)
+        wheel = (
+            GitHubWheel(args.github_release, args.version, args.wheel_sha256)
+            if args.github_release else PinnedWheel.read(args.wheel, args.wheel_sha256)
+        )
+        if isinstance(wheel, GitHubWheel) and args.signing_wheel:
+            raise ValueError("signed handoff requires a local pinned wheel")
         signing = [PinnedWheel.read(Path(path), expected) for expected, path in args.signing_wheel]
         if len({item.name for item in (wheel, *signing)}) != len(signing) + 1:
             raise ValueError("wheel filenames in one run must be distinct")
@@ -445,6 +513,10 @@ def evaluate(args) -> dict:
         report["demo_to_first_replay"] = timing([
             item["demo_to_first_replay_ns"] for item in attempts if "demo_to_first_replay_ns" in item
         ])
+        if isinstance(wheel, GitHubWheel):
+            report["first_demo_replay"] = timing([
+                item["time_to_first_demo_replay_ns"] for item in attempts if "time_to_first_demo_replay_ns" in item
+            ])
     report["suite_wall"] = timing([item["duration_ns"] for item in attempts])
     report["by_step"] = {
         name: timing([
@@ -465,7 +537,10 @@ def positive_count(raw: str) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--wheel", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--wheel", type=Path)
+    source.add_argument("--github-release", metavar="OWNER/REPOSITORY",
+                        help="install the pinned alpha directly from the public GitHub release URL")
     parser.add_argument("--wheel-sha256", required=True, help="independently recorded lowercase SHA-256")
     parser.add_argument("--version", required=True, help="expected Verify Anything package version")
     parser.add_argument("--out", type=Path, required=True, help="new local JSON report path")

@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from benchmarks.onboarding import (
-    AttemptFailed, PinnedWheel, Trace, canonical, check_demo, check_demo_replay, check_installation,
+    AttemptFailed, GitHubWheel, PinnedWheel, Trace, canonical, check_demo, check_demo_replay, check_installation,
     check_portable_replay, check_verdict, child_environment, evaluate, make_fixtures, timing,
 )
 
@@ -66,7 +66,7 @@ class OnboardingTests(unittest.TestCase):
         with TemporaryDirectory() as temporary:
             source = Path(temporary) / "broken.whl"
             source.write_bytes(b"synthetic content")
-            args = argparse.Namespace(wheel=source, wheel_sha256="0" * 64, version="0.1.0a5", runs=5,
+            args = argparse.Namespace(wheel=source, github_release=None, wheel_sha256="0" * 64, version="0.1.0a5", runs=5,
                                       python=Path(sys.executable), signing_wheel=[], replay_demo=False)
             with patch("benchmarks.onboarding.exercise") as exercise:
                 report = evaluate(args)
@@ -74,6 +74,27 @@ class OnboardingTests(unittest.TestCase):
             self.assertFalse(report["passed"])
             self.assertIn("SHA-256 mismatch", report["preflight_error"])
             self.assertEqual(report["attempts"], [])
+
+    def test_public_install_report_binds_the_direct_url_and_digest(self):
+        wheel = GitHubWheel("example/verify-anything", "0.1.0a8", "a" * 64)
+        self.assertEqual(wheel.url, "https://github.com/example/verify-anything/releases/download/"
+                                   "v0.1.0a8/verify_anything-0.1.0a8-py3-none-any.whl")
+        with self.assertRaises(ValueError):
+            GitHubWheel("example/../demo", wheel.version, wheel.digest)
+        entry = {
+            "requested": True, "is_direct": True, "is_yanked": False,
+            "metadata": {"name": "verify-anything", "version": wheel.version},
+            "download_info": {"url": wheel.url, "archive_info": {"hashes": {"sha256": wheel.digest}}},
+        }
+        report = {"version": "1", "install": [entry]}
+        with TemporaryDirectory() as temporary:
+            path = Path(temporary) / "pip.json"
+            path.write_bytes(canonical(report))
+            self.assertEqual(wheel.check_install_report(path), report)
+            entry["download_info"]["archive_info"]["hashes"]["sha256"] = "b" * 64
+            path.write_bytes(canonical(report))
+            with self.assertRaisesRegex(ValueError, "approved GitHub wheel"):
+                wheel.check_install_report(path)
 
     def test_semantic_controls_and_result_identity(self):
         with TemporaryDirectory() as temporary:
