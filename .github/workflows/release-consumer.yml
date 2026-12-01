@@ -151,6 +151,18 @@ jobs:
             --wheel "$RUNNER_TEMP/release-assets/verify_anything-${RELEASE_TAG#v}-py3-none-any.whl" \
             --wheel-sha256 "$WHEEL_SHA" --pairs 8 \
             --out "$RUNNER_TEMP/release-results/offline-install-comparison.json"
+      - name: Build and verify the standalone offline demo
+        if: inputs.check_readme
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=${RELEASE_TAG#v}
+          python -m benchmarks.offline_demo_bundle --readme README.md --license LICENSE \
+            --repository "$GITHUB_REPOSITORY" --version "$version" \
+            --wheel "$RUNNER_TEMP/release-assets/verify_anything-$version-py3-none-any.whl" \
+            --wheel-sha256 "$WHEEL_SHA" \
+            --archive "$RUNNER_TEMP/release-results/verify-anything-$version-offline-demo.zip" \
+            --report "$RUNNER_TEMP/release-results/offline-demo-bundle.json"
       - name: Compare the two alpha 8 quick starts
         if: inputs.compare_readme
         shell: bash
@@ -308,6 +320,14 @@ jobs:
               "$os/onboarding-report.json" >/dev/null
           done
           if [[ "$CHECK_README" == true ]]; then
+            bundle="verify-anything-${RELEASE_TAG#v}-offline-demo.zip"
+            cmp "$linux/$bundle" "$macos/$bundle"
+            bundle_sha=$(shasum -a 256 < "$linux/$bundle" | cut -d ' ' -f 1)
+            jq -se --arg wheel "$WHEEL_SHA" --arg archive "$bundle_sha" '
+              length == 2 and all(.[]; .wheel.sha256 == $wheel and .archive_sha256 == $archive and
+                .accepted_replay and .changed_wheel_rejected and .existing_environment_preserved) and
+              (map(.host.system) | sort == ["Darwin", "Linux"])
+            ' "$linux/offline-demo-bundle.json" "$macos/offline-demo-bundle.json" >/dev/null
             jq -se --arg sha "$WHEEL_SHA" '
               length == 2 and all(.[]; .wheel.sha256 == $sha and .pairs == 8 and .successful_replays == 16 and
                 .installed_payload_matches_wheel and .changed_wheel_rejected and .existing_environment_preserved) and
