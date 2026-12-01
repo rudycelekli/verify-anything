@@ -21,6 +21,18 @@ Across the six public workflow groups, the verifier accepted 0 of 18 invalid out
 
 For exact release reproduction, use source revision [`b0e1ba2`](https://github.com/rudycelekli/verify-anything/commit/b0e1ba26c8e2064ce141186ad9004df875312048) and the published wheel. Compare the outputs from the [reproduction commands](#reproduce-the-run) and the [workflow matrix](#multi-artifact-workflow-regressions) with the hosted manifest fingerprints below. The two runner reports recorded these same hashes. Timings can vary by host.
 
+Download both package files from the release. From the current checkout run the [release reproduction script](../.github/scripts/reproduce-release.sh) with the downloaded files and a new results directory. It uses the benchmark code from the pinned source distribution and installs the matching wheel offline in a disposable environment. Set `VA_RELEASE_PYTHON` to a Python 3.11 or newer executable if needed.
+
+```sh
+sh .github/scripts/reproduce-release.sh \
+  verify_anything-0.1.0a8-py3-none-any.whl fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24 \
+  verify_anything-0.1.0a8.tar.gz 6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb \
+  alpha8-results
+shasum -a 256 alpha8-results/*-manifest.json
+```
+
+A maintainer-operated macOS rehearsal using those two release downloads matched all 336 authored verdicts, reproduced the three manifest hashes below, and passed five clean-room install and replay attempts. The median time to save the demo evidence and replay the accepted case was 138 ms on that host, after installation.
+
 | Manifest | SHA-256 |
 | --- | --- |
 | Development | `efe969584bc010d98cba73a126552cd922878c8991fc5fc51b4594a0b8fc504f` |
