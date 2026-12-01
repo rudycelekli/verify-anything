@@ -4,8 +4,9 @@ set -euo pipefail
 
 requirements=$1
 destination=$2
+base_python=${3:-python}
 mkdir "$destination"
-python -I - "$requirements" "$destination" <<'PY'
+"$base_python" -I - "$requirements" "$destination" <<'PY'
 from pathlib import Path
 import re
 import sys
@@ -38,7 +39,7 @@ curl --fail --silent --show-error --location --retry 3 --retry-all-errors --max-
   "$(cat "$destination/source-url.txt")" --output "$destination/cryptography.tar.gz"
 (cd "$destination" && shasum -a 256 -c source.pin)
 
-python -I -m venv "$destination/builder"
+"$base_python" -I -m venv "$destination/builder"
 builder="$destination/builder/bin/python"
 cat > "$destination/tools.txt" <<'EOF'
 maturin==1.14.1 --hash=sha256:f3306078070c1508fd715b9116070cbcaff5959024272a9f1e6f5cb29768b86c --hash=sha256:ffe5ad71f21d1e6603c4dd75f7fee34adf5ed5ebcebb692886549888ebb329ed

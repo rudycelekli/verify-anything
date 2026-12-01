@@ -4,6 +4,26 @@ A portable file carries one evidence manifest, its referenced blobs, and a detac
 
 Both signing and the pinned MCP dependency chain use cryptography, which publishes macOS wheels for ARM64. Intel Mac users can use local verification and unsigned replay with the core package. Signing and MCP on Intel macOS require a separately qualified cryptography build. [Cryptography platform support](https://cryptography.io/en/50.0.2/changelog/#v49-0-0)
 
+## Install the extras on an Intel Mac
+
+Use an Intel Python 3.11–3.14, uv 0.11.7, Xcode command-line tools, Rust, and Homebrew OpenSSL 3. See cryptography's installation guide for compiler prerequisites. Builds can take several minutes. [Upstream build prerequisites](https://cryptography.io/en/50.0.2/installation/#building-cryptography-on-macos)
+
+Download the wheel and source archive from the public `0.1.0a8` release. Run this from a current source checkout, using the directory that holds your downloads. The installer checks both release hashes, builds cryptography from the source pinned by the release lockfile, and installs the extras into a fresh environment. Use a new output directory each time. [Release downloads](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8)
+
+```sh
+downloads="$HOME/Downloads"
+bash .github/scripts/install-intel-extras.sh \
+  "$downloads/verify_anything-0.1.0a8-py3-none-any.whl" \
+  fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24 \
+  "$downloads/verify_anything-0.1.0a8.tar.gz" \
+  6732b998ef41f6a5d1220c5a04e0f5b1288965d7d7676cdb \
+  intel-extras
+. intel-extras/venv/bin/activate
+verify-anything demo --evidence-dir demo-evidence
+```
+
+The installer uses `python3` by default. Set `VA_EXTRAS_PYTHON` to the absolute path of another Intel Python interpreter when needed. Keep the output directory if you need the build log, toolchain versions, or the locally built wheel and its SHA-256. [Hosted reproduction](../.github/workflows/intel-public-consumer.yml)
+
 ## Export and replay
 
 Generate evidence with the normal verifier and sign the exact run. [Signed evidence](ATTESTATIONS.md)
