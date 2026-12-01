@@ -4,7 +4,7 @@ from collections import Counter
 
 from verify_anything.common import digest, fields, read_json, sha256, token
 
-from .reviewer_manifest import private_path, read_bytes, require
+from .reviewer_manifest import paired_inputs, private_path, read_bytes, require
 
 
 def load_mutations(root, path, pin, manifest, manifest_sha):
@@ -28,10 +28,7 @@ def load_mutations(root, path, pin, manifest, manifest_sha):
         require((invalid["expected"], valid["expected"]) == ("REJECTED", "ACCEPTED"),
                 "mutation pair requires a rejected mutant and accepted control label")
         require(
-            invalid["group"] == valid["group"]
-            and invalid["contract"]["rules_sha256"] == valid["contract"]["rules_sha256"]
-            and invalid["before"]["sha256"] == valid["before"]["sha256"]
-            and invalid["after"]["sha256"] != valid["after"]["sha256"],
+            paired_inputs(invalid, valid),
             "mutation pair requires matching group, rules, prior state and distinct outcomes",
         )
         seen.add(mutant)

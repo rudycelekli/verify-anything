@@ -98,6 +98,12 @@ For V-04, have an independent adjudicator identify invalid output mutations and 
 
 Add `--mutation-plan mutations.json --mutation-plan-sha256 "$mutation_sha"` to the reviewer `score` command. A mutant is killed when replay rejects the mutant and accepts its control. Accepted or inconclusive mutants and failed controls stay in the denominator. The report gives per-operator counts and evidence addresses. The V-04 gate requires at least 85% killed, zero critical survivors, and successful controls. With no adjudicated critical case, the critical gate is not evaluable. These pairs measure outcome faults. The public evaluator-intervention suite separately measures whether its witnesses expose deliberate changes to the verifier.
 
+### Score valid alternatives
+
+For V-11, preregister valid alternatives and their reference controls before execution. The private plan contains `schema_version` 1, the frozen `manifest_sha256`, an `adjudicator` identifier, and a `pairs` array. Each pair gives `alternative`, `control`, and a `relation` identifier for the allowed variation. Both frozen cases have a valid label and share the same rule fingerprint, prior snapshot, and group. Their after snapshots must differ. Log the plan hash and keep the independent rationale for each alternative with the private study record.
+
+Add `--equivalence-plan equivalents.json --equivalence-plan-sha256 "$equivalence_sha"` to the reviewer `score` command. A pair contributes a demonstration when replay accepts both outcomes. The report retains every pair, including rejection and abstention, and links both receipts. V-11 needs at least 30 demonstrated alternatives with coverage across software, data, and filesystem cases. Use the per-family counts alongside the overall valid-case metrics.
+
 ### Measure protected repeatability
 
 For V-05, select 30 representative case IDs from the frozen suite before the first run. Record why the panel covers the approved task and risk distributions, including deliberately unverifiable cases. Save a private `panel.json` with `schema_version` set to 1, `manifest_sha256`, and a `case_ids` array. Log its SHA-256 separately before evaluating the panel.

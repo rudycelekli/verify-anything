@@ -8,8 +8,9 @@ import sys
 from verify_anything import Contract, EvidenceStore, verify
 from verify_anything.common import digest, fields, read_json, sha256, token
 
+from .reviewer_equivalence import evaluate_equivalence, load_equivalence
 from .reviewer_manifest import (
-    SCHEMA, UPPER_GATE, bind_case, exclude_development, freeze, load_frozen, now,
+    FAMILIES, SCHEMA, UPPER_GATE, bind_case, exclude_development, freeze, load_frozen, now,
     private_path, private_root, read_bytes, require, rules_sha256, write_document,
 )
 from .reviewer_mutations import evaluate_mutations, load_mutations
@@ -192,12 +193,19 @@ def _thresholds_report(manifest: dict, matrix: dict, rows: list[dict]) -> dict:
 def score(
     root: Path, manifest_path: str, manifest_sha: str, evidence_path: str,
     index_path: str, index_sha: str, report_path: str, *, mutation_plan=None, mutation_plan_sha=None,
+    equivalence_plan=None, equivalence_plan_sha=None,
 ) -> dict:
     manifest = load_frozen(root, manifest_path, manifest_sha)
     require((mutation_plan is None) == (mutation_plan_sha is None), "a mutation plan and its SHA-256 are both required")
     plan = (
         load_mutations(root, mutation_plan, mutation_plan_sha, manifest, manifest_sha)
         if mutation_plan is not None else None
+    )
+    require((equivalence_plan is None) == (equivalence_plan_sha is None),
+            "an equivalence plan and its SHA-256 are both required")
+    pairs = (
+        load_equivalence(root, equivalence_plan, equivalence_plan_sha, manifest, manifest_sha)
+        if equivalence_plan is not None else None
     )
     index = _load_index(root, index_path, index_sha, manifest_sha, manifest)
     output = private_path(root, report_path)
@@ -220,6 +228,14 @@ def score(
         )
         gates["all_mutation_controls_accepted"] = _gate(
             len(mutations["control_failures"]), "<=", 0, observations=mutations["control_count"],
+        )
+    equivalence = evaluate_equivalence(pairs, equivalence_plan_sha, rows, METHOD) if pairs else None
+    if equivalence:
+        gates["minimum_demonstrated_alternatives"] = _gate(
+            equivalence["demonstrated"], ">=", 30, observations=equivalence["total"],
+        )
+        gates["minimum_equivalence_families"] = _gate(
+            equivalence["families_demonstrated"], ">=", len(FAMILIES), observations=equivalence["total"],
         )
     report = {
         "schema_version": SCHEMA, "manifest_sha256": manifest_sha, "receipt_index_sha256": index_sha,
@@ -250,6 +266,8 @@ def score(
         report["wheel_sha256"] = manifest["wheel"]["sha256"]
     if mutations:
         report["mutations"] = mutations
+    if equivalence:
+        report["equivalence"] = equivalence
     return {
         "report_sha256": write_document(output, report),
         "thresholds_met": report["thresholds_met"], "release_qualified": False,
@@ -274,6 +292,8 @@ def main() -> int:
             command.add_argument("--out", required=True)
             command.add_argument("--mutation-plan")
             command.add_argument("--mutation-plan-sha256")
+            command.add_argument("--equivalence-plan")
+            command.add_argument("--equivalence-plan-sha256")
     args = parser.parse_args()
     try:
         root = private_root(args.root)
@@ -285,7 +305,8 @@ def main() -> int:
             print(f"receipt_index_sha256={run_cases(*common)}")
             return 0
         outcome = score(*common, args.index_sha256, args.out, mutation_plan=args.mutation_plan,
-                        mutation_plan_sha=args.mutation_plan_sha256)
+                        mutation_plan_sha=args.mutation_plan_sha256, equivalence_plan=args.equivalence_plan,
+                        equivalence_plan_sha=args.equivalence_plan_sha256)
         sys.stdout.write(canonical(outcome).decode())
         return 0 if outcome["thresholds_met"] else 1
     except (OSError, ValueError) as exc:

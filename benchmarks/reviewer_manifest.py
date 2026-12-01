@@ -232,6 +232,15 @@ def rules_sha256(declaration: dict) -> str:
     return sha256(canonical({key: value for key, value in declaration.items() if key not in ("id", "version")}))
 
 
+def paired_inputs(first, second):
+    return (
+        first["group"] == second["group"]
+        and first["contract"]["rules_sha256"] == second["contract"]["rules_sha256"]
+        and first["before"]["sha256"] == second["before"]["sha256"]
+        and first["after"]["sha256"] != second["after"]["sha256"]
+    )
+
+
 def _generated_snapshot(files: dict, directories: tuple[str, ...]) -> str:
     directory_names = set(directories)
     for name in files:

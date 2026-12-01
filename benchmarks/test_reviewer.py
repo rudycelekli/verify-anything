@@ -94,6 +94,35 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_equivalence_retains_abstentions_and_rejects_double_counted_roles(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            make_draft(root, [
+                make_case(root, name, "ACCEPTED", payload, proof=proof) | {"group": "paired"}
+                for name, payload, proof in (
+                    ("control", b"original required marker", True),
+                    ("accepted", b"changed required marker", True),
+                    ("abstained", b"missing proof required marker", False),
+                )
+            ])
+            frozen, index = run_example(root)
+            header = {"schema_version": 1, "manifest_sha256": frozen, "adjudicator": "test-reviewer"}
+            pairs = [{"alternative": name, "control": "control", "relation": "equivalent-output"}
+                     for name in ("accepted", "abstained")]
+            pin = write_document(root / "equivalence.json", header | {"pairs": pairs})
+            options = ("manifest.json", frozen, "evidence", "receipts.json", index)
+            score(root, *options, "report.json", equivalence_plan="equivalence.json", equivalence_plan_sha=pin)
+            report = read_json((root / "report.json").read_bytes())
+            self.assertEqual(report["equivalence"]["total"], 2)
+            self.assertEqual(report["equivalence"]["demonstrated"], 1)
+            self.assertEqual(report["equivalence"]["pairs"][1]["alternative_verdict"], "INCONCLUSIVE")
+            self.assertEqual(report["gates"]["minimum_equivalence_families"]["value"], 1)
+            self.assertFalse(report["thresholds_met"])
+            cycle = pairs + [{"alternative": "control", "control": "accepted", "relation": "cycle"}]
+            invalid = write_document(root / "cycle.json", header | {"pairs": cycle})
+            with self.assertRaisesRegex(VerifyAnythingError, "controls must be separate"):
+                score(root, *options, "unscored.json", equivalence_plan="cycle.json", equivalence_plan_sha=invalid)
+
     def test_lineage_audit_binds_the_protected_roster_and_detects_cross_split_origin(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)
