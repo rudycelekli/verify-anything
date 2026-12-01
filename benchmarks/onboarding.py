@@ -111,6 +111,10 @@ class GitHubWheel:
 
     def check_install_report(self, path: Path) -> dict:
         report = json.loads(path.read_bytes())
+        self.validate_install_report(report)
+        return report
+
+    def validate_install_report(self, report: dict) -> None:
         entries = report["install"]
         if report["version"] != "1" or type(entries) is not list or len(entries) != 1:
             raise ValueError("pip did not report exactly one installation")
@@ -122,7 +126,6 @@ class GitHubWheel:
             or download["url"] != self.url or download["archive_info"]["hashes"]["sha256"] != self.digest
         ):
             raise ValueError("pip install report does not match the approved GitHub wheel")
-        return report
 
 
 class AttemptFailed(Exception):

@@ -13,9 +13,38 @@ from benchmarks.onboarding import (
     AttemptFailed, GitHubWheel, PinnedWheel, Trace, canonical, check_demo, check_demo_replay, check_installation,
     check_portable_replay, check_verdict, child_environment, evaluate, make_fixtures, timing,
 )
+from benchmarks.public_install_summary import summarize
 
 
 class OnboardingTests(unittest.TestCase):
+    def test_public_install_summary_retains_failed_first_attempt_after_recovery(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            wheel = GitHubWheel("example/verify-anything", "0.1.0a8", "a" * 64)
+            install = {"version": "1", "install": [{
+                "requested": True, "is_direct": True, "is_yanked": False,
+                "metadata": {"name": "verify-anything", "version": wheel.version},
+                "download_info": {"url": wheel.url, "archive_info": {"hashes": {"sha256": wheel.digest}}},
+            }], "environment": {"platform_system": "Linux", "platform_machine": "x86_64",
+                                 "python_full_version": "3.12.16"}}
+            successful = {"passed": True, "pip_install_report": install, "environment": {"python": "3.12.16"}}
+            failed = {"passed": False, "steps": [{"name": "install_public_wheel", "status": "FAIL",
+                                                  "stderr": "THESE PACKAGES DO NOT MATCH THE HASHES"}]}
+            header = {"core_wheel": wheel.describe(), "host": {"system": "Linux", "machine": "x86_64",
+                                                              "benchmark_python": "3.12.16"}}
+            for number, result in ((1, failed), (2, successful)):
+                folder = root / f"published-smoke-ubuntu-24.04-3.12-attempt-{number}"
+                folder.mkdir()
+                (folder / "install-replay.json").write_bytes(canonical(header | {
+                    "passed": result["passed"], "attempts": [result], "first_demo_replay": {"samples": 1, "p50_ms": 500},
+                }))
+            summary = summarize(root, wheel, "b" * 64)
+            self.assertEqual((summary["first_attempt_passed"], summary["latest_attempt_passed"],
+                              summary["recovered_after_failure"], summary["first_attempt_unobserved"]), (0, 1, 1, 15))
+            configuration = next(row for row in summary["configurations"] if row["attempt_history"])
+            self.assertTrue(configuration["attempt_history"][0]["wheel_hash_mismatch"])
+            self.assertEqual(configuration["time_to_first_replay_ms"], 500)
+
     def test_wheel_and_staging_bind_exact_bytes(self):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)

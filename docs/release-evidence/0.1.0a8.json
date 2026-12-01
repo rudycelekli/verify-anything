@@ -421,6 +421,29 @@
     "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
   },
   "protected_outcomes_measured": false,
+  "public_install_retry_history": {
+    "runs": [
+      {
+        "configuration_count": 16,
+        "first_attempt_passed": 11,
+        "latest_attempt_passed": 16,
+        "recovered_after_failure": 5,
+        "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46656245441",
+        "summary_sha256": "8aa2a4e606cc2bf0c47424b02a407096b16bf36e18372433bc9d234bb575ba43",
+        "wheel_hash_mismatch_attempts": 5
+      },
+      {
+        "configuration_count": 16,
+        "first_attempt_passed": 12,
+        "latest_attempt_passed": 16,
+        "recovered_after_failure": 4,
+        "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46657341214",
+        "summary_sha256": "765cb72df3e3e133878e9799ce10f4101670d6a33d96e8781cf6f5a35e819a4e",
+        "wheel_hash_mismatch_attempts": 4
+      }
+    ],
+    "source": "retained per-attempt smoke reports"
+  },
   "published_files_sha256": {
     "verify_anything-0.1.0a8-py3-none-any.whl": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
     "verify_anything-0.1.0a8.tar.gz": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb"

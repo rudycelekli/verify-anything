@@ -196,16 +196,15 @@ jobs:
   compare:
     name: Compare published-release fingerprints
     needs: [reproduce, smoke]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Check out the scoring verifier
-        if: inputs.check_readme
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
       - name: Set up the scoring interpreter
-        if: inputs.check_readme
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
@@ -219,11 +218,21 @@ jobs:
         with:
           pattern: published-smoke-*
           path: ${{ runner.temp }}/release-platforms
+      - name: Summarize first attempts and retries
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          WHEEL_SHA: ${{ inputs.wheel_sha }}
+        shell: bash
+        run: |
+          python -m benchmarks.public_install_summary --root "$RUNNER_TEMP/release-platforms" \
+            --repository "$GITHUB_REPOSITORY" --version "${RELEASE_TAG#v}" \
+            --source-sha256 "$SOURCE_SHA" --wheel-sha256 "$WHEEL_SHA" \
+            --out "$RUNNER_TEMP/public-install-summary.json"
       - name: Check artifact and fixture agreement
         env:
           CHECK_README: ${{ inputs.check_readme }}
           RELEASE_TAG: ${{ inputs.tag }}
-          SOURCE_SHA: ${{ inputs.source_sha }}
           WHEEL_SHA: ${{ inputs.wheel_sha }}
         shell: bash
         run: |
@@ -300,44 +309,10 @@ jobs:
                 "$observer/bin/python" -m benchmarks.onboarding_handoff_check --root "$proof" --report-sha256 "$score_sha")
             done
           fi
-          version=${RELEASE_TAG#v}
-          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/verify_anything-$version-py3-none-any.whl"
-          rows="$RUNNER_TEMP/public-install-rows.jsonl"
-          while read -r os system machine; do
-            for python in 3.11 3.12 3.13 3.14; do
-              smoke=$(latest_artifact "published-smoke-$os-$python")
-              jq -ce --arg sha "$WHEEL_SHA" --arg url "$url" --arg runner "$os" \
-                --arg system "$system" --arg machine "$machine" --arg python "$python." '
-                if .core_wheel.sha256 == $sha and .core_wheel.url == $url and
-                   .host.system == $system and .host.machine == $machine and
-                   (.host.benchmark_python | startswith($python)) and .passed == true and
-                   .first_demo_replay.samples == 1 and (.first_demo_replay.p50_ms | type == "number" and . >= 0) and
-                   (.attempts | length == 1 and all(.[]; .passed == true and
-                      .environment.python == .pip_install_report.environment.python_full_version and
-                      .pip_install_report.environment.platform_system == $system and
-                      .pip_install_report.environment.platform_machine == $machine and
-                      (.pip_install_report.install | length == 1 and .[0].is_direct == true and
-                        .[0].download_info.url == $url and .[0].download_info.archive_info.hashes.sha256 == $sha)))
-                then {runner: $runner, system: .host.system, machine: .host.machine, python: .host.benchmark_python,
-                      time_to_first_replay_ms: .first_demo_replay.p50_ms}
-                else error("invalid direct public-install report for \($runner) Python \($python)")
-                end' "$smoke/install-replay.json" >> "$rows"
-            done
-          done <<'MATRIX'
-          ubuntu-24.04 Linux x86_64
-          ubuntu-24.04-arm Linux aarch64
-          macos-15 Darwin arm64
-          macos-15-intel Darwin x86_64
-          MATRIX
-          jq -se --arg url "$url" --arg tag "$RELEASE_TAG" --arg wheel "$WHEEL_SHA" --arg source "$SOURCE_SHA" '
-            if length == 16 then
-              {schema_version: 1, scope: "automated-public-install-and-replay", release_tag: $tag, wheel_url: $url,
-               wheel_sha256: $wheel, source_sha256: $source, configurations: .}
-            else error("expected 16 public-install configurations")
-            end' "$rows" > "$RUNNER_TEMP/public-install-summary.json"
           cat "$linux/SHA256SUMS"
           shasum -a 256 "$linux/"*-manifest.json
       - name: Retain the direct public-install summary
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: published-direct-install-summary-attempt-${{ github.run_attempt }}
