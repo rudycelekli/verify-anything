@@ -45,6 +45,14 @@ class OnboardingStudyTests(unittest.TestCase):
             },
         })
 
+    def replay_output(self, row, **overrides):
+        participant = row["participant"]
+        store = EvidenceStore(self.root / "evidence" / participant)
+        directory = self.root / "replay-outputs"
+        directory.mkdir(exist_ok=True)
+        pin = write_document(directory / f"{participant}.json", store.replay(row["run_id"]).to_dict() | overrides)
+        return row | {"replay_output_sha256": pin}
+
     def write_plan(self, path, roster, classification):
         return write_document(self.root / path, {
             "schema_version": 1, "study_id": "synthetic", "classification": classification,
@@ -108,7 +116,7 @@ class OnboardingStudyTests(unittest.TestCase):
             pin = freeze_plan(self.root, draft="draft.json", protocol=protocol.name, out="plan.json")
             with self.assertRaises(FileExistsError):
                 freeze_plan(self.root, draft="draft.json", protocol=protocol.name, out="plan.json")
-        on_time = self.attempt("on-time", install_report_sha256=self.installation("on-time"))
+        on_time = self.replay_output(self.attempt("on-time", install_report_sha256=self.installation("on-time")))
         report = self.report(roster, [early, on_time], plan_sha=pin)
         frozen = read_json((self.root / "plan.json").read_bytes())
         self.assertEqual(report["plan_frozen_at"], frozen["frozen_at"])
@@ -120,6 +128,20 @@ class OnboardingStudyTests(unittest.TestCase):
             score(self.root, plan="plan.json", plan_sha=pin, observations="observations.json",
                   observations_sha="0" * 64, out="changed-report.json")
         self.assertFalse((self.root / "changed-report.json").exists())
+
+    def test_replay_output_must_match_recomputed_result_and_appear_in_frozen_study(self):
+        roster = ["matched", "changed-checks", "absent"]
+        self.write_plan("draft.json", roster, "observer-recorded")
+        (self.root / "protocol.md").write_text("Record the replay output.\n")
+        with patch("benchmarks.onboarding_study.verify_installed_wheel"):
+            pin = freeze_plan(self.root, draft="draft.json", protocol="protocol.md", out="plan.json")
+        rows = [self.attempt(name, install_report_sha256=self.installation(name)) for name in roster]
+        rows[0] = self.replay_output(rows[0])
+        rows[1] = self.replay_output(rows[1], checks=[])
+        report = self.report(roster, rows, plan_sha=pin)
+        self.assertEqual(report["participant_outcomes"], {
+            "matched": "success", "changed-checks": "replay_output_unverified", "absent": "replay_output_unverified",
+        })
 
     def test_reused_evidence_is_rejected(self):
         first = self.attempt("p1")

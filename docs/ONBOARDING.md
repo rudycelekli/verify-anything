@@ -80,7 +80,14 @@ plan_sha=$(python -m benchmarks.onboarding_study --root "$study_root" \
 
 Use a fresh virtual environment with pip 23 or newer for each trial. Add `--report install.json` to the documented pip install command and have the observer confirm the install ran to completion. With the downloaded wheel, the resulting command is `python -m pip install --report install.json ./WHEEL_FILE`. Keep reports private because pip can record local file paths. Copy each observer's original report into `install-reports/<participant>.json` and enter its exact SHA-256 as `install_report_sha256` in the completed observation. [pip installation report format](https://pip.pypa.io/en/stable/reference/installation-report/)
 
-Record completion after observing a matching accepted replay and copy the demo evidence store to `evidence/<participant>/` for the scorer to replay. Keep prerequisites, delivery route, and intervention notes in the observer's log.
+Include replay capture in the frozen protocol. Have the participant redirect replay output to a fresh file, then display it. Record completion after observing exit code 0 and the accepted result.
+
+```sh
+verify-anything replay RUN_ID --evidence-dir demo-evidence > replay.json
+cat replay.json
+```
+
+Copy the output bytes to `replay-outputs/<participant>.json` and enter their SHA-256 as `replay_output_sha256` in the completed observation. Copy the demo evidence store to `evidence/<participant>/` for the scorer to replay. Keep prerequisites, delivery route, and intervention notes in the observer's log.
 
 With the pinned wheel installed, score from a checkout using the recorded plan hash and the frozen observations hash.
 
@@ -91,4 +98,4 @@ python -m benchmarks.onboarding_study --root "$study_root" \
   --out results.json
 ```
 
-The report keeps every rostered attempt in the platform denominator, including missing observations, unverified installations, and demo receipts dated before the freeze. It checks the protocol digest, the install report's package version and wheel SHA-256, and the interpreter and operating system recorded in both the install report and accepted demo evidence. Results include a conditional exact 95% interval and per-platform outcome counts. The command exits 0 if both platform targets are met, 1 if either remains unmet, and 2 if the study files cannot be processed. Historical plans without a freeze record can still be scored descriptively. The study owner establishes participant independence, actual installation and replay, elapsed time, and observed assistance. Log the plan hash separately before the first attempt and check that the participant and observer clocks agree.
+The report keeps every rostered attempt in the platform denominator, including missing observations, unverified installations, and demo receipts dated before the freeze. It checks the protocol digest and install report against the frozen plan. For an observed frozen study, the participant's captured replay must follow the original demo and agree with the scorer's replay on its source run ID, verdict, checks, and snapshots. Results include a conditional exact 95% interval and per-platform outcome counts. The command exits 0 if both platform targets are met, 1 if either remains unmet, and 2 if the study files cannot be processed. Historical plans without a freeze record can still be scored descriptively. The study owner establishes participant independence, actual installation and replay, elapsed time, and observed assistance. Log the plan hash separately before the first attempt and check that the participant and observer clocks agree.
