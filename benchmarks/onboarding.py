@@ -20,6 +20,15 @@ from time import perf_counter_ns
 PACKAGE = "verify-anything"
 DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 MAX_WHEEL_BYTES = 128 * 1024 * 1024
+MAX_PIP_LOG_BYTES = 1024 * 1024
+PIP_HTTP_GET = re.compile(
+    r'https://(github\.com|(?:[a-z0-9-]+\.)+githubusercontent\.com)(?::443)? '
+    r'"GET [^"\r\n]* HTTP/\d(?:\.\d)?" ([1-5]\d{2}) (None|\d{1,12})$'
+)
+PIP_HASH_MISMATCH = re.compile(
+    r"Expected sha256[ \t]+([0-9a-f]{64})[ \t]*\r?\n"
+    r"(?:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2},\d{3})?[ \t]*Got[ \t]+([0-9a-f]{64})(?=\s|$)"
+)
 EXIT_CODES = {"ACCEPTED": 0, "REJECTED": 1, "INCONCLUSIVE": 2}
 ENVIRONMENT_PROBE = """import importlib.metadata as metadata, json, pathlib, sys, verify_anything
 root = pathlib.Path(sys.prefix)
@@ -136,6 +145,28 @@ def decoded(output: bytes | None) -> str:
     return output.decode("utf-8", "backslashreplace") if output else ""
 
 
+def pip_download_trace(log, wheel_digest):
+    """Keep only allowlisted HTTP fields and the hash comparison from pip's trace."""
+    try:
+        with log.open("rb") as handle:
+            payload = handle.read(MAX_PIP_LOG_BYTES + 1)
+    except OSError:
+        return {"trace_available": False, "http_gets": [], "hash_mismatch": None}
+    text = decoded(payload[:MAX_PIP_LOG_BYTES])
+    responses = []
+    for line in text.splitlines():
+        entry = PIP_HTTP_GET.search(line)
+        if entry:
+            host, status, length = entry.groups()
+            responses.append({"host": host, "status": int(status), "content_length": None if length == "None" else int(length)})
+    mismatch = PIP_HASH_MISMATCH.search(text)
+    comparison = None
+    if mismatch and mismatch[1] == wheel_digest and mismatch[2] != wheel_digest:
+        comparison = {"expected_sha256": mismatch[1], "observed_sha256": mismatch[2]}
+    return {"trace_available": True, "log_limit_exceeded": len(payload) > MAX_PIP_LOG_BYTES,
+            "http_gets": responses[-16:], "hash_mismatch": comparison}
+
+
 @dataclass
 class Trace:
     directory: Path
@@ -157,7 +188,7 @@ class Trace:
             record["elapsed_ns"] = perf_counter_ns() - t0
             self.steps.append(record)
 
-    def command(self, name: str, argv, *, expected_exit=0, inspect=None):
+    def command(self, name: str, argv, *, expected_exit=0, inspect=None, retain_output=True):
         def execute(record):
             record["argv"] = [str(argument) for argument in argv]
             try:
@@ -166,12 +197,15 @@ class Trace:
                     capture_output=True, stdin=subprocess.DEVNULL, timeout=120,
                 )
             except subprocess.TimeoutExpired as exc:
-                record |= {"stdout": decoded(exc.stdout), "stderr": decoded(exc.stderr), "exit_code": None}
+                record["exit_code"] = None
+                if retain_output:
+                    record |= {"stdout": decoded(exc.stdout), "stderr": decoded(exc.stderr)}
                 raise
             record |= {
-                "stdout": decoded(process.stdout), "stderr": decoded(process.stderr),
                 "exit_code": process.returncode, "expected_exit_code": expected_exit,
             }
+            if retain_output:
+                record |= {"stdout": decoded(process.stdout), "stderr": decoded(process.stderr)}
             if process.returncode != expected_exit:
                 raise ValueError(f"expected exit {expected_exit}, observed {process.returncode}")
             return inspect(process.stdout) if inspect else None
@@ -380,7 +414,7 @@ def replay_demo_cases(trace, cli, store, demo, started_demo, result):
 
 def exercise(
     number: int, base_python: Path, wheel: PinnedWheel | GitHubWheel, version: str, signing: list[PinnedWheel], *,
-    replay_demo: bool = False, demo_with_replay: bool = False,
+    replay_demo: bool = False, demo_with_replay: bool = False, trace_public_download: bool = False,
 ) -> dict:
     started = perf_counter_ns()
     result = {"attempt": number, "started_at": utc_now(), "steps": [], "passed": False}
@@ -404,10 +438,16 @@ def exercise(
             interpreter, cli = venv / "bin" / "python", venv / "bin" / "verify-anything"
             if isinstance(wheel, GitHubWheel):
                 install_report = directory / "pip-install.json"
-                trace.command("install_public_wheel", [
-                    interpreter, "-I", "-m", "pip", "install", "--no-index", "--no-deps", "--no-cache-dir",
-                    "--report", install_report, f"{wheel.url}#sha256={wheel.digest}",
-                ])
+                pip_log = directory / "pip-download.log"
+                diagnostics = ["-vvv", "--log", pip_log] if trace_public_download else []
+                try:
+                    trace.command("install_public_wheel", [
+                        interpreter, "-I", "-m", "pip", *diagnostics, "install", "--no-index", "--no-deps", "--no-cache-dir",
+                        "--report", install_report, f"{wheel.url}#sha256={wheel.digest}",
+                    ], retain_output=not trace_public_download)
+                finally:
+                    if trace_public_download:
+                        result["public_download_trace"] = pip_download_trace(pip_log, wheel.digest)
                 result["pip_install_report"] = trace.step(
                     "verify_public_install_report", lambda _: wheel.check_install_report(install_report),
                 )
@@ -515,7 +555,7 @@ def evaluate(args) -> dict:
     report["signing_wheels"] = [item.describe() for item in signing]
     for number in range(1, args.runs + 1):
         receipt = exercise(number, base_python, wheel, args.version, signing, replay_demo=args.replay_demo,
-                           demo_with_replay=args.demo_with_replay)
+                           demo_with_replay=args.demo_with_replay, trace_public_download=args.trace_public_download)
         report["attempts"].append(receipt)
         print(f"Attempt {number}/{args.runs}: {'PASS' if receipt['passed'] else 'FAIL'}", file=sys.stderr)
     attempts = report["attempts"]
@@ -565,10 +605,13 @@ def main() -> int:
     parser.add_argument("--runs", type=positive_count, default=5)
     parser.add_argument("--python", type=Path, default=Path(sys._base_executable))
     parser.add_argument("--replay-demo", action="store_true", help="verify and time the packaged demo evidence path")
+    parser.add_argument("--trace-public-download", action="store_true", help="record redacted pip HTTP metadata for a public wheel")
     parser.add_argument("--demo-with-replay", action="store_true", help="also test the demo's automatic replay option")
     parser.add_argument("--signing-wheel", nargs=2, action="append", default=[], metavar=("SHA256", "PATH"),
                         help="repeat for each already-local signing dependency wheel")
     args = parser.parse_args()
+    if args.trace_public_download and not args.github_release:
+        parser.error("--trace-public-download requires --github-release")
     # Reserve the report before starting so failures cannot overwrite an existing receipt.
     with args.out.open("xb") as output:
         report = evaluate(args)

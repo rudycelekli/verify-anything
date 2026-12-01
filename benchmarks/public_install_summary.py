@@ -46,9 +46,16 @@ def _attempt(path, number, wheel, system, machine, python):
     else:
         failure = next((step for step in version["steps"] if step["status"] == "FAIL"), {})
         attempt["failed_step"] = failure.get("name")
+        mismatch = version.get("public_download_trace", {}).get("hash_mismatch")
+        if mismatch is not None:
+            observed = mismatch["observed_sha256"]
+            if (attempt["failed_step"] != "install_public_wheel" or mismatch["expected_sha256"] != wheel.digest
+                    or not re.fullmatch(r"[0-9a-f]{64}", observed) or observed == wheel.digest):
+                raise ValueError(f"invalid traced wheel hash mismatch: {path.parent.name}")
+            attempt["observed_wheel_sha256"] = observed
         attempt["wheel_hash_mismatch"] = (
             attempt["failed_step"] == "install_public_wheel"
-            and "DO NOT MATCH THE HASHES" in failure.get("stderr", "")
+            and (mismatch is not None or "DO NOT MATCH THE HASHES" in failure.get("stderr", ""))
         )
     return attempt
 

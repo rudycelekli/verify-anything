@@ -13,13 +13,33 @@ from unittest.mock import patch
 
 from benchmarks.onboarding import (
     AttemptFailed, GitHubWheel, PinnedWheel, Trace, canonical, check_demo, check_demo_replay, check_installation,
-    check_portable_replay, check_verdict, child_environment, evaluate, make_fixtures, timing,
+    check_portable_replay, check_verdict, child_environment, evaluate, make_fixtures, pip_download_trace, timing,
 )
 from benchmarks.public_install_summary import summarize
 from benchmarks.release_download_probe import _receive
 
 
 class OnboardingTests(unittest.TestCase):
+    def test_public_pip_trace_retains_metadata_without_paths_or_tokens(self):
+        expected, observed = "a" * 64, "b" * 64
+        with TemporaryDirectory() as temporary:
+            file = Path(temporary) / "pip.log"
+            file.write_text(
+                'timestamp https://github.com:443 "GET /public-wheel HTTP/1.1" 302 0\n'
+                'timestamp https://release-assets.githubusercontent.com:443 "GET /path?token=fixture-secret HTTP/1.1" 200 214\n'
+                'timestamp https://example.org:443 "GET /private HTTP/1.1" 200 15\n'
+                f'2026-12-01T10:32:04,755 Expected sha256 {expected}\n2026-12-01T10:32:04,755 Got {observed}\n'
+            )
+            report = pip_download_trace(file, expected)
+            self.assertEqual(report["http_gets"], [
+                {"host": "github.com", "status": 302, "content_length": 0},
+                {"host": "release-assets.githubusercontent.com", "status": 200, "content_length": 214},
+            ])
+            self.assertEqual(report["hash_mismatch"], {"expected_sha256": expected, "observed_sha256": observed})
+            for secret in (b"fixture-secret", b"/path", b"example.org"):
+                self.assertNotIn(secret, canonical(report))
+            self.assertIsNone(pip_download_trace(file, "c" * 64)["hash_mismatch"])
+
     def test_release_download_probe_classifies_expiry_without_recording_redirect_credentials(self):
         headers = Message()
         headers["Content-Type"] = "text/html; charset=utf-8"
@@ -48,7 +68,10 @@ class OnboardingTests(unittest.TestCase):
                                                   "stderr": "THESE PACKAGES DO NOT MATCH THE HASHES"}]}
             header = {"core_wheel": wheel.describe(), "host": {"system": "Linux", "machine": "x86_64",
                                                               "benchmark_python": "3.12.16"}}
-            for number, result in ((1, failed), (2, successful)):
+            traced = failed | {"steps": [{"name": "install_public_wheel", "status": "FAIL"}],
+                               "public_download_trace": {"hash_mismatch": {"expected_sha256": wheel.digest,
+                                                                          "observed_sha256": "c" * 64}}}
+            for number, result in ((1, failed), (2, traced), (3, successful)):
                 folder = root / f"published-smoke-ubuntu-24.04-3.12-attempt-{number}"
                 folder.mkdir()
                 (folder / "install-replay.json").write_bytes(canonical(header | {
@@ -59,6 +82,7 @@ class OnboardingTests(unittest.TestCase):
                               summary["recovered_after_failure"], summary["first_attempt_unobserved"]), (0, 1, 1, 15))
             configuration = next(row for row in summary["configurations"] if row["attempt_history"])
             self.assertTrue(configuration["attempt_history"][0]["wheel_hash_mismatch"])
+            self.assertEqual(configuration["attempt_history"][1]["observed_wheel_sha256"], "c" * 64)
             self.assertEqual(configuration["time_to_first_replay_ms"], 500)
 
     def test_wheel_and_staging_bind_exact_bytes(self):
