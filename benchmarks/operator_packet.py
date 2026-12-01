@@ -1,4 +1,4 @@
-"""Stage or verify a private baseline packet without a reviewer answer key."""
+"""Stage, verify, or seal results for a private baseline packet."""
 
 import argparse
 from pathlib import Path
@@ -6,12 +6,12 @@ import sys
 from tempfile import TemporaryDirectory
 
 from verify_anything import Contract
-from verify_anything.common import digest, read_json, sha256
+from verify_anything.common import digest, fields, read_json, sha256
 from verify_anything.contract import MAX_CONTRACT_BYTES, snapshot_limits
 from verify_anything.snapshot import capture
 
-from .protected_comparison import _packet_cases, _plan_cases
-from .reviewer_manifest import load_frozen, private_path, private_root, read_bytes, require
+from .protected_comparison import BASELINES, _observation, _packet_cases, _plan_cases
+from .reviewer_manifest import load_frozen, private_path, private_root, read_bytes, require, write_document
 
 
 PLAN = "comparison-plan.json"
@@ -39,7 +39,7 @@ def _write_snapshot(path, snapshot):
         directory.chmod(mode)
 
 
-def verify_packet(root, plan_sha):
+def _checked_packet(root, plan_sha):
     _, plan = _read_plan(private_path(root, PLAN), plan_sha)
     cases = _packet_cases(plan)
     require({item.name for item in root.iterdir()} == {PLAN, "cases"}, "unexpected operator packet contents")
@@ -55,7 +55,40 @@ def verify_packet(root, plan_sha):
         for phase in ("before", "after"):
             observed = capture(private_path(case_dir, phase), limits)
             require(observed.sha256 == row["input"][phase], f"operator case {identifier} {phase} differs")
+    return plan, cases
+
+
+def verify_packet(root, plan_sha):
+    _, cases = _checked_packet(root, plan_sha)
     return len(cases)
+
+
+def seal_report(packet, work, *, plan_sha, method, implementation, protocol, observations, output):
+    destination = private_path(work, output)
+    require(not destination.is_relative_to(packet), "baseline report must be outside the input packet")
+    plan, cases = _checked_packet(packet, plan_sha)
+    require(method in BASELINES, "unknown baseline method")
+    pins = plan["methods"][method]
+    for name, path in (("implementation", implementation), ("protocol", protocol)):
+        observed = sha256(read_bytes(private_path(work, path)))
+        require(observed == pins[f"{name}_sha256"], f"baseline {name} differs from its preregistered pin")
+    raw = read_json(read_bytes(private_path(work, observations)))
+    require(type(raw) is list, "baseline observations must be a list")
+    rows = {}
+    for row in raw:
+        fields(row, ("id", "verdict", "elapsed_ns"))
+        identifier = row["id"]
+        require(type(identifier) is str and identifier in cases and identifier not in rows,
+                "unknown or repeated baseline case")
+        rows[identifier] = _observation(row)
+    require(rows.keys() == cases.keys(), "baseline omits cases from the comparison plan")
+    return write_document(destination, {
+        "schema_version": 1, "plan_sha256": plan_sha, "method": method, **pins,
+        "observations": [
+            {"id": identifier, "input_sha256": case["input_sha256"], **rows[identifier]}
+            for identifier, case in cases.items()
+        ],
+    })
 
 
 def stage_packet(root, manifest, manifest_sha, plan_path, plan_sha, output):
@@ -99,14 +132,26 @@ def main():
     verify = commands.add_parser("verify")
     verify.add_argument("--packet", required=True, type=Path)
     verify.add_argument("--plan-sha256", required=True)
+    seal = commands.add_parser("seal", help="validate an operator's observations and create a comparison report")
+    seal.add_argument("--packet", required=True, type=Path)
+    seal.add_argument("--work-root", required=True, type=Path)
+    seal.add_argument("--method", required=True, choices=BASELINES)
+    for name in ("plan-sha256", "implementation", "protocol", "observations", "out"):
+        seal.add_argument(f"--{name}", required=True)
     args = parser.parse_args()
     try:
         if args.command == "stage":
             root = private_root(args.root)
             manifest = load_frozen(root, args.manifest, args.manifest_sha256)
             count = stage_packet(root, manifest, args.manifest_sha256, args.plan, args.plan_sha256, args.out)
-        else:
+        elif args.command == "verify":
             count = verify_packet(private_root(args.packet), args.plan_sha256)
+        else:
+            address = seal_report(private_root(args.packet), private_root(args.work_root), plan_sha=args.plan_sha256,
+                                  method=args.method, implementation=args.implementation, protocol=args.protocol,
+                                  observations=args.observations, output=args.out)
+            print(address)
+            return 0
         print(f"verified_cases={count}")
         return 0
     except (KeyError, TypeError, ValueError, OSError) as error:

@@ -11,7 +11,7 @@ from verify_anything import Contract, EvidenceStore, VerifyAnythingError, __vers
 from verify_anything.common import read_json, sha256
 
 from benchmarks.corpus import generate_cases
-from benchmarks.operator_packet import stage_packet, verify_packet
+from benchmarks.operator_packet import seal_report, stage_packet, verify_packet
 from benchmarks.protected_comparison import BASELINES, compare, prepare_plan
 from benchmarks.reviewer import run_cases, score
 from benchmarks.reviewer_manifest import freeze, load_frozen, private_root, write_document
@@ -136,9 +136,21 @@ class ReviewerKitTests(unittest.TestCase):
             manifest_sha, index_sha = run_example(root)
             candidate = score(root, "manifest.json", manifest_sha, "evidence", "receipts.json", index_sha, "review.json")
             manifest = load_frozen(root, "manifest.json", manifest_sha)
-            pins = {"implementation_sha256": "1" * 64, "protocol_sha256": "2" * 64}
+            implementation, protocol = b"synthetic method identity", b"synthetic protocol"
+            pins = {"implementation_sha256": sha256(implementation), "protocol_sha256": sha256(protocol)}
             write_document(root / "methods.json", {method: pins for method in BASELINES})
             plan_sha = prepare_plan(root, manifest, manifest_sha, "methods.json", "plan.json")
+            stage_packet(root, manifest, manifest_sha, "plan.json", plan_sha, "packet")
+            work = root / "operator"
+            work.mkdir(mode=0o700)
+            (work / "implementation.txt").write_bytes(implementation)
+            (work / "protocol.txt").write_bytes(protocol)
+            seal_options = dict(plan_sha=plan_sha, implementation="implementation.txt", protocol="protocol.txt")
+
+            def seal(method, observations, output):
+                return seal_report(root / "packet", work, method=method, observations=observations,
+                                   output=output, **seal_options)
+
             plan = read_json((root / "plan.json").read_bytes())
             originals = {case["contract"]["sha256"]: case for case in manifest["cases"]}
             self.assertEqual(len({row["id"] for row in plan["cases"]}), 3)
@@ -146,22 +158,32 @@ class ReviewerKitTests(unittest.TestCase):
             self.assertFalse({row["id"] for row in plan["cases"]} & {case["id"] for case in manifest["cases"]})
             baselines = []
             for method in BASELINES:
-                rows = []
+                attempts = []
                 for row in plan["cases"]:
                     label = originals[row["input"]["contract"]]["expected"]
                     verdict = {"task_tests": "ACCEPTED", "independent_reference": label, "model_judge": "ERROR"}[method]
-                    rows.append({"id": row["id"], "input_sha256": row["input_sha256"],
-                                 "verdict": verdict, "elapsed_ns": 10})
-                envelope = {"schema_version": 1, "plan_sha256": plan_sha,
-                            "method": method, **pins, "observations": rows}
+                    attempts.append({"id": row["id"], "verdict": verdict, "elapsed_ns": 10})
+                raw = f"{method}-observations.json"
+                write_document(work / raw, list(reversed(attempts)))
                 filename = f"{method}.json"
-                baselines.append((filename, write_document(root / filename, envelope)))
+                baselines.append((f"operator/{filename}", seal(method, raw, filename)))
+
+            envelope = read_json((work / filename).read_bytes())
+            self.assertEqual([row["input_sha256"] for row in envelope["observations"]],
+                             [row["input_sha256"] for row in plan["cases"]])
+            write_document(work / "missing-attempt.json", attempts[:-1])
+            with self.assertRaisesRegex(VerifyAnythingError, "omits cases"):
+                seal("model_judge", "missing-attempt.json", "unsealed.json")
+            (work / "protocol.txt").write_bytes(b"changed instructions")
+            with self.assertRaisesRegex(VerifyAnythingError, "protocol differs"):
+                seal("model_judge", raw, "unsealed.json")
+            self.assertFalse((work / "unsealed.json").exists())
             options = dict(manifest=manifest, manifest_sha=manifest_sha, plan_path="plan.json", plan_sha=plan_sha,
                            candidate_path="review.json", candidate_sha=candidate["report_sha256"], output="paired.json")
             wrong = write_document(root / "wrong.json", {**envelope, "protocol_sha256": "0" * 64})
             with self.assertRaisesRegex(VerifyAnythingError, "preregistered pin"):
                 compare(root, **options, baselines=baselines[:-1] + [("wrong.json", wrong)])
-            missing = write_document(root / "missing.json", {**envelope, "observations": rows[:-1]})
+            missing = write_document(root / "missing.json", {**envelope, "observations": envelope["observations"][:-1]})
             with self.assertRaisesRegex(VerifyAnythingError, "omits cases"):
                 compare(root, **options, baselines=baselines[:-1] + [("missing.json", missing)])
             compare(root, **options, baselines=baselines)

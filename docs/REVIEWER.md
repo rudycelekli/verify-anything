@@ -104,7 +104,15 @@ python -m benchmarks.operator_packet verify --packet "$operator_packet" --plan-s
 
 Each operator records a result for every case, including failed executions. An independently usable packet follows the artifact-evaluation practice of documenting how to exercise the inputs and reproduce the measurements. [ACM SIGSIM artifact evaluation](https://sigsim.acm.org/conf/pads/2025/blog/artifact-evaluation/)
 
-Each baseline report is a JSON object with `schema_version: 1`, `plan_sha256`, `method`, the two method hashes, and `observations`. Each observation has `id`, `input_sha256` from the corresponding plan entry, `verdict` (`ACCEPTED`, `REJECTED`, `INCONCLUSIVE`, or `ERROR`), and integer `elapsed_ns`. Freeze the report files and record their hashes before scoring.
+Keep operator files in a separate private directory. Save `observations.json` as an array with one row per case. Each row has `id`, `verdict` (`ACCEPTED`, `REJECTED`, `INCONCLUSIVE`, or `ERROR`), and integer `elapsed_ns`. Seal the results with the implementation and protocol files whose hashes were preregistered. For a large model or multi-file implementation, use the frozen identity document that the reviewer pinned.
+
+```sh
+python -m benchmarks.operator_packet seal --packet "$operator_packet" --plan-sha256 "$plan_sha" \
+  --work-root "$operator_work" --method task_tests --implementation implementation.json \
+  --protocol protocol.md --observations observations.json --out task-tests.json
+```
+
+Sealing rechecks the packet contents and method files, rejects missing or duplicate cases, and adds the input hashes from the verified plan. The version 1 report includes the plan hash, method, implementation and protocol hashes, and the completed observations. Record the returned report hash separately before sharing the report. The reviewer still needs to observe or otherwise verify which implementation executed and which inputs it used.
 
 ```sh
 python -m benchmarks.protected_comparison --root "$review_root" \
