@@ -1,0 +1,70 @@
+{
+  "archive_sha256": "30aa427067ff3e3c7918803e822330d000bb08ce3b2708c4e2eb9ea504043501",
+  "consumer_guide_path": "docs/BENCHMARK.md",
+  "consumer_guide_sha256": "3caa9504a76299c38f64a5ad153abdd67cf2643473faf45bc693dc33bc9e9d15",
+  "independent_onboarding_measured": false,
+  "platforms": {
+    "macos-15": {
+      "artifact_id": 15539301523,
+      "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46741223091/job/142978637409",
+      "report": {
+        "accepted_replay": true,
+        "archive_sha256": "30aa427067ff3e3c7918803e822330d000bb08ce3b2708c4e2eb9ea504043501",
+        "changed_archive_rejected_before_extraction": true,
+        "changed_wheel_rejected": true,
+        "consumer_guide_sha256": "3caa9504a76299c38f64a5ad153abdd67cf2643473faf45bc693dc33bc9e9d15",
+        "consumer_guide_verified": true,
+        "elapsed_ms": 1972.689959,
+        "existing_environment_preserved": true,
+        "host": {
+          "machine": "arm64",
+          "python": "3.12.10",
+          "system": "Darwin"
+        },
+        "independent_onboarding_measured": false,
+        "public_archive_matches_rebuild": true,
+        "schema_version": 1,
+        "source_readme_sha256": "73ddfdd98e04479ef79c11c1164ab4a56db5ac57650076be36e93cc0b72804a3",
+        "wheel": {
+          "filename": "verify_anything-0.1.0a8-py3-none-any.whl",
+          "sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+          "url": "https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify_anything-0.1.0a8-py3-none-any.whl"
+        }
+      },
+      "report_sha256": "1aad0aeff4bdc7fa8e0e6877a37c2e88700188871852fc90d6af5ccd4f7cfee9"
+    },
+    "ubuntu-24.04": {
+      "artifact_id": 15537452187,
+      "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46741223091/job/142978636762",
+      "report": {
+        "accepted_replay": true,
+        "archive_sha256": "30aa427067ff3e3c7918803e822330d000bb08ce3b2708c4e2eb9ea504043501",
+        "changed_archive_rejected_before_extraction": true,
+        "changed_wheel_rejected": true,
+        "consumer_guide_sha256": "3caa9504a76299c38f64a5ad153abdd67cf2643473faf45bc693dc33bc9e9d15",
+        "consumer_guide_verified": true,
+        "elapsed_ms": 2145.050384,
+        "existing_environment_preserved": true,
+        "host": {
+          "machine": "x86_64",
+          "python": "3.12.16",
+          "system": "Linux"
+        },
+        "independent_onboarding_measured": false,
+        "public_archive_matches_rebuild": true,
+        "schema_version": 1,
+        "source_readme_sha256": "73ddfdd98e04479ef79c11c1164ab4a56db5ac57650076be36e93cc0b72804a3",
+        "wheel": {
+          "filename": "verify_anything-0.1.0a8-py3-none-any.whl",
+          "sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+          "url": "https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify_anything-0.1.0a8-py3-none-any.whl"
+        }
+      },
+      "report_sha256": "0e4bbd70c2647b043c909358ab6942b3b784c50839371f7608d25df878f225e4"
+    }
+  },
+  "published_archive": "https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify-anything-0.1.0a8-offline-demo.zip",
+  "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46741223091",
+  "schema_version": 1,
+  "source_revision": "d8cb7544c08f69707be0705fa1f6b9c9a491d509"
+}
