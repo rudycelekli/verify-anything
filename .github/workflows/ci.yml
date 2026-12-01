@@ -339,6 +339,7 @@ jobs:
           primary_sha=$(shasum -a 256 < "$review/primary.json" | cut -d ' ' -f 1)
           mutation_sha=$(shasum -a 256 < "$review/mutation.json" | cut -d ' ' -f 1)
           equivalence_sha=$(shasum -a 256 < "$review/equivalence.json" | cut -d ' ' -f 1)
+          kit_sha=$(jq -er '.reviewer_kit_sha256 | select(test("^[0-9a-f]{64}$"))' "$review/manifest.json")
           panels=(--mutation-plan mutation.json --mutation-plan-sha256 "$mutation_sha"
                   --equivalence-plan equivalence.json --equivalence-plan-sha256 "$equivalence_sha")
           "$consumer/bin/python" -m benchmarks.reviewer --root "$review" run \
@@ -346,6 +347,22 @@ jobs:
             "${panels[@]}" \
             --evidence reproduced-evidence --index reproduced.json
           reproduced_sha=$(shasum -a 256 < "$review/reproduced.json" | cut -d ' ' -f 1)
+          modified_kit=$(mktemp -d "$RUNNER_TEMP/modified-reviewer-kit.XXXXXX")
+          cp -R benchmarks "$modified_kit/benchmarks"
+          printf '\n# Synthetic reviewer source drift\n' >> "$modified_kit/benchmarks/reviewer_labels.py"
+          drift_status=0
+          (cd "$modified_kit" && "$consumer/bin/python" -m benchmarks.reviewer --root "$review" run \
+            --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+            --evidence rejected-evidence --index rejected-index.json) \
+            2>"$modified_kit/drift.txt" || drift_status=$?
+          test "$drift_status" -eq 2
+          grep -F 'reviewer kit sources differ from the frozen manifest' "$modified_kit/drift.txt"
+          test ! -e "$review/rejected-evidence"
+          test ! -e "$review/rejected-index.json"
+          jq -n --arg manifest "$manifest_sha" --arg wheel "$wheel_sha" --arg kit "$kit_sha" \
+            '{manifest_sha256:$manifest,wheel_sha256:$wheel,reviewer_kit_sha256:$kit,
+              matched_source_reproduced:true,modified_source_refused_before_evidence:true}' \
+            > "$RUNNER_TEMP/reviewer-kit-identity.json"
           "$consumer/bin/python" -m benchmarks.reviewer_reproduction --root "$review" \
             --manifest manifest.json --manifest-sha256 "$manifest_sha" \
             --primary synthetic-sender primary.json "$primary_sha" primary-evidence \
@@ -413,8 +430,9 @@ jobs:
             --verify-packet handoff-packet.json "$packet_sha" \
             > "$RUNNER_TEMP/reviewer-packet-replay.json" || replay_status=$?
           test "$replay_status" -eq 1
-          jq -e --arg pin "$packet_sha" --arg wheel "$wheel_sha" '
+          jq -e --arg pin "$packet_sha" --arg wheel "$wheel_sha" --arg kit "$kit_sha" '
             .packet_sha256 == $pin and .wheel_sha256 == $wheel and .classification == "synthetic-validation" and
+            .reviewer_kit_sha256 == $kit and
             .review_packet_complete == false and .release_qualified == false and .unresolved_reports == {} and
             .missing_reports == ["lineage", "comparison", "cost"]
           ' "$RUNNER_TEMP/reviewer-packet-replay.json" >/dev/null
@@ -470,6 +488,7 @@ jobs:
             ${{ runner.temp }}/upgrade-handoff-report.json
             ${{ runner.temp }}/rollback-handoff-report.json
             ${{ runner.temp }}/reviewer-reproduction-report.json
+            ${{ runner.temp }}/reviewer-kit-identity.json
             ${{ runner.temp }}/reviewer-repeatability-report.json
             ${{ runner.temp }}/reviewer-repeatability-proof.tar.gz
             ${{ runner.temp }}/reviewer-repeatability-proof.sha256

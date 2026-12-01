@@ -105,6 +105,22 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_frozen_kit_drift_blocks_execution_and_legacy_remains_replayable(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            frozen = freeze(root, "draft.json", "manifest.json")
+            manifest = load_frozen(root, "manifest.json", frozen)
+            kit = manifest.pop("reviewer_kit_sha256")
+            changed = "a" * 64 if kit != "a" * 64 else "b" * 64
+            with patch("benchmarks.reviewer_manifest.reviewer_kit_sha256", return_value=changed):
+                with self.assertRaisesRegex(VerifyAnythingError, "kit sources differ"):
+                    run_cases(root, "manifest.json", frozen, "evidence", "receipts.json")
+                self.assertFalse((root / "evidence").exists())
+                self.assertFalse((root / "receipts.json").exists())
+                legacy = write_document(root / "legacy.json", manifest)
+                self.assertEqual(load_frozen(root, "legacy.json", legacy), manifest)
+
     def test_blinded_reference_labels_keep_unresolved_and_conflicting_cases(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)

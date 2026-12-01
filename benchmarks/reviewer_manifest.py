@@ -151,6 +151,17 @@ def write_document(path: Path, document: dict) -> str:
     return sha256(data)
 
 
+def reviewer_kit_sha256() -> str:
+    """Fingerprint the checkout's benchmark Python sources, apart from test modules."""
+    sources = Path(__file__).resolve().parent
+    inventory = [
+        (path.name, sha256(read_bytes(path, single_link=False)))
+        for path in sorted(sources.glob("*.py"))
+        if not path.name.startswith("test_")
+    ]
+    return sha256(canonical(inventory))
+
+
 def replace_document(path: Path, document: dict):
     with TemporaryDirectory(prefix=".record-write-", dir=path.parent) as temporary:
         staged = Path(temporary) / "record.json"
@@ -242,7 +253,7 @@ def _path_name(case: dict, reference: str, *, frozen: bool) -> str:
 
 def _validate(raw: dict, *, frozen: bool) -> None:
     fields(raw, (*MANIFEST_FIELDS, "engine_version", "frozen_at") if frozen else MANIFEST_FIELDS,
-           ("wheel", "acceptance_profile"))
+           ("wheel", "acceptance_profile", "reviewer_kit_sha256") if frozen else ("wheel", "acceptance_profile"))
     require(type(raw["schema_version"]) is int and raw["schema_version"] == SCHEMA, "unsupported review schema")
     require(all(token(raw[name]) for name in IDENTIFIERS), "invalid suite or reviewer identity")
     require(raw["classification"] in CLASSES, "invalid review classification")
@@ -257,6 +268,7 @@ def _validate(raw: dict, *, frozen: bool) -> None:
     require(type(profile) is str and profile in ACCEPTANCE_PROFILES, "unsupported acceptance profile")
     _thresholds(raw["thresholds"], profile)
     if frozen:
+        require("reviewer_kit_sha256" not in raw or digest(raw["reviewer_kit_sha256"]), "invalid reviewer kit SHA-256")
         require(raw["engine_version"] == __version__, "review manifest engine version differs from runtime")
         timestamp = raw["frozen_at"]
         require(type(timestamp) is str, "invalid freeze timestamp")
@@ -402,6 +414,7 @@ def freeze(root: Path, draft: str, destination: str) -> str:
         require_untracked_root(root)
     if "wheel" in raw:
         verify_installed_wheel(root, raw["wheel"])
+    kit_sha = reviewer_kit_sha256()
     cases = []
     for case in raw["cases"]:
         contract, _, bound = bind_case(root, case, frozen=False)
@@ -409,7 +422,9 @@ def freeze(root: Path, draft: str, destination: str) -> str:
         if protected:
             exclude_development(frozen, contract)
         cases.append(frozen)
-    manifest = {**raw, "cases": cases, "frozen_at": now(), "engine_version": __version__}
+    require(reviewer_kit_sha256() == kit_sha, "reviewer kit sources changed during freeze")
+    manifest = {**raw, "cases": cases, "frozen_at": now(), "engine_version": __version__,
+                "reviewer_kit_sha256": kit_sha}
     _validate(manifest, frozen=True)
     return write_document(private_path(root, destination), manifest)
 
@@ -421,6 +436,9 @@ def load_frozen(root: Path, manifest: str, expected_sha256: str) -> dict:
     raw = read_json(payload)
     require(canonical(raw) == payload, "frozen manifest uses an unexpected encoding")
     _validate(raw, frozen=True)
+    if "reviewer_kit_sha256" in raw:
+        require(reviewer_kit_sha256() == raw["reviewer_kit_sha256"],
+                "reviewer kit sources differ from the frozen manifest")
     if raw["classification"] == "reviewer-held":
         require_untracked_root(root)
     if "wheel" in raw:

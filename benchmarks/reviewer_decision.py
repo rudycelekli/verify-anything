@@ -57,6 +57,7 @@ def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path
 
     accepted = decision == "ACCEPT"
     if accepted:
+        require("reviewer_kit_sha256" in manifest, "protected acceptance requires a frozen reviewer kit SHA-256")
         if rebuilt["classification"] == "reviewer-held" and LABEL_REPORT in entries:
             label_entry = entries[LABEL_REPORT]
             labels = _read_pinned(root, label_entry["path"], label_entry["sha256"], "label report")
@@ -71,6 +72,7 @@ def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path
     return {
         "schema_version": 1, "classification": rebuilt["classification"], "acceptance_profile": rebuilt["acceptance_profile"],
         "wheel_sha256": rebuilt["wheel_sha256"], "manifest_sha256": rebuilt["manifest_sha256"],
+        "reviewer_kit_sha256": manifest.get("reviewer_kit_sha256"),
         "packet_sha256": packet_sha, "review_sha256": review_sha,
         "reviewer": reviewer, "producer": producer, "implementation_owner": owner,
         "decided_at": review["decided_at"], "declared_decision": decision, "declared_checks": checks,

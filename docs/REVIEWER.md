@@ -70,6 +70,8 @@ These minimum counts are for the three-case synthetic demonstration. Set counts 
 
 Freeze validates the contracts using built-in types; pins the exact original contract file SHA-256 and canonical contract SHA-256; binds before and after snapshot digests; and records UTC freeze time and verifier version. The snapshot profile includes observed file contents, modes, paths, and directory entries. Record the returned manifest SHA-256 contemporaneously in a separate reviewer-controlled log. A digest binds to selected bytes. Clock accuracy and the time at which an independent reviewer adopted the manifest depend on that log.
 
+New manifests record `reviewer_kit_sha256`, a digest of the names and exact contents of the top-level benchmark Python sources, excluding test modules. Use the reviewer's approved source checkout or source archive on every environment. The kit checks the source fingerprint when it loads the manifest, and packet replay reports the same fingerprint. Older manifests still support descriptive replay. Protected acceptance requires a source pin established at freeze. The reviewer verifies the source and wheel origins before approving them.
+
 ## Run and score
 
 Operate from the repository root with the approved wheel installed. The source-checkout option `PYTHONPATH=src` is available for unpinned synthetic validation. All command paths other than the private root are relative to that root. The manifest and evidence remain separate from candidate trees. Output files use exclusive creation.

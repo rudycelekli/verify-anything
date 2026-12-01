@@ -364,6 +364,7 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(),
         "acceptance_profile": manifest.get("acceptance_profile", CUSTOM_PROFILE),
         "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "reports": entries, "missing_reports": missing,
         "review_packet_complete": not missing, "unresolved_reports": unresolved, "release_qualified": False,
+        **({"reviewer_kit_sha256": manifest["reviewer_kit_sha256"]} if "reviewer_kit_sha256" in manifest else {}),
         **({"plans": plan_entries} if plan_entries else {}),
         **({"label_ledgers": [{"path": path, "sha256": pin} for path, pin in ledgers]} if ledgers else {}),
         **({"baseline_results": [{"path": path, "sha256": pin} for path, pin in baselines]} if baselines else {}),
@@ -467,6 +468,7 @@ def main():
                 "release_qualified",
             )}
             summary["packet_sha256"] = pin
+            summary["reviewer_kit_sha256"] = packet.get("reviewer_kit_sha256")
             sys.stdout.buffer.write(canonical_json(summary) + b"\n")
             return 0 if packet["review_packet_complete"] and not packet["unresolved_reports"] else 1
         address, complete = assemble(root, manifest_path=args.manifest,
