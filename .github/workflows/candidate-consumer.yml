@@ -23,6 +23,10 @@ on:
         description: Approved SHA-256 of the source archive to also verify signing and MCP
         required: false
         type: string
+      intel_source_probe:
+        description: Try a local cryptography source build on the Intel macOS Python 3.12 runner
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -83,7 +87,7 @@ jobs:
         os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
         python: ["3.11", "3.12", "3.13", "3.14"]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
@@ -134,6 +138,8 @@ jobs:
           VERSION: ${{ inputs.version }}
           WHEEL_SHA: ${{ inputs.wheel_sha }}
           SOURCE_SHA: ${{ inputs.source_sha }}
+          INTEL_SOURCE_PROBE: ${{ inputs.intel_source_probe }}
+          PYTHON_MINOR: ${{ matrix.python }}
         shell: bash
         run: |
           set -euo pipefail
@@ -151,6 +157,8 @@ jobs:
           cd "$workspace/$archive"
           requirements="$RUNNER_TEMP/extras-requirements.txt"
           uv export --locked --extra mcp --extra signing --no-emit-project --output-file "$requirements" >/dev/null
+          export EXTRAS_SCOPE=checked
+          build="$RUNNER_TEMP/cryptography-probe"
           if [[ "$(uname -s)" = Darwin && "$(uname -m)" = x86_64 ]]; then
             # pyca removed Intel macOS wheels in 49.0.0. Recheck the candidate's lock rather than substituting a version.
             wheel_scope=$(python -I - "$requirements" <<'PY'
@@ -169,7 +177,10 @@ jobs:
               print("no-pinned-wheel")
           PY
             )
-            if [[ "$wheel_scope" = no-pinned-wheel ]]; then
+            if [[ "$wheel_scope" = no-pinned-wheel && "$INTEL_SOURCE_PROBE" = true && "$PYTHON_MINOR" = 3.12 ]]; then
+              export EXTRAS_SCOPE=intel-source-probe
+              bash "$GITHUB_WORKSPACE/.github/scripts/build-intel-cryptography.sh" "$requirements" "$build"
+            elif [[ "$wheel_scope" = no-pinned-wheel ]]; then
               python -I - "$requirements" > "$RUNNER_TEMP/extras-results.json" <<'PY'
           from hashlib import sha256
           import json
@@ -194,8 +205,15 @@ jobs:
           python -I -m venv "$RUNNER_TEMP/extras-env"
           consumer="$RUNNER_TEMP/extras-env/bin/python"
           "$consumer" -I -m pip --isolated --disable-pip-version-check install --no-index --no-deps "$dist/$wheel"
-          "$consumer" -I -m pip --isolated --disable-pip-version-check install \
-            --require-hashes --only-binary :all: -r "$requirements"
+          if [[ "$EXTRAS_SCOPE" = intel-source-probe ]]; then
+            (cd "$build/wheelhouse" && shasum -a 256 -c "$build/local-wheel.sha256")
+            "$consumer" -I -m pip --isolated --disable-pip-version-check install --no-index --no-deps "$build/wheelhouse/"*.whl
+            "$consumer" -I -m pip --isolated --disable-pip-version-check install --require-hashes --no-deps \
+              --only-binary :all: -r "$build/runtime-without-cryptography.txt"
+          else
+            "$consumer" -I -m pip --isolated --disable-pip-version-check install \
+              --require-hashes --only-binary :all: -r "$requirements"
+          fi
           "$consumer" -I -m pip check
           "$consumer" -I - "$requirements" > "$RUNNER_TEMP/extras-results.json" <<'PY'
           from hashlib import sha256
@@ -223,7 +241,7 @@ jobs:
               "version": expected, "wheel_sha256": os.environ["WHEEL_SHA"], "source_sha256": os.environ["SOURCE_SHA"],
               "python": platform.python_version(), "system": platform.system(), "machine": platform.machine(),
               "mcp_version": version("mcp"), "cryptography_version": version("cryptography"),
-              "extras_scope": "checked",
+              "extras_scope": os.environ["EXTRAS_SCOPE"],
               "requirements_sha256": sha256(Path(sys.argv[1]).read_bytes()).hexdigest(),
               "tests": result.testsRun, "skipped": len(result.skipped), "passed": result.wasSuccessful(),
           }))
@@ -240,5 +258,9 @@ jobs:
             ${{ runner.temp }}/candidate-identity.json
             ${{ runner.temp }}/extras-results.json
             ${{ runner.temp }}/extras-requirements.txt
+            ${{ runner.temp }}/cryptography-probe/source.pin
+            ${{ runner.temp }}/cryptography-probe/local-wheel.sha256
+            ${{ runner.temp }}/cryptography-probe/toolchain.txt
+            ${{ runner.temp }}/cryptography-probe/build.log
           if-no-files-found: error
           retention-days: 30

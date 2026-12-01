@@ -40,6 +40,8 @@ The workflow checks the selected CI run, source commit, and wheel digest. It ins
 
 Add `-f source_sha="$source_sha"` to audit the signing and MCP interfaces across the matrix. This installs the exact wheel in a second clean environment and uses the verified source archive's lockfile and interface tests. The job records the interpreter, architecture, dependency versions, and test counts. All selected tests must run without skips. The candidate's signing and MCP extras both depend on cryptography. On Intel macOS, an archived lock without an Intel or universal macOS wheel produces an `extras_scope: no-pinned-wheel` receipt with zero tests and `passed: false` for the extras. The separate core qualification still runs. The binary-install matrix leaves cryptography source builds outside its evidence. [Upstream architecture change](https://cryptography.io/en/50.0.2/changelog/#v49-0-0)
 
+For the experimental Intel macOS source path, add `-f intel_source_probe=true` along with the source digest. The Python 3.12 Intel job builds from the candidate lock's verified cryptography source archive, uses the archived Cargo lock, and installs the resulting local wheel for the same interface tests. The artifact retains the source and local wheel digests, toolchain versions, and build log. This probe evaluates one hosted configuration. [Cryptography build prerequisites](https://cryptography.io/en/50.0.2/installation/#building-cryptography-on-macos)
+
 ## Audit the dependency versions in a candidate
 
 Use the CI artifact named `verify-anything-audit-inputs-<commit>` or generate the same inputs from the approved distributions.
