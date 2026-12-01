@@ -11,6 +11,7 @@ from .protected_comparison import BASELINES, build_comparison
 from .reviewer import METHOD, PANEL_GATES, PANEL_GATE_SPECS, _gate, build_score, candidate_gate_specs
 from .reviewer_cost import assess_cost_report, bind_cost_plan, build_cost_report
 from .reviewer_labels import build_audit
+from .reviewer_lineage import build_lineage_report
 from .reviewer_manifest import (
     CUSTOM_PROFILE, UPPER_GATE, load_frozen, now, parse_utc, private_path, private_root, read_bytes, require,
     write_document,
@@ -253,7 +254,7 @@ def _rebuild_cost(root, manifest, manifest_sha, report, plan, candidate_run, sou
 
 
 def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(), baselines=(), candidate_run=None,
-                 reproduction_run=None, repeatability_evidence=None, cost_inputs=None):
+                 reproduction_run=None, repeatability_evidence=None, cost_inputs=None, lineage_ledger=None):
     ledgers, baselines = tuple(ledgers), tuple(baselines)
     loaded, entries = {}, {}
     for role, path, pin in reports:
@@ -262,6 +263,15 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(),
         report = _load_report(root, path, pin, manifest, manifest_sha, role)
         entries[role] = {"path": path, "sha256": pin, "status": _status(role, report, manifest)}
         loaded[role] = report
+    if lineage_ledger is not None:
+        require("lineage" in loaded, "lineage ledger requires its audit report")
+        path, pin = lineage_ledger
+        require(loaded["lineage"].get("lineage_sha256") == pin, "lineage report used a different original ledger")
+        audit = build_lineage_report(root, manifest=manifest, manifest_sha=manifest_sha,
+                                     lineage_path=path, lineage_sha=pin)
+        require(canonical_json(audit) == canonical_json(loaded["lineage"]),
+                "lineage report differs from the original ledger and frozen manifest")
+        lineage_ledger = {"path": path, "sha256": pin}
     plan_entries = {}
     for role, path, pin in plans:
         require(role in (*STUDY_PLANS, LABEL_REPORT, "comparison", *PANEL_GATES) and role not in plan_entries,
@@ -311,7 +321,8 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(),
         require(not baselines, "baseline results require the blinded comparison plan")
     if manifest["classification"] == "reviewer-held":
         sources = {LABEL_REPORT: label_plan, "comparison": comparison_plan, "candidate": candidate_run,
-                   REPRODUCTION_REPORT: reproduction_run, "repeatability": repeatability_evidence, "cost": cost_inputs}
+                   REPRODUCTION_REPORT: reproduction_run, "repeatability": repeatability_evidence, "cost": cost_inputs,
+                   "lineage": lineage_ledger}
         for role, source in sources.items():
             if source is None and entries.get(role, {}).get("status") in ("PASS", "RECORDED"):
                 entries[role]["status"] = "NOT_EVALUABLE"
@@ -343,16 +354,17 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(),
         **({"reproduction_run": reproduction_run} if reproduction_run is not None else {}),
         **({"repeatability_evidence": repeatability_evidence} if repeatability_evidence is not None else {}),
         **({"cost_inputs": cost_inputs} if cost_inputs is not None else {}),
+        **({"lineage_ledger": lineage_ledger} if lineage_ledger is not None else {}),
     }
 
 
 def assemble(root, *, manifest_path, manifest_sha, reports, output, plans=(), ledgers=(), baselines=(), candidate_run=None,
-             reproduction_run=None, repeatability_evidence=None, cost_inputs=None):
+             reproduction_run=None, repeatability_evidence=None, cost_inputs=None, lineage_ledger=None):
     manifest = load_frozen(root, manifest_path, manifest_sha)
     document = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports, plans=plans,
                             ledgers=ledgers, baselines=baselines, candidate_run=candidate_run,
                             reproduction_run=reproduction_run, repeatability_evidence=repeatability_evidence,
-                            cost_inputs=cost_inputs)
+                            cost_inputs=cost_inputs, lineage_ledger=lineage_ledger)
     address = write_document(private_path(root, output), document)
     return address, document["review_packet_complete"]
 
@@ -370,13 +382,15 @@ def main():
     parser.add_argument("--reproduction-run", nargs=3, metavar=("INDEX", "SHA256", "EVIDENCE"))
     parser.add_argument("--repeatability-evidence", metavar="PATH")
     parser.add_argument("--cost-inputs", nargs=3, metavar=("BASIS", "LEDGER", "SHA256"))
+    parser.add_argument("--lineage-ledger", nargs=2, metavar=("PATH", "SHA256"))
     args = parser.parse_args()
     try:
         address, complete = assemble(private_root(args.root), manifest_path=args.manifest,
                                      manifest_sha=args.manifest_sha256, reports=args.report, output=args.out,
                                      plans=args.plan, ledgers=args.ledger, baselines=args.baseline,
                                      candidate_run=args.candidate_run, reproduction_run=args.reproduction_run,
-                                     repeatability_evidence=args.repeatability_evidence, cost_inputs=args.cost_inputs)
+                                     repeatability_evidence=args.repeatability_evidence, cost_inputs=args.cost_inputs,
+                                     lineage_ledger=args.lineage_ledger)
         print(address)
         return 0 if complete else 1
     except (KeyError, TypeError, ValueError, OSError) as error:

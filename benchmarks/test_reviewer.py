@@ -348,6 +348,14 @@ class ReviewerKitTests(unittest.TestCase):
             self.assertEqual([entry["dimension"] for entry in shared["cross_split_overlaps"]],
                              ["repository", "template"])
             self.assertEqual([entry["dimension"] for entry in shared["protected_group_conflicts"]], ["rule"])
+            forged = shared | {"cross_split_overlaps": [], "protected_group_conflicts": [],
+                               "declared_separation_checks_passed": True}
+            forged_pin = write_document(root / "edited-audit.json", forged)
+            with self.assertRaisesRegex(VerifyAnythingError, "lineage report differs from the original ledger"):
+                assemble(root, manifest_path="manifest.json", manifest_sha=manifest_sha, output="invalid.json",
+                         reports=[("lineage", "edited-audit.json", forged_pin)],
+                         lineage_ledger=("shared-ledger.json", shared["lineage_sha256"]))
+            self.assertFalse((root / "invalid.json").exists())
             with self.assertRaisesRegex(VerifyAnythingError, "omits frozen protected cases"):
                 score_ledger("omitted", [development, regression, *protected[:-1]])
             self.assertFalse((root / "omitted.json").exists())
@@ -549,16 +557,28 @@ class ReviewerKitTests(unittest.TestCase):
                                  baselines=baseline_refs, output="comparison.json")
                 reports = [("candidate", "candidate.json", candidate["report_sha256"]),
                            ("comparison", "comparison.json", paired)]
+                options = dict(manifest_path="manifest.json", manifest_sha=frozen)
+                members = [(row["id"], "protected") for row in manifest["cases"]]
+                members += [("fixture-dev", "development"), ("fixture-reg", "regression")]
+                lineage_pin = write_document(root / "lineage-ledger.json", {
+                    "schema_version": 1, "manifest_sha256": frozen, "cases": [
+                        {"id": name, "split": split, "repository": f"repo-{name}",
+                         "template": f"template-{name}", "rule": f"rule-{name}"}
+                        for name, split in members
+                    ],
+                })
+                lineage_report, passed = audit(root, **options, lineage_path="lineage-ledger.json",
+                                               lineage_sha=lineage_pin, output="lineage.json")
+                self.assertTrue(passed)
+                reports.append(("lineage", "lineage.json", lineage_report))
                 header = {"schema_version": 1, "classification": "reviewer-held", "manifest_sha256": frozen,
                           "wheel_sha256": draft["wheel"]["sha256"]}
                 for role, fields in {
-                    "lineage": {"declared_separation_checks_passed": True},
                     "repeatability": {"repeatability_target_met": True},
                     "cost": {"routine_cost_target": "PASS", "receipt_index_sha256": index},
                 }.items():
                     path = f"{role}.json"
                     reports.append((role, path, write_document(root / path, header | fields)))
-                options = dict(manifest_path="manifest.json", manifest_sha=frozen)
                 _, complete = assemble(root, **options, reports=reports, output="missing-labels.json")
                 self.assertFalse(complete)
                 packet = read_json((root / "missing-labels.json").read_bytes())
@@ -573,11 +593,12 @@ class ReviewerKitTests(unittest.TestCase):
                 reports += [("labels", "labels.json", label_pin), ("reproduction", "reproduction.json", repro_pin)]
                 _, complete = assemble(root, **options, reports=reports, output="missing-ledgers.json")
                 self.assertTrue(complete)
-                self.assertEqual(read_json((root / "missing-ledgers.json").read_bytes())["unresolved_reports"]["labels"],
-                                 "NOT_EVALUABLE")
+                missing = read_json((root / "missing-ledgers.json").read_bytes())["unresolved_reports"]
+                self.assertEqual((missing["labels"], missing["lineage"]), ("NOT_EVALUABLE", "NOT_EVALUABLE"))
                 label_inputs = {"plans": [("labels", "plan.json", plan_sha)], "ledgers": ledgers}
                 evidence_inputs = label_inputs | {"plans": [*label_inputs["plans"], ("comparison", "plan.json", plan_sha)],
                                                  "baselines": baseline_refs,
+                                                 "lineage_ledger": ("lineage-ledger.json", lineage_pin),
                                                  "candidate_run": ("receipts.json", index, "evidence"),
                                                  "reproduction_run": ("other-index.json", other_index, "other-evidence")}
                 _, complete = assemble(root, **options, **evidence_inputs, reports=reports, output="complete.json")
@@ -620,6 +641,13 @@ class ReviewerKitTests(unittest.TestCase):
                                   packet_sha=edited_packet, review_path="edited-decision.json",
                                   review_sha=edited_review, output="bad-review.json")
                 self.assertFalse((root / "bad-review.json").exists())
+                lineage_ledger = root / "lineage-ledger.json"
+                lineage_bytes = lineage_ledger.read_bytes()
+                lineage_ledger.write_bytes(lineage_bytes + b"\n")
+                with self.assertRaisesRegex(VerifyAnythingError, "lineage ledger SHA-256 differs"):
+                    record_review(root, **arguments, review_path="decision.json", review_sha=review_pin,
+                                  output="bad-review.json")
+                lineage_ledger.write_bytes(lineage_bytes)
                 edited_comparison = read_json((root / "comparison.json").read_bytes())
                 edited_comparison["methods"]["model_judge"]["execution"]["verdicts_returned"] = len(labels)
                 edited_comparison_pin = write_document(root / "edited-comparison.json", edited_comparison)

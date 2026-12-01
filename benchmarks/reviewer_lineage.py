@@ -15,8 +15,7 @@ SPLITS = ("development", "regression", "protected")
 LINEAGE = ("repository", "template", "rule")
 
 
-def audit(root, *, manifest_path, manifest_sha, lineage_path, lineage_sha, output):
-    manifest = load_frozen(root, manifest_path, manifest_sha)
+def build_lineage_report(root, *, manifest, manifest_sha, lineage_path, lineage_sha):
     raw = read_bytes(private_path(root, lineage_path))
     require(digest(lineage_sha) and sha256(raw) == lineage_sha, "lineage ledger SHA-256 differs from its pin")
     ledger = read_json(raw)
@@ -57,7 +56,7 @@ def audit(root, *, manifest_path, manifest_sha, lineage_path, lineage_sha, outpu
     ]
     observed_conflicts = case_group_conflicts(manifest["cases"])
     missing_splits = [split for split in SPLITS if not counts[split]]
-    report = {
+    return {
         "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
         "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "lineage_sha256": lineage_sha,
         "counts": {split: counts[split] for split in SPLITS}, "missing_splits": missing_splits,
@@ -66,8 +65,13 @@ def audit(root, *, manifest_path, manifest_sha, lineage_path, lineage_sha, outpu
         "declared_separation_checks_passed": not (overlaps or group_conflicts or observed_conflicts or missing_splits),
         "independent_origin_verified": False,
     }
-    address = write_document(private_path(root, output), report)
-    return address, report["declared_separation_checks_passed"]
+
+
+def audit(root, *, manifest_path, manifest_sha, lineage_path, lineage_sha, output):
+    manifest = load_frozen(root, manifest_path, manifest_sha)
+    report = build_lineage_report(root, manifest=manifest, manifest_sha=manifest_sha,
+                                  lineage_path=lineage_path, lineage_sha=lineage_sha)
+    return write_document(private_path(root, output), report), report["declared_separation_checks_passed"]
 
 
 def main():

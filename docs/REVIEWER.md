@@ -246,6 +246,7 @@ Use the separately logged report hashes to assemble a private index for the inde
 python -m benchmarks.reviewer_packet --root "$review_root" \
   --manifest manifest.json --manifest-sha256 "$manifest_sha" --out review-packet.json \
   --report lineage lineage-report.json "$lineage_report_sha" \
+  --lineage-ledger lineage.json "$lineage_sha" \
   --report labels label-report.json "$label_report_sha" \
   --report candidate report.json "$reviewer_report_sha" \
   --report comparison comparison-report.json "$comparison_report_sha" \
@@ -268,6 +269,8 @@ python -m benchmarks.reviewer_packet --root "$review_root" \
 ```
 
 The command returns 0 when every required report is present, 1 when the packet is incomplete, and 2 when a supplied report fails intake or binding. Check `unresolved_reports` for failed or unevaluable assessments even in a complete packet. The candidate assessment checks gate coverage, the original thresholds and vetoes, and whether each reported value satisfies its gate. A missing required gate prevents a pass. Packet assembly recomputes cost totals and repeatability results from their observation rows. It also checks each routine cost row against the candidate receipt ID, verdict, and core latency. A cost or repeatability report without observation rows is unevaluable. For a reviewer-held suite, the comparison is unevaluable if any preregistered baseline returns zero verdicts. The reviewer confirms author identity, independence, accounting inputs, and execution quality separately.
+
+Pass the original lineage ledger and its separately logged hash as `--lineage-ledger`. Assembly and decision replay recompute the separation finding from that ledger and the frozen manifest. A reviewer-held lineage assessment needs the original ledger. The reviewer confirms the provenance behind the declared origins separately.
 
 Supply the separately logged cost-plan and repeatability-panel hashes with `--plan`. Both reports must cover exactly the cases in those plans. The cost report must also match the frozen currency and accounting-basis hash. A reviewer-held packet without a plan reference cannot pass that assessment. Reassemble earlier packets with their original plans before recording a new decision.
 

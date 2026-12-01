@@ -80,7 +80,8 @@ def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path
                            candidate_run=_named_reference(packet, "candidate_run", run_fields),
                            reproduction_run=_named_reference(packet, "reproduction_run", run_fields),
                            repeatability_evidence=packet.get("repeatability_evidence"),
-                           cost_inputs=_named_reference(packet, "cost_inputs", ("basis_path", "ledger_path", "ledger_sha256")))
+                           cost_inputs=_named_reference(packet, "cost_inputs", ("basis_path", "ledger_path", "ledger_sha256")),
+                           lineage_ledger=_named_reference(packet, "lineage_ledger", ("path", "sha256")))
     require(canonical_json(rebuilt) == canonical_json(packet), "review packet differs from its pinned reports")
 
     earliest = parse_utc(manifest["frozen_at"])
