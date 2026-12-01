@@ -448,6 +448,179 @@
     "verify_anything-0.1.0a8-py3-none-any.whl": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
     "verify_anything-0.1.0a8.tar.gz": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb"
   },
+  "release_download_probe": {
+    "configurations": 16,
+    "outcomes": {
+      "fresh_query": {
+        "verified_wheel": 32
+      },
+      "published": {
+        "verified_wheel": 32
+      }
+    },
+    "pairs": 32,
+    "pairs_by_verified_route": {
+      "both": 32
+    },
+    "pip_failure_digests_seen_by_probe": 0,
+    "pip_failures": [
+      {
+        "configuration": "ubuntu-24.04-3.12",
+        "reported_body_sha256": "d5db22a7727416a93b4d7b45b1d7aa6cacf140987d15e3bb09b22c270b4a41bf",
+        "step": "install_public_wheel"
+      }
+    ],
+    "scope": "attempt-one download probes, distinct from preceding pip installs",
+    "source_reports": [
+      {
+        "configuration": "macos-15-3.11",
+        "host": {
+          "machine": "arm64",
+          "python": "3.11.9",
+          "system": "Darwin"
+        },
+        "report_sha256": "5e9f49607230f0e62a3b737a832965b2533050f5a91f3b56da94a73840ae67fe"
+      },
+      {
+        "configuration": "macos-15-3.12",
+        "host": {
+          "machine": "arm64",
+          "python": "3.12.10",
+          "system": "Darwin"
+        },
+        "report_sha256": "e63fd7dc8aaa589df0ed209653f7d78f373e84f510d6909daf5c154490991899"
+      },
+      {
+        "configuration": "macos-15-3.13",
+        "host": {
+          "machine": "arm64",
+          "python": "3.13.17",
+          "system": "Darwin"
+        },
+        "report_sha256": "b1dccc9bc3f39edb60ce124471983c900a28487085600ead723654d69cc7387a"
+      },
+      {
+        "configuration": "macos-15-3.14",
+        "host": {
+          "machine": "arm64",
+          "python": "3.14.10",
+          "system": "Darwin"
+        },
+        "report_sha256": "15d6ab7490509646d0b59e5cc0f9e0f9a3c635f9e13c30919ea9a5716bb00e7e"
+      },
+      {
+        "configuration": "macos-15-intel-3.11",
+        "host": {
+          "machine": "x86_64",
+          "python": "3.11.9",
+          "system": "Darwin"
+        },
+        "report_sha256": "b4cec43a33931fc190297888a1cd61358ff6c89efb3896e40e8451cea5a9b881"
+      },
+      {
+        "configuration": "macos-15-intel-3.12",
+        "host": {
+          "machine": "x86_64",
+          "python": "3.12.10",
+          "system": "Darwin"
+        },
+        "report_sha256": "7fd6f66586f4be9aa121bba3f91616a0e24b2cf448be0f1d9add53924f97d9d2"
+      },
+      {
+        "configuration": "macos-15-intel-3.13",
+        "host": {
+          "machine": "x86_64",
+          "python": "3.13.15",
+          "system": "Darwin"
+        },
+        "report_sha256": "46782c2c586aa5ff7dac2937f80d1c7ce4a5e1aabecd45691e00e97e70b38949"
+      },
+      {
+        "configuration": "macos-15-intel-3.14",
+        "host": {
+          "machine": "x86_64",
+          "python": "3.14.7",
+          "system": "Darwin"
+        },
+        "report_sha256": "ef12c02553e0b03d4f7561dd22769d8a94899c28d4c6f4ec89068b0e8595d7aa"
+      },
+      {
+        "configuration": "ubuntu-24.04-3.11",
+        "host": {
+          "machine": "x86_64",
+          "python": "3.11.18",
+          "system": "Linux"
+        },
+        "report_sha256": "1267445fd678a6d0c2ce8fa7a8c9c6b1f558f636e2709fe52ed9ac7dcb3feea8"
+      },
+      {
+        "configuration": "ubuntu-24.04-3.12",
+        "host": {
+          "machine": "x86_64",
+          "python": "3.12.16",
+          "system": "Linux"
+        },
+        "report_sha256": "f89838a3a39fb16467a1f6deaacb5911be08f50b6cd200a404bdcfe5b6983dbd"
+      },
+      {
+        "configuration": "ubuntu-24.04-3.13",
+        "host": {
+          "machine": "x86_64",
+          "python": "3.13.18",
+          "system": "Linux"
+        },
+        "report_sha256": "6a6e7addc33751fe3f71e3f2fde503b8ccf4d8fb92bca999d149c216293a11c2"
+      },
+      {
+        "configuration": "ubuntu-24.04-3.14",
+        "host": {
+          "machine": "x86_64",
+          "python": "3.14.10",
+          "system": "Linux"
+        },
+        "report_sha256": "c2822d222c7f6f782bd7e424a9c15bfba0b0b4bd569dc2b3fe614518cce832f3"
+      },
+      {
+        "configuration": "ubuntu-24.04-arm-3.11",
+        "host": {
+          "machine": "aarch64",
+          "python": "3.11.18",
+          "system": "Linux"
+        },
+        "report_sha256": "ea55e27bffba30ed7f409416b168e5e515ffd2f3d96cb038110b9ba7f7e93978"
+      },
+      {
+        "configuration": "ubuntu-24.04-arm-3.12",
+        "host": {
+          "machine": "aarch64",
+          "python": "3.12.16",
+          "system": "Linux"
+        },
+        "report_sha256": "42f15bf72f4b4570870e939d1f880710e3e6d3159a79567f0ba562a2499795c5"
+      },
+      {
+        "configuration": "ubuntu-24.04-arm-3.13",
+        "host": {
+          "machine": "aarch64",
+          "python": "3.13.18",
+          "system": "Linux"
+        },
+        "report_sha256": "547452289354d1714a81059b046bc592c2be267c89d69d80b08d43f8b13e69b6"
+      },
+      {
+        "configuration": "ubuntu-24.04-arm-3.14",
+        "host": {
+          "machine": "aarch64",
+          "python": "3.14.10",
+          "system": "Linux"
+        },
+        "report_sha256": "1486d300bb5ef2ae860d8846b28c289d7969f16ba7162484ad95f439fb33c3a9"
+      }
+    ],
+    "summary_sha256": "8a2c4fb1ef8b4317a639384929d1bc226f648f16e8236a5844f9a882791f33d7",
+    "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+    "workflow_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46659687614"
+  },
   "release_source_revision": "b0e1ba26c8e2064ce141186ad9004df875312048",
   "release_tag": "v0.1.0a8",
   "schema_version": 1,
