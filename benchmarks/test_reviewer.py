@@ -96,23 +96,6 @@ def stage_example(root: Path, *, false_accept=False, classification="synthetic-v
     return cases
 
 
-def stage_handoff_panels(root, wheel):
-    fixtures, mutants, alternatives = handoff_panels()
-    cases = []
-    for fixture in fixtures:
-        family = fixture.contract["family"]
-        cases.append(make_case(
-            root, fixture.id, fixture.expected, b"", family=family, risk=fixture.contract["risk"],
-            declaration=fixture.contract, before=fixture.before, after=fixture.after,
-        ) | {"group": family})
-    make_draft(root, cases, wheel=wheel)
-    manifest_sha = freeze(root, "draft.json", "manifest.json")
-    header = {"schema_version": 1, "manifest_sha256": manifest_sha, "adjudicator": "synthetic-handoff"}
-    write_document(root / "mutation.json", header | {"pairs": mutants})
-    write_document(root / "equivalence.json", header | {"pairs": alternatives})
-    return manifest_sha
-
-
 def run_example(root: Path) -> tuple[str, str]:
     frozen = freeze(root, "draft.json", "manifest.json")
     index = run_cases(root, "manifest.json", frozen, "evidence", "receipts.json")

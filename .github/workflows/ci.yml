@@ -230,38 +230,15 @@ jobs:
           "$baseline/bin/python" -m benchmarks.demo_handoff sign "$handoff"
           printf '%s  %s\n' "$BASELINE_WHEEL_SHA" "$wheel" > "$handoff/wheel-pin.txt"
           cp "$baseline_dist/$wheel" "$handoff/"
-      - name: Freeze and run the synthetic reviewer suite
+      - name: Package the scored synthetic reviewer handoff
         shell: bash
         run: |
           set -euo pipefail
-          review="$RUNNER_TEMP/reviewer-reproduction"
           reports="$RUNNER_TEMP/benchmark-reports"
-          dist="$RUNNER_TEMP/benchmark-dist"
-          verifier="$RUNNER_TEMP/signing-env/bin/python"
-          mkdir -m 700 "$review"
-          "$verifier" - "$review" "$dist" <<'PY'
-          from pathlib import Path
-          from shutil import copyfile
-          import sys
-
-          from benchmarks.test_reviewer import stage_handoff_panels
-          from verify_anything.common import sha256
-
-          review, dist = map(Path, sys.argv[1:])
-          wheel, = dist.glob("*.whl")
-          copyfile(wheel, review / wheel.name)
-          wheel_sha = sha256(wheel.read_bytes())
-          print(stage_handoff_panels(review, {"path": wheel.name, "sha256": wheel_sha}))
-          PY
-          manifest_sha=$(shasum -a 256 < "$review/manifest.json" | cut -d ' ' -f 1)
-          mutation_sha=$(shasum -a 256 < "$review/mutation.json" | cut -d ' ' -f 1)
-          equivalence_sha=$(shasum -a 256 < "$review/equivalence.json" | cut -d ' ' -f 1)
-          "$verifier" -m benchmarks.reviewer --root "$review" run \
-            --manifest manifest.json --manifest-sha256 "$manifest_sha" \
-            --mutation-plan mutation.json --mutation-plan-sha256 "$mutation_sha" \
-            --equivalence-plan equivalence.json --equivalence-plan-sha256 "$equivalence_sha" \
-            --evidence primary-evidence --index primary.json
+          review="$reports/reviewer-handoff"
+          test -s "$review/primary-score.json"
           tar -czf "$reports/reviewer-reproduction.tar.gz" -C "$review" .
+          mv "$review" "$RUNNER_TEMP/reviewer-reproduction"
           (
             cd "$reports"
             shasum -a 256 reviewer-reproduction.tar.gz > reviewer-reproduction.sha256

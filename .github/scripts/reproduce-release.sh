@@ -13,7 +13,11 @@ source_path=$3
 source_sha=$4
 results_path=$5
 python_cmd=${VA_RELEASE_PYTHON:-python3}
-python_cmd=$(command -v "$python_cmd")
+if ! python_cmd=$(command -v "$python_cmd") ||
+    ! "$python_cmd" -I -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+    printf 'Python 3.11 or newer is required. Set VA_RELEASE_PYTHON to a supported Python executable.\n' >&2
+    exit 2
+fi
 case "$python_cmd" in
     /*) ;;
     *) python_cmd="$PWD/$python_cmd" ;;
@@ -79,6 +83,10 @@ fi
     --out "$results/onboarding-report.json" "$@" || status=1
 if [ -f benchmarks/demo_handoff.py ]; then
     "$python" -m benchmarks.demo_handoff produce "$results/demo-handoff" || status=1
+fi
+if [ -f benchmarks/reviewer_handoff.py ]; then
+    "$python" -m benchmarks.reviewer_handoff --wheel "$wheel" --wheel-sha256 "$wheel_sha" \
+        --out "$results/reviewer-handoff" || status=1
 fi
 printf 'Wrote benchmark reports to %s\n' "$results"
 exit "$status"
