@@ -27,6 +27,17 @@ with open("pyproject.toml", "rb") as project:
 PY
 ```
 
+## Qualify an exact candidate wheel
+
+Record the green push run for the chosen source commit and the wheel hash in its verified distribution artifact. Run the candidate install matrix before publication.
+
+```sh
+gh workflow run candidate-consumer.yml --ref main \
+  -f ci_run="$ci_run" -f commit="$commit" -f version="$version" -f wheel_sha="$wheel_sha"
+```
+
+The workflow checks the selected CI run, source commit, and wheel digest. It installs those same wheel bytes in fresh environments on Linux and macOS, on ARM and Intel, with Python 3.11 through 3.14. Each job checks the standard replay commands and the single-command demo replay introduced in `0.1.0a9`. The retained receipts record the candidate and harness commits. After publication, use the separate public-release workflow to test delivery from the public download route. [Candidate workflow](workflows/candidate-consumer.yml) · [Public download workflow](workflows/release-consumer.yml)
+
 ## Publish a GitHub alpha to PyPI
 
 Create a public GitHub prerelease for the exact `main` commit that passed the release CI run. Attach the tested wheel, source distribution, and `SHA256SUMS` from that run. Keep the source commit, release tag, and CI run ID together in the release record.

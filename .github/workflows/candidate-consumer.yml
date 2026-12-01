@@ -1,0 +1,121 @@
+name: Verify exact alpha candidate on supported platforms
+
+on:
+  workflow_dispatch:
+    inputs:
+      ci_run:
+        description: Successful push run ID from Verify Anything CI
+        required: true
+        type: string
+      commit:
+        description: Full source commit SHA of the verified build
+        required: true
+        type: string
+      version:
+        description: Candidate alpha version with automatic demo replay
+        required: true
+        type: string
+      wheel_sha:
+        description: Approved SHA-256 of the candidate wheel
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  pin:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify the candidate run and wheel
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN: ${{ inputs.ci_run }}
+          COMMIT: ${{ inputs.commit }}
+          VERSION: ${{ inputs.version }}
+          WHEEL_SHA: ${{ inputs.wheel_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$CI_RUN" =~ ^[0-9]+$ && "$COMMIT" =~ ^[0-9a-f]{40}$ && "$WHEEL_SHA" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+a[0-9]+$ ]]
+          gh run view "$CI_RUN" --repo "$GITHUB_REPOSITORY" --json workflowName,status,conclusion,headSha,headBranch,event \
+            | jq -e --arg commit "$COMMIT" '.workflowName == "Verify Anything CI" and .headSha == $commit
+                and .status == "completed" and .conclusion == "success" and .headBranch == "main" and .event == "push"'
+          wheel="verify_anything-$VERSION-py3-none-any.whl"
+          mkdir dist approved
+          gh run download "$CI_RUN" --repo "$GITHUB_REPOSITORY" \
+            --name "verify-anything-distributions-$COMMIT" --dir dist
+          line=$(printf '%s  %s' "$WHEEL_SHA" "$wheel")
+          grep -Fx -- "$line" dist/SHA256SUMS
+          (cd dist && printf '%s\n' "$line" | sha256sum -c -)
+          cp "dist/$wheel" approved/
+      - name: Transfer the approved wheel
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: approved-candidate-wheel
+          path: approved/*.whl
+          if-no-files-found: error
+          retention-days: 30
+
+  install:
+    name: Candidate on ${{ matrix.os }} with Python ${{ matrix.python }}
+    needs: pin
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: approved-candidate-wheel
+          path: ${{ runner.temp }}/approved
+      - name: Install and replay from a clean environment
+        env:
+          CI_RUN: ${{ inputs.ci_run }}
+          COMMIT: ${{ inputs.commit }}
+          VERSION: ${{ inputs.version }}
+          WHEEL_SHA: ${{ inputs.wheel_sha }}
+          RUNNER_LABEL: ${{ matrix.os }}
+          PYTHON_MINOR: ${{ matrix.python }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$RUNNER_LABEL" in
+            ubuntu-24.04) system=Linux; machine=x86_64 ;;
+            ubuntu-24.04-arm) system=Linux; machine=aarch64 ;;
+            macos-15) system=Darwin; machine=arm64 ;;
+            macos-15-intel) system=Darwin; machine=x86_64 ;;
+            *) exit 2 ;;
+          esac
+          report="$RUNNER_TEMP/install-replay.json"
+          jq -n --arg commit "$COMMIT" --arg ci "$CI_RUN" --arg sha "$WHEEL_SHA" --arg harness "$GITHUB_SHA" \
+            '{source_commit: $commit, source_ci_run: $ci, wheel_sha256: $sha, harness_commit: $harness}' \
+            > "$RUNNER_TEMP/candidate-identity.json"
+          python -m benchmarks.onboarding --wheel "$RUNNER_TEMP/approved/verify_anything-$VERSION-py3-none-any.whl" \
+            --wheel-sha256 "$WHEEL_SHA" --version "$VERSION" --runs 1 --replay-demo --demo-with-replay --out "$report"
+          jq -e --arg sha "$WHEEL_SHA" --arg system "$system" --arg machine "$machine" --arg python "$PYTHON_MINOR." \
+            '.passed and .core_wheel.sha256 == $sha and .host.system == $system and .host.machine == $machine
+             and (.host.benchmark_python | startswith($python)) and .by_step.verify_demo_with_replay.samples == 1' "$report"
+      - name: Retain the candidate install receipt
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-install-${{ matrix.os }}-${{ matrix.python }}
+          path: |
+            ${{ runner.temp }}/install-replay.json
+            ${{ runner.temp }}/candidate-identity.json
+          if-no-files-found: error
+          retention-days: 30
