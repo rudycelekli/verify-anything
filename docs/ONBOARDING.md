@@ -85,6 +85,8 @@ Record the architecture of the Python interpreter the participant will use. Befo
 
 With the pinned wheel installed, save the exact instructions to be shown to participants and the observer procedure in `protocol.md`. For alpha 8, copy the protocol matching the delivery route. Supply the local wheel before timing a `supplied-wheel` session. For another release pin, adapt the instructions before freezing. Freeze before any attempt and log the returned plan hash in the observer's study record. The freeze command validates the wheel and roster, pins the protocol bytes, and records the UTC freeze time in a new plan. [Public-download protocol](FIRST_USE_PROTOCOL.md) · [Supplied-wheel protocol](OFFLINE_FIRST_USE_PROTOCOL.md)
 
+If the participant commands change after freezing, preserve the original plan and protocol. Freeze the updated commands under a separate study ID and log which plan will be used for new enrollment. Keep observations tied to the plan participants actually followed.
+
 ```sh
 plan_sha=$(python -m benchmarks.onboarding_study --root "$study_root" \
   --freeze-draft draft.json --protocol protocol.md --out plan.json)

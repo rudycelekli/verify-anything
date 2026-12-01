@@ -169,7 +169,7 @@ def _check_offline_install(directory, environment, document, wheel, offline_whee
 
 
 def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_proof=None, check_retry=False,
-             offline_wheel=None, supplied_wheel=False):
+             offline_wheel=None, supplied_wheel=False, check_module_isolation=False):
     if study_wheel is not None and not study_protocol:
         raise ValueError("a study wheel requires the participant protocol")
     if study_proof is not None and study_wheel is None:
@@ -207,7 +207,11 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
             study_pin = prepare(observer, wheel, study_wheel, document, supplied_wheel=supplied_wheel)
         started_at = datetime.now(timezone.utc).isoformat()
         study_started = perf_counter_ns()
-        run_environment = _with_shadowed_module(directory, environment) if check_retry else environment
+        if check_retry or check_module_isolation:
+            run_environment = _with_shadowed_module(directory, environment)
+            captured["shadowed_module_ignored"] = True
+        else:
+            run_environment = environment
         output, install_ms = _run(install_command, directory, run_environment)
         accepted = _accepted_demo(output)
         manual_run_id = "RUN_ID" in replay_command
@@ -220,7 +224,6 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
         source_url = (directory / wheel.name).as_uri() if supplied_wheel else None
         _check_installed_wheel(directory, environment, wheel, ".venv", source_url=source_url)
         if check_retry:
-            captured["shadowed_module_ignored"] = True
             captured["transient_install_retry"] = _check_transient_install_retry(
                 directory / "transient-install-failure", environment, wheel, install_command, replay_command,
             )
@@ -235,10 +238,10 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
             replay_report = (directory / "replay.json").read_bytes()
             if replay_report != output:
                 raise ValueError("captured replay differs from the displayed result")
-            captured = {
+            captured.update({
                 "install_report_sha256": sha256(install_report.read_bytes()).hexdigest(),
                 "replay_output_sha256": sha256(replay_report).hexdigest(),
-            }
+            })
             if study_wheel is not None:
                 captured["handoff"] = exercise_intake(observer, study_pin, directory,
                                                       started_at=started_at, finished_at=finished_at,
@@ -269,6 +272,7 @@ def main():
     parser.add_argument("--study-proof", type=Path, help="new directory for reproducible synthetic scoring inputs")
     parser.add_argument("--supplied-wheel-study", action="store_true", help="rehearse an offline participant protocol")
     parser.add_argument("--check-retry", action="store_true", help="exercise recovery from a failed wheel download")
+    parser.add_argument("--check-module-isolation", action="store_true", help="exercise commands with a shadow module on PYTHONPATH")
     parser.add_argument("--offline-wheel", type=Path, help="check the documented offline fallback using this exact wheel")
     parser.add_argument("--repository", required=True)
     parser.add_argument("--version", required=True)
@@ -280,7 +284,7 @@ def main():
         report = exercise(document.read_bytes(), GitHubWheel(args.repository, args.version, args.wheel_sha256),
                           study_protocol=args.study_protocol is not None, study_wheel=args.study_wheel,
                           study_proof=args.study_proof, check_retry=args.check_retry, offline_wheel=args.offline_wheel,
-                          supplied_wheel=args.supplied_wheel_study)
+                          supplied_wheel=args.supplied_wheel_study, check_module_isolation=args.check_module_isolation)
         with args.out.open("xb") as handle:
             handle.write(canonical(report) + b"\n")
     except subprocess.CalledProcessError as error:

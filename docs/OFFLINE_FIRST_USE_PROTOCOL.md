@@ -15,13 +15,13 @@ verify_anything_sha=fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173
   "$verify_anything_python" -m venv .venv &&
   (printf '%s --hash=sha256:%s\n' "$verify_anything_wheel" "$verify_anything_sha" |
     .venv/bin/python -m pip --isolated --disable-pip-version-check install --no-index --no-deps --require-hashes --report install.json -r /dev/stdin) &&
-  .venv/bin/verify-anything demo --evidence-dir demo-evidence
+  .venv/bin/python -I -m verify_anything demo --evidence-dir demo-evidence
 ```
 
 Find the `ACCEPTED` case in the output and replace `RUN_ID` with its `run_id`. Show the replay result to your observer.
 
 ```sh
-.venv/bin/verify-anything replay RUN_ID --evidence-dir demo-evidence > replay.json &&
+.venv/bin/python -I -m verify_anything replay RUN_ID --evidence-dir demo-evidence > replay.json &&
   cat replay.json
 ```
 

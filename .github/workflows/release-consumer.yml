@@ -133,12 +133,12 @@ jobs:
             --no-index --no-deps "$wheel"
           "$observer/bin/python" -m benchmarks.public_quick_start --study-protocol docs/FIRST_USE_PROTOCOL.md \
             --repository "$GITHUB_REPOSITORY" --version "${RELEASE_TAG#v}" --wheel-sha256 "$WHEEL_SHA" \
-            --study-wheel "$wheel" \
+            --study-wheel "$wheel" --check-module-isolation \
             --study-proof "$RUNNER_TEMP/release-results/participant-handoff-proof" \
             --out "$RUNNER_TEMP/release-results/participant-protocol.json"
           "$observer/bin/python" -m benchmarks.public_quick_start --study-protocol docs/OFFLINE_FIRST_USE_PROTOCOL.md \
             --repository "$GITHUB_REPOSITORY" --version "${RELEASE_TAG#v}" --wheel-sha256 "$WHEEL_SHA" \
-            --study-wheel "$wheel" --supplied-wheel-study \
+            --study-wheel "$wheel" --supplied-wheel-study --check-module-isolation \
             --study-proof "$RUNNER_TEMP/release-results/supplied-wheel-handoff-proof" \
             --out "$RUNNER_TEMP/release-results/supplied-wheel-protocol.json"
       - name: Compare the two alpha 8 quick starts
@@ -308,7 +308,7 @@ jobs:
             ' "$linux/readme-quick-start.json" "$macos/readme-quick-start.json" >/dev/null
             jq -se --arg sha "$WHEEL_SHA" '
               length == 2 and all(.[]; .passed and .existing_environment_preserved and .wheel.sha256 == $sha and
-                .scope == "automated-participant-protocol" and .manual_run_id_required == true and
+                .scope == "automated-participant-protocol" and .manual_run_id_required == true and .shadowed_module_ignored == true and
                 (.install_report_sha256 | test("^[0-9a-f]{64}$")) and
                 (.replay_output_sha256 | test("^[0-9a-f]{64}$")) and
                 .handoff.install_report_sha256 == .install_report_sha256 and
@@ -322,7 +322,7 @@ jobs:
             ' "$linux/participant-protocol.json" "$macos/participant-protocol.json" >/dev/null
             jq -se --arg sha "$WHEEL_SHA" '
               length == 2 and all(.[]; .passed and .existing_environment_preserved and .wheel.sha256 == $sha and
-                .scope == "automated-supplied-wheel-protocol" and
+                .scope == "automated-supplied-wheel-protocol" and .shadowed_module_ignored == true and
                 .handoff.completion_outcome == "success" and .handoff.targets_met == false and
                 .handoff.wrong_wheel_rejected and .handoff.wrong_route_rejected and .handoff.retry_hashes_match) and
               (.[0].protocol_sha256 == .[1].protocol_sha256) and

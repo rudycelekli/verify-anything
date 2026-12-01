@@ -12,13 +12,13 @@ verify_anything_python="${VERIFY_ANYTHING_PYTHON:-python3}"
   mkdir .venv &&
   "$verify_anything_python" -m venv .venv &&
   .venv/bin/python -m pip install --report install.json 'https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify_anything-0.1.0a8-py3-none-any.whl#sha256=fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24' &&
-  .venv/bin/verify-anything demo --evidence-dir demo-evidence
+  .venv/bin/python -I -m verify_anything demo --evidence-dir demo-evidence
 ```
 
 Find the case with verdict `ACCEPTED` in the demo output. Replace `RUN_ID` below with that case's `run_id`, then run the command. Show the replay result to your observer.
 
 ```sh
-.venv/bin/verify-anything replay RUN_ID --evidence-dir demo-evidence > replay.json &&
+.venv/bin/python -I -m verify_anything replay RUN_ID --evidence-dir demo-evidence > replay.json &&
   cat replay.json
 ```
 
