@@ -99,6 +99,22 @@ python -m benchmarks.reviewer_repeatability --root "$review_root" \
 
 The runner observes each case ten times and replays all 300 receipts. It records the exact wheel, environment, execution and evidence identities, durations, and verdicts. Keep the report and evidence store together for independent inspection. The report counts stable verdicts and verdicts that match the reviewer label separately. The command exits 0 when all 30 cases are stable, 1 when a completed panel misses the repeatability target, and 2 when intake or replay fails. Synthetic validation can use a smaller panel. Repeat executions measure stability on the selected panel and contribute zero additional independent cases to the accuracy analysis.
 
+### Measure routine verification cost
+
+For the cost portion of V-07, select the routine cases before running the evaluation and separately log the cost plan hash. The private plan contains `schema_version` 1, `manifest_sha256`, the routine `case_ids`, one three-letter `currency` code, and `accounting_basis_sha256`. The accounting document records the meter, the task and verification boundaries, and how the same unit rates apply to both. Include verification work through durable evidence, including verifier setup and external resource costs covered by the selected accounting basis. Measure verification wall time separately from cost.
+
+The completed ledger contains `schema_version` 1, `plan_sha256`, and an `observations` array. Each row supplies `id`, `evidence_sha256` from the receipt index, `task_cost_micros`, `verification_cost_micros` in millionths of the selected currency, and total `verification_elapsed_ns`. Keep costs and latencies for failed or inconclusive verification attempts. Freeze the ledger and log its hash before scoring.
+
+```sh
+python -m benchmarks.reviewer_cost --root "$review_root" \
+  --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+  --index receipts.json --index-sha256 "$index_sha" --evidence evidence \
+  --plan cost-plan.json --plan-sha256 "$cost_plan_sha" --basis accounting.md \
+  --ledger costs.json --ledger-sha256 "$cost_ledger_sha" --out cost-report.json
+```
+
+The report compares total verification cost with total task cost on the same cases. It also reports how many cases exceeded 20% individually and the p95 total verification latency. The 20% target is not evaluable if a routine case is missing or has zero measured task cost. The scorer replays the linked receipts and checks that total verifier latency covers the recorded core execution. The reviewer still verifies the meter, task costs, and accounting scope. The separate p95 core orchestration profile uses 100 local checks. [Benchmark methods](BENCHMARK.md)
+
 ## Compare independent baselines
 
 Before comparisons run, prepare `methods.json` with exactly three keys: `task_tests`, `independent_reference`, and `model_judge`. Each value contains `implementation_sha256` and `protocol_sha256`. Pin the source, executable or model identity and the instructions that control its inputs, execution settings, and decisions. Log the plan's returned hash before giving the authorized operators their inputs.

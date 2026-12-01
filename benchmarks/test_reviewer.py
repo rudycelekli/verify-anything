@@ -14,6 +14,7 @@ from benchmarks.corpus import generate_cases
 from benchmarks.operator_packet import seal_report, stage_packet, verify_packet
 from benchmarks.protected_comparison import BASELINES, compare, prepare_plan
 from benchmarks.reviewer import run_cases, score
+from benchmarks.reviewer_cost import score_cost
 from benchmarks.reviewer_manifest import freeze, load_frozen, private_root, write_document
 from benchmarks.reviewer_repeatability import repeat
 from benchmarks.run import write_tree
@@ -90,6 +91,40 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_routine_cost_target_requires_complete_receipt_bound_measurements(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            manifest_sha, index_sha = run_example(root)
+            index = read_json((root / "receipts.json").read_bytes())["cases"]
+            basis = b"Synthetic cost accounting and end-to-end timer."
+            (root / "basis.md").write_bytes(basis)
+            plan_sha = write_document(root / "cost-plan.json", {
+                "schema_version": 1, "currency": "USD", "accounting_basis_sha256": sha256(basis),
+                "manifest_sha256": manifest_sha, "case_ids": ["positive", "negative"],
+            })
+            full = {"schema_version": 1, "plan_sha256": plan_sha,
+                    "observations": [row | {"task_cost_micros": 500, "verification_cost_micros": 100,
+                                            "verification_elapsed_ns": 1_000_000_000} for row in index[:2]]}
+            options = dict(manifest_path="manifest.json", manifest_sha=manifest_sha, index_path="receipts.json",
+                           index_sha=index_sha, evidence_path="evidence", plan_path="cost-plan.json",
+                           plan_sha=plan_sha, basis_path="basis.md")
+
+            def assess(name, ledger):
+                path = f"{name}.ledger.json"
+                pin = write_document(root / path, ledger)
+                output = f"{name}.json"
+                return score_cost(root, ledger_path=path, ledger_sha=pin, output=output, **options)[1]
+
+            self.assertEqual(assess("full", full), "PASS")
+            self.assertEqual(assess("partial", full | {"observations": full["observations"][:1]}), "NOT_EVALUABLE")
+            report = read_json((root / "partial.json").read_bytes())
+            self.assertEqual((report["routine_cases"], report["metered_cases"]), (2, 1))
+            self.assertEqual(report["verification_latency_p95_ns"], 1_000_000_000)
+            bad = full["observations"][0] | {"evidence_sha256": "0" * 64}
+            with self.assertRaisesRegex(VerifyAnythingError, "different verifier evidence"):
+                assess("bad", full | {"observations": [bad]})
+
     def test_mutant_panel_keeps_abstention_in_denominator_and_rejects_invalid_pairs(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)
