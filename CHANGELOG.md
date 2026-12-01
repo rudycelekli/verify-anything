@@ -3,6 +3,7 @@
 ## 0.1.0a9
 
 - Compare a proposed contract with the original decision using the same saved evidence snapshots.
+- Preview a contract change across multiple saved runs, with verdict transitions and unavailable runs listed separately.
 - Added `demo --evidence-dir DIRECTORY --replay` to save and check replay of all three demo verdicts in one command.
 - Report common evidence storage failures, including occupied paths, permission errors, and full or read-only filesystems.
 - Report contract numbers outside the supported numeric range as invalid contract input through the CLI and SDK.

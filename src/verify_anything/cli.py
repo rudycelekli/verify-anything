@@ -64,6 +64,8 @@ def _parser() -> argparse.ArgumentParser:
     replay = commands.add_parser("replay", help="Re-run checks against stored state snapshots.")
     compare = commands.add_parser("compare-contract", help="Evaluate a proposed contract against saved snapshots.")
     compare.add_argument("--contract", type=Path, required=True)
+    compare.add_argument("--evidence-dir", type=Path, required=True)
+    compare.add_argument("run_ids", nargs="+", type=_run_id, metavar="RUN_ID")
     revoke = commands.add_parser("revoke", help="Append an operator revocation for a stored run.")
     revoke.add_argument("--reason", required=True)
     attest = commands.add_parser("attest", help="Sign the exact identity of a replayed evidence run.")
@@ -75,7 +77,7 @@ def _parser() -> argparse.ArgumentParser:
     export_portable.add_argument("--attestation", type=Path, required=True)
     export_portable.add_argument("--public-key", type=Path, required=True)
     export_portable.add_argument("--output", type=Path, required=True)
-    for command in (inspect, replay, compare, revoke, attest, replay_attested, export_portable):
+    for command in (inspect, replay, revoke, attest, replay_attested, export_portable):
         command.add_argument("--evidence-dir", type=Path, required=True)
         command.add_argument("run_id", type=_run_id)
 
@@ -214,17 +216,25 @@ def main(argv: list[str] | None = None) -> int:
         return _EXIT_CODES[result.verdict]
 
     if args.command == "compare-contract":
+        if len(set(args.run_ids)) != len(args.run_ids):
+            parser.error("compare-contract requires distinct run IDs")
         try:
             proposed = Contract.load(args.contract)
             proposed.validate()
         except (VerifyAnythingError, OSError) as error:
             return _error("INVALID_CONTRACT", error)
         try:
-            comparison = EvidenceStore(args.evidence_dir).compare_contract(args.run_id, proposed)
+            store = EvidenceStore(args.evidence_dir)
+            if len(args.run_ids) == 1:
+                comparison = store.compare_contract(args.run_ids[0], proposed)
+                verdict = comparison["proposed"]["verdict"]
+            else:
+                comparison = store.compare_contracts(args.run_ids, proposed)
+                verdict = comparison["verdict"]
         except (VerifyAnythingError, OSError) as error:
             return _error("CONTRACT_COMPARISON_UNAVAILABLE", error, inconclusive=True)
         _emit(comparison)
-        return _EXIT_CODES[comparison["proposed"]["verdict"]]
+        return _EXIT_CODES[verdict]
 
     try:
         contract = Contract.load(args.contract)

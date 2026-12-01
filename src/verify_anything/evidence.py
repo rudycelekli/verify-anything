@@ -13,7 +13,7 @@ from uuid import uuid4
 from .checks import CheckStatus
 from .common import VerifyAnythingError, canonical_json, digest, fields, read_json, relative_path, sha256, token
 from .contract import Contract, snapshot_limits
-from .engine import CheckResult, Result, _replay, _snapshot_policy, _verdict
+from .engine import CheckResult, Result, Verdict, _replay, _snapshot_policy, _verdict
 from .snapshot import Entry, Snapshot
 
 _MAX_MANIFEST = 33_554_432
@@ -398,22 +398,51 @@ class EvidenceStore:
             raise VerifyAnythingError("expected an evidence run ID and a proposed Contract")
         try:
             with _directory(self.path, missing=_MISSING_STORE) as root:
-                if self._revocation_from(root, run_id) is not None:
-                    raise VerifyAnythingError("evidence run has been revoked")
-                original = _replay_loaded(self._load_from(root, run_id), run_id, checkers)
-                if original.before is None or original.after is None:
-                    raise VerifyAnythingError("contract comparison requires both saved snapshots")
-                old = original.contract.to_dict()
-                new = proposed.to_dict()
-                old_limits, new_limits = snapshot_limits(old), snapshot_limits(new)
-                if any(old_limits[name] != new_limits[name] for name in ("max_files", "max_file_bytes", "max_total_bytes")):
-                    raise VerifyAnythingError("contract comparison requires the same observation limits")
-                comparison = _replay(proposed, original.before, original.after, checkers, run_id)
-                if self._revocation_from(root, run_id) is not None:
-                    raise VerifyAnythingError("evidence run has been revoked")
+                return self._compare_contract_from(root, run_id, proposed, checkers)
         except OSError as exc:
             raise VerifyAnythingError("evidence or its revocation policy is unreadable") from exc
+
+    def _compare_contract_from(self, root, run_id, proposed, checkers):
+        self._require_unrevoked(root, run_id)
+        original = _replay_loaded(self._load_from(root, run_id), run_id, checkers)
+        if original.before is None or original.after is None:
+            raise VerifyAnythingError("contract comparison requires both saved snapshots")
+        old = original.contract.to_dict()
+        new = proposed.to_dict()
+        old_limits, new_limits = snapshot_limits(old), snapshot_limits(new)
+        if any(old_limits[name] != new_limits[name] for name in ("max_files", "max_file_bytes", "max_total_bytes")):
+            raise VerifyAnythingError("contract comparison requires the same observation limits")
+        comparison = _replay(proposed, original.before, original.after, checkers, run_id)
+        self._require_unrevoked(root, run_id)
         return _contract_comparison(run_id, original, comparison, old, new)
+
+    def _require_unrevoked(self, root, run_id):
+        if self._revocation_from(root, run_id) is not None:
+            raise VerifyAnythingError("evidence run has been revoked")
+
+    def compare_contracts(self, run_ids, proposed: Contract, *, checkers=None) -> dict:
+        """Compare one proposed contract against distinct receipts and retain per-run failures."""
+        if isinstance(run_ids, str) or not isinstance(proposed, Contract):
+            raise VerifyAnythingError("expected evidence run IDs and a proposed Contract")
+        identifiers = tuple(run_ids)
+        if not identifiers or not all(digest(run_id) for run_id in identifiers) or len(set(identifiers)) != len(identifiers):
+            raise VerifyAnythingError("expected one or more distinct evidence run IDs")
+        proposed.validate(checkers=checkers)
+        rows = {}
+        with _directory(self.path, missing=_MISSING_STORE) as root:
+            for run_id in identifiers:
+                try:
+                    rows[run_id] = self._compare_contract_from(root, run_id, proposed, checkers)
+                except (VerifyAnythingError, OSError) as error:
+                    rows[run_id] = _comparison_error(run_id, error)
+            for run_id, row in rows.items():
+                if "error" in row:
+                    continue
+                try:
+                    self._require_unrevoked(root, run_id)
+                except (VerifyAnythingError, OSError) as error:
+                    rows[run_id] = _comparison_error(run_id, error)
+        return _comparison_batch(proposed, list(rows.values()))
 
     def revoke(self, run_id: str, reason: str) -> dict:
         """Append one terminal revocation to the local trust ledger."""
@@ -516,3 +545,28 @@ def _contract_comparison(run_id, original, proposed, old, new):
         ),
         "check_changes": changes,
     }
+
+
+def _comparison_error(run_id, error):
+    message = str(error) if isinstance(error, VerifyAnythingError) else "evidence or its revocation policy is unreadable"
+    return {"source_run_id": run_id, "error": {"code": "CONTRACT_COMPARISON_UNAVAILABLE", "message": message}}
+
+
+def _comparison_batch(proposed, rows):
+    verdicts = tuple(verdict.value for verdict in Verdict)
+    transitions = {original: dict.fromkeys(verdicts, 0) for original in verdicts}
+    unavailable = 0
+    for row in rows:
+        if "error" in row:
+            unavailable += 1
+        else:
+            transitions[row["original"]["verdict"]][row["proposed"]["verdict"]] += 1
+    if any(counts["REJECTED"] for counts in transitions.values()):
+        verdict = "REJECTED"
+    elif unavailable or any(counts["INCONCLUSIVE"] for counts in transitions.values()):
+        verdict = "INCONCLUSIVE"
+    else:
+        verdict = "ACCEPTED"
+    return {"schema_version": 1, "proposed_contract_sha256": proposed.sha256, "verdict": verdict,
+            "runs_requested": len(rows), "runs_compared": len(rows) - unavailable, "runs_unavailable": unavailable,
+            "transitions": transitions, "comparisons": rows}

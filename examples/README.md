@@ -33,6 +33,14 @@ verify-anything compare-contract RUN_ID --contract proposal.json --evidence-dir 
 
 The comparison shows the original and proposed verdicts, both contract hashes, the shared snapshot hashes, and changed check definitions and outcomes. It first verifies the original receipt and requires both snapshots and the same observation limits. The original evidence remains available for replay. A revoked run cannot be used. The command returns the proposed verdict's exit code and writes its comparison to stdout. The SDK exposes the same operation as `EvidenceStore.compare_contract(run_id, proposed_contract)`.
 
+Pass multiple distinct run IDs to preview the same proposal across saved outcomes.
+
+```sh
+verify-anything compare-contract RUN_ID_1 RUN_ID_2 --contract proposal.json --evidence-dir ./evidence
+```
+
+The batch lists all requested runs in input order and counts each original-to-proposed verdict transition. A missing, incomplete, or revoked receipt appears as unavailable and stays in the requested count. Exit 0 means every run was compared and accepted under the proposal. Any proposed rejection returns 1. Unavailable or inconclusive results return 2 if there was no rejection. Use `EvidenceStore.compare_contracts(run_ids, proposed_contract)` for the same report in Python.
+
 Run `python examples/external_checker.py` to register a third-party checker through the SDK. The adapter checks a UTF-8 notice heading through the read-only snapshot interface. It emits a reason code and leaves input bytes in the snapshot. Use trusted application code to register adapters.
 
 ## Experimental MCP

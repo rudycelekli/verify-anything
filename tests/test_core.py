@@ -591,6 +591,52 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(VerifyAnythingError, "requires both saved snapshots"):
             self.store.compare_contract(run_id, self.contract)
 
+    def test_batch_contract_comparison_preserves_every_requested_run(self):
+        first = self.store.write(self.result)
+        (self.after / "out").write_text("new marker")
+        second = self.store.write(verify(self.contract, before=self.before, after=self.after))
+        proposal = document(declaration("text_contains", {"path": "out", "text": "new marker"}))
+        candidate = Contract.from_dict(proposal)
+        missing = "1" * 64
+        manifest_paths = [self.store.path / run / "manifest.json" for run in (first, second)]
+        saved = [path.read_bytes() for path in manifest_paths]
+        ids = [second, missing, first]
+        expected = self.store.compare_contracts(ids, candidate)
+        self.assertEqual(expected["runs_requested"], 3)
+        self.assertEqual(expected["runs_compared"], 2)
+        self.assertEqual(expected["runs_unavailable"], 1)
+        self.assertEqual(expected["transitions"]["ACCEPTED"], {"ACCEPTED": 1, "INCONCLUSIVE": 0, "REJECTED": 1})
+        self.assertEqual([row["source_run_id"] for row in expected["comparisons"]], ids)
+        self.assertIn("not found", expected["comparisons"][1]["error"]["message"])
+        self.assertEqual(expected["verdict"], "REJECTED")
+        self.assertEqual(self.store.compare_contracts([second, missing], candidate)["verdict"], "INCONCLUSIVE")
+        with self.assertRaisesRegex(VerifyAnythingError, "distinct evidence run IDs"):
+            self.store.compare_contracts([first, first], candidate)
+        contract = self.root / "proposal.json"
+        contract.write_text(json.dumps(proposal))
+        invocation = [sys.executable, "-m", "verify_anything", "compare-contract", "--contract", str(contract),
+                      "--evidence-dir", str(self.store.path)]
+        actual = subprocess.run([*invocation, *ids], capture_output=True, check=False, timeout=10)
+        self.assertEqual(actual.returncode, 1, actual.stderr)
+        self.assertEqual(json.loads(actual.stdout), expected)
+        duplicated = subprocess.run([*invocation, first, first], capture_output=True, check=False, timeout=10)
+        self.assertEqual(duplicated.returncode, 3, duplicated.stderr)
+        self.assertEqual([path.read_bytes() for path in manifest_paths], saved)
+
+        original_compare = self.store._compare_contract_from
+
+        def revoke_during_batch(root, run_id, proposed, checkers):
+            row = original_compare(root, run_id, proposed, checkers)
+            if run_id == second:
+                self.store.revoke(first, "withdrew during the batch")
+            return row
+
+        with patch.object(self.store, "_compare_contract_from", side_effect=revoke_during_batch):
+            withdrawn = self.store.compare_contracts([first, second], candidate)
+        self.assertEqual(withdrawn["verdict"], "INCONCLUSIVE")
+        self.assertEqual(withdrawn["runs_compared"], 1)
+        self.assertIn("revoked", withdrawn["comparisons"][0]["error"]["message"])
+
     def test_complete_replay_and_version_mismatch(self):
         run_id = self.store.write(self.result)
         original = self.store.read(run_id)["result"]
