@@ -1,0 +1,109 @@
+{
+  "harness_revision": "4de8886ca6dc6040d670b0b4ed2068719fd82af0",
+  "hosts": {
+    "Darwin": {
+      "archive_sha256": "341d9ec83c5edb6d08e8a44b914d02d770f82e7cc18639f0fc3188c923953774",
+      "artifact_id": 15520675488,
+      "routes": {
+        "public-download": {
+          "late_withdrawal_rejected": true,
+          "protocol_sha256": "48076ea094aed0c45e3b62ed078eb5d069f82fb6056434eacdedd542b677a226",
+          "report_sha256": "3c2a22b02f13ff084c994edc387cef7fb1ff76ad78c59dd0fcf52e1e27cf18ea",
+          "score_sha256": "b7e8793efd6f1d6500d85ca67e48d4b4beb58b010816932229334260e8accdea",
+          "synthetic_completion": "success"
+        },
+        "supplied-wheel": {
+          "late_withdrawal_rejected": true,
+          "protocol_sha256": "ee56e72fe03c19d0f03a89ff8136bce7aced252b0f65d846902c6b9155b580e8",
+          "report_sha256": "d4f4f214fddad0735b563ece3a65256962924789a072e1dd27ab13c06b2aa71e",
+          "score_sha256": "52f76932e380a2dbc1c615e614817f1605b6df9b4cd83be3adae22c541fcee26",
+          "synthetic_completion": "success"
+        }
+      }
+    },
+    "Linux": {
+      "archive_sha256": "8b41e4fae69404643679aa77980b34e40c3ff62052064a2df6c110e6c2578c21",
+      "artifact_id": 15518662091,
+      "routes": {
+        "public-download": {
+          "late_withdrawal_rejected": true,
+          "protocol_sha256": "48076ea094aed0c45e3b62ed078eb5d069f82fb6056434eacdedd542b677a226",
+          "report_sha256": "86b953f5c6bf78bf0401177517ea81f704b18e0d9bc9c2d2a4fd54aaa7b41c46",
+          "score_sha256": "cd7fb8cedd18e74c460bf100204abc4146e9a4f796ca663be92d43482e99ea29",
+          "synthetic_completion": "success"
+        },
+        "supplied-wheel": {
+          "late_withdrawal_rejected": true,
+          "protocol_sha256": "ee56e72fe03c19d0f03a89ff8136bce7aced252b0f65d846902c6b9155b580e8",
+          "report_sha256": "3416f0b6c125273a494345a48717ee9d5fa84cd2634210c790a268dc38f9464d",
+          "score_sha256": "bad3ec12a0c116b4181b7f46d8334154ea9f2cd74e9091533fc70290f875c87e",
+          "synthetic_completion": "success"
+        }
+      }
+    }
+  },
+  "independent_onboarding_measured": false,
+  "jobs_passed": 19,
+  "local_follow_up": {
+    "canonical_verified": 4,
+    "fresh_query_verified": 4,
+    "pairs": 4,
+    "report_sha256": "25a6067b69969be89b0ccba5053b7c20ad433d1e2c04d1115e0c12e7f7177c7f"
+  },
+  "public_install_matrix": {
+    "configuration_count": 16,
+    "first_attempt_failures": [
+      {
+        "artifact_id": 15519631500,
+        "configuration": "macos-15-3.11",
+        "observed_sha256": "1b99a2055a273294891eec3ea088ddcd4058d0cd494c12154a5aa772b64f441f",
+        "reported_bytes": 429,
+        "step": "install_public_wheel"
+      },
+      {
+        "artifact_id": 15519073260,
+        "configuration": "macos-15-3.12",
+        "observed_sha256": "0d39a6ada10e8081a0a4a16e8d4ee73c2f77746332961be89554a4f8e0ec0571",
+        "reported_bytes": 431,
+        "step": "install_public_wheel"
+      },
+      {
+        "artifact_id": 15518996825,
+        "configuration": "ubuntu-24.04-3.14",
+        "observed_sha256": "443f323506639c61d526ed6fa7b5785e0dd1559563b81101b3b3ea2831927908",
+        "reported_bytes": 430,
+        "step": "install_public_wheel"
+      },
+      {
+        "artifact_id": 15518808547,
+        "configuration": "macos-15-intel-3.14",
+        "observed_sha256": "96c876e82074a0a5af127266e151f1bb4e81661c80686da51307f68d9e1d6aec",
+        "reported_bytes": 431,
+        "step": "install_public_wheel"
+      },
+      {
+        "artifact_id": 15518788443,
+        "configuration": "ubuntu-24.04-3.12",
+        "observed_sha256": "7449f6b676ddbec61bbfffd90830246144c0adaf6f2364f367b631a9fbb8b038",
+        "reported_bytes": 430,
+        "step": "install_public_wheel"
+      },
+      {
+        "artifact_id": 15518573789,
+        "configuration": "macos-15-intel-3.13",
+        "observed_sha256": "3a146940e5a4bce59ee1c851bbf8a7f90b720270ef19384094e025440ff3ee19",
+        "reported_bytes": 431,
+        "step": "install_public_wheel"
+      }
+    ],
+    "first_attempt_passed": 10,
+    "latest_attempt_passed": 16,
+    "summary_artifact_id": 15519012265,
+    "summary_sha256": "6f41ffbcd850d573b87d9c3575e75ec34b8484d1bd15ef165eb88859fa384dcf"
+  },
+  "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46707495884",
+  "schema_version": 1,
+  "scope": "Synthetic handoff withdrawal checks against the published GitHub alpha.",
+  "source_sha256": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb",
+  "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+}

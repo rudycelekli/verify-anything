@@ -72,10 +72,12 @@ Use `mode=verify-candidate` to check the CI distributions before creating the Gi
 
 ```sh
 gh workflow run pypi-publish.yml --repo rudycelekli/verify-anything --ref main \
-  -f tag=v0.1.0a9 -f ci_run=46696260683 -f qualification_run=46697918886 -f mode=verify-candidate
+  -f tag=v0.1.0a9 -f ci_run=46704097844 -f qualification_run=46704907440 -f mode=verify-candidate
 ```
 
-The hosted checks accepted the matching alpha 9 audit, rejected it against a different successful build, and matched the published alpha 8 GitHub files to their verified build. All three checks skipped the PyPI jobs. [Preflight runs and artifact hashes](../docs/release-evidence/pypi-preflight-9873f7c.json)
+The current alpha 9 preflight matched the distribution hashes and full compatibility audit for build `5826c7c`. Its PyPI upload and public-install jobs were skipped. [Exact candidate and preflight evidence](../docs/release-evidence/0.1.0a9-5826c7c-late-withdrawal.json)
+
+Earlier hosted checks accepted the matching alpha 9 audit, rejected it against a different successful build, and matched the published alpha 8 GitHub files to their verified build. All three checks skipped the PyPI jobs. [Preflight runs and artifact hashes](../docs/release-evidence/pypi-preflight-9873f7c.json)
 
 For the first PyPI upload, a maintainer with a verified PyPI account must register a pending GitHub Trusted Publisher. Use project `verify-anything`, repository owner `rudycelekli`, repository `verify-anything`, workflow `pypi-publish.yml`, and environment `pypi`. The GitHub environment restricts deployments to `main`. [PyPI publisher settings](https://pypi.org/manage/account/publishing/) · [PyPI first upload documentation](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
 

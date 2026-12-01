@@ -55,6 +55,8 @@ The direct-install summary retains each configuration's initial result and every
 
 Reprocessing two retained alpha 8 runs showed **11/16** and **12/16** first-attempt passes. All nine failures rejected a wheel hash mismatch. Both runs reached **16/16** after retrying the failed configurations with the original pin. These are hosted observations for two runs. [Retained run summaries](release-evidence/0.1.0a8.json)
 
+A later run passed **10/16** first attempts. Pip rejected six mismatched downloads that it reported as 429–431 bytes. Retrying just those configurations with the original pin brought the matrix to **16/16**. A local follow-up verified four canonical requests and four fresh-query requests, leaving the failure cause unresolved. [Run and failed download receipts](release-evidence/0.1.0a8-handoff-withdrawal-4de8886.json)
+
 Set `probe_downloads` to compare the canonical wheel URL with a fresh query string after each smoke attempt. The probe alternates request order and checks both response bodies against the same wheel hash. It records status, size, media type, digest, and timing in `release-download-probe.json`. It keeps signed redirect URLs and response bodies out of the report. Probe results are separate from install outcomes and participant trials.
 
 With `probe_downloads` enabled, the smoke attempt also records redacted metadata from pip's own request in `install-replay.json`. The trace includes allowlisted response hosts, HTTP statuses, reported content lengths, and pip's expected and observed SHA-256 values when verification fails. Signed URLs, request paths, response bodies, and pip's verbose output are omitted. These instrumented timings include logging overhead.

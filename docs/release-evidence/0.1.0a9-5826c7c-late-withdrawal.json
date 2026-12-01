@@ -48,6 +48,19 @@
       "withdrawal_detected": true
     }
   },
+  "publishing_preflight": {
+    "archive_sha256": "7eeabdb2bc4548821056d586145844e01746b11f9b3780abc32dbf0850f1fa69",
+    "artifact_id": 15518417152,
+    "candidate_compatibility_summary_sha256": "a0d5b6f913adf7519f83dec4d99f4b32df06095493eaa19dfb143649cec8e87f",
+    "distributions": {
+      "verify_anything-0.1.0a9-py3-none-any.whl": "91d38efad1a48225c37b80d7594f8a1667f2476664563c63e6254b1117724b26",
+      "verify_anything-0.1.0a9.tar.gz": "36a65a3edbc36222ed53022da47497b0608ecda73366bf827b3a7de60758bd01"
+    },
+    "harness_revision": "4de8886ca6dc6040d670b0b4ed2068719fd82af0",
+    "public_install_job": "skipped",
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46707538691",
+    "upload_job": "skipped"
+  },
   "schema_version": 1,
   "scope": "Synthetic validation of late evidence withdrawal in one unpublished candidate.",
   "source_revision": "5826c7cdfb60b3afbe3d2f2b84f96e38bc788aa3",
