@@ -992,6 +992,7 @@ class ReviewerKitTests(unittest.TestCase):
             with self.assertRaisesRegex(VerifyAnythingError, "protocol differs"):
                 seal("model_judge", raw, "unsealed.json")
             self.assertFalse((work / "unsealed.json").exists())
+            (work / "protocol.txt").write_bytes(protocol)
             options = dict(manifest=manifest, manifest_sha=manifest_sha, plan_path="plan.json", plan_sha=plan_sha,
                            candidate_path="review.json", candidate_sha=candidate["report_sha256"], output="paired.json")
             wrong = write_document(root / "wrong.json", {**envelope, "protocol_sha256": "0" * 64})
@@ -1002,7 +1003,7 @@ class ReviewerKitTests(unittest.TestCase):
                 compare(root, **options, baselines=baselines[:-1] + [("missing.json", missing)])
             paired_pin = compare(root, **options, baselines=baselines)
             report = read_json((root / "paired.json").read_bytes())
-            self.assertEqual(report["schema_version"], 3)
+            self.assertEqual(report["schema_version"], 4)
             self.assertEqual(report["case_count"], 3)
             self.assertEqual(report["paired"]["independent_reference"]["both_match_expected"], 3)
             self.assertEqual(report["paired"]["task_tests"]["verify_anything_only_matches_expected"], 2)
@@ -1041,11 +1042,42 @@ class ReviewerKitTests(unittest.TestCase):
             missing_denominator = report["by_family"]["software"]["methods"]["task_tests"]["rates"]["false_acceptance"]
             self.assertEqual(missing_denominator, {"events": 0, "observations": 0, "rate": None})
 
+            partial_observations = []
+            for row in attempts:
+                entry = {key: value for key, value in row.items() if key != "error_kind"}
+                verdict = {"not-run": "ERROR", "timeout": "REJECTED"}.get(row.get("error_kind"), "ACCEPTED")
+                partial_observations.append(entry | {"verdict": verdict})
+            write_document(work / "partial-attempts.json", partial_observations)
+            partial_pin = seal("model_judge", "partial-attempts.json", "partial-baseline.json")
+            compare(root, **(options | {"output": "partial-comparison.json"}),
+                    baselines=baselines[:-1] + [("operator/partial-baseline.json", partial_pin)])
+            partial_report = read_json((root / "partial-comparison.json").read_bytes())
+            paired = partial_report["paired"]["model_judge"]
+            contributions = paired["paired_metric_contributions"]
+            self.assertEqual(contributions["conclusive_coverage"], {
+                "both_returned": {"observations": 1, "verify_anything_events": 1, "baseline_events": 1,
+                                  "contribution_to_all_case_delta": 0.0},
+                "missing_verdict": {"observations": 1, "verify_anything_events": 1, "baseline_events": 0,
+                                    "contribution_to_all_case_delta": 0.5},
+            })
+            self.assertEqual(contributions["false_rejection"]["both_returned"]["contribution_to_all_case_delta"], -1.0)
+            self.assertEqual(contributions["false_rejection"]["missing_verdict"]["contribution_to_all_case_delta"], 0.0)
+            for scope in (partial_report, *partial_report["by_family"].values(), *partial_report["by_risk"].values()):
+                for comparison in scope["paired"].values():
+                    for metric, delta in comparison["rate_delta_verify_anything_minus_baseline"].items():
+                        parts = [part["contribution_to_all_case_delta"]
+                                 for part in comparison["paired_metric_contributions"][metric].values()]
+                        if delta is None:
+                            self.assertEqual(parts, [None, None])
+                        else:
+                            self.assertAlmostEqual(sum(parts), delta)
+
             old_pin = compare(root, **(options | {"output": "paired-v1.json"}), baselines=baselines, schema_version=1)
             old = read_json((root / "paired-v1.json").read_bytes())
             self.assertEqual(old["methods"], report["methods"])
             self.assertEqual(old["paired"], {
-                method: {key: value for key, value in result.items() if key not in ("answer_states", "both_returned")}
+                method: {key: value for key, value in result.items()
+                         if key not in ("answer_states", "both_returned", "paired_metric_contributions")}
                 for method, result in report["paired"].items()
             })
             self.assertNotIn("by_family", old)
@@ -1054,10 +1086,16 @@ class ReviewerKitTests(unittest.TestCase):
             middle = read_json((root / "paired-v2.json").read_bytes())
             self.assertEqual(middle["paired"], old["paired"])
             self.assertEqual(middle["by_family"].keys(), report["by_family"].keys())
+            third_pin = compare(root, **(options | {"output": "paired-v3.json"}), baselines=baselines, schema_version=3)
+            third = read_json((root / "paired-v3.json").read_bytes())
+            self.assertEqual(third["paired"], {
+                method: {key: value for key, value in result.items() if key != "paired_metric_contributions"}
+                for method, result in report["paired"].items()
+            })
             packet_inputs = {"manifest_path": "manifest.json", "manifest_sha": manifest_sha,
                              "plans": [("comparison", "plan.json", plan_sha)], "baselines": baselines}
             for version, path, pin in ((1, "paired-v1.json", old_pin), (2, "paired-v2.json", middle_pin),
-                                       (3, "paired.json", paired_pin)):
+                                       (3, "paired-v3.json", third_pin), (4, "paired.json", paired_pin)):
                 packet_path = f"review-packet-{version}.json"
                 packet_pin, _ = assemble(root, **packet_inputs, output=packet_path, reports=[
                     ("candidate", "review.json", candidate["report_sha256"]), ("comparison", path, pin),

@@ -11,7 +11,7 @@ from verify_anything.common import digest, fields, read_json, sha256
 
 from .reviewer import BOOTSTRAP_REPLICATES, METHOD
 from .reviewer_manifest import load_frozen, private_path, private_root, read_bytes, require, write_document
-from .run import canonical, paired_comparison, summary, timings
+from .run import canonical, confusion_for, paired_comparison, probabilities, rate, summary, timings
 
 
 BASELINES = ("task_tests", "independent_reference", "model_judge")
@@ -19,7 +19,7 @@ VERDICTS = ("ACCEPTED", "REJECTED", "INCONCLUSIVE", "ERROR")
 METHOD_PINS = ("implementation_sha256", "protocol_sha256")
 ERROR_KINDS = ("timeout", "execution-failed", "invalid-output", "unavailable", "not-run", "interrupted")
 UNTIMED_ERRORS = ("not-run", "interrupted")
-COMPARISON_REPORT_SCHEMAS = (1, 2, 3)
+COMPARISON_REPORT_SCHEMAS = (1, 2, 3, 4)
 ANSWER_STATES = ("correct", "incorrect", "no_verdict")
 
 
@@ -148,7 +148,27 @@ def _answer_state(row, method):
     return "correct" if verdict == row["expected"] else "incorrect"
 
 
-def _paired_report(rows, baseline, *, execution_breakdown):
+def _metric_contributions(partitions, baseline):
+    counts = {
+        name: (probabilities(confusion_for(rows, "verify_anything")), probabilities(confusion_for(rows, baseline)))
+        for name, rows in partitions.items()
+    }
+    contributions = {}
+    for metric in counts["both_returned"][0]:
+        total = sum(candidate[metric][1] for candidate, _ in counts.values())
+        slices = {}
+        for name, (candidate, other) in counts.items():
+            events, observations = candidate[metric]
+            baseline_events, _ = other[metric]
+            slices[name] = {
+                "observations": observations, "verify_anything_events": events, "baseline_events": baseline_events,
+                "contribution_to_all_case_delta": rate(events - baseline_events, total),
+            }
+        contributions[metric] = slices
+    return contributions
+
+
+def _paired_report(rows, baseline, *, schema_version):
     matched = [
         row for row in rows
         if row["methods"]["verify_anything"]["verdict"] == row["methods"][baseline]["verdict"] == row["expected"]
@@ -159,15 +179,22 @@ def _paired_report(rows, baseline, *, execution_breakdown):
             for method in ("verify_anything", baseline)
         },
     }
-    if execution_breakdown:
+    if schema_version >= 3:
         states = Counter((_answer_state(row, "verify_anything"), _answer_state(row, baseline)) for row in rows)
-        jointly_returned = [row for row in rows if all(
-            row["methods"][method]["verdict"] != "ERROR" for method in ("verify_anything", baseline)
-        )]
+        jointly_returned, missing_verdict = [], []
+        for row in rows:
+            if all(row["methods"][method]["verdict"] != "ERROR" for method in ("verify_anything", baseline)):
+                jointly_returned.append(row)
+            else:
+                missing_verdict.append(row)
         report["answer_states"] = {
             candidate: {other: states[candidate, other] for other in ANSWER_STATES} for candidate in ANSWER_STATES
         }
         report["both_returned"] = {"case_count": len(jointly_returned), **paired_comparison(jointly_returned, baseline)}
+        if schema_version >= 4:
+            report["paired_metric_contributions"] = _metric_contributions(
+                {"both_returned": jointly_returned, "missing_verdict": missing_verdict}, baseline,
+            )
     return report
 
 
@@ -175,7 +202,7 @@ def _summaries(rows, *, schema_version):
     return {
         "case_count": len(rows),
         "methods": {name: _method_report(rows, name) for name in ("verify_anything", *BASELINES)},
-        "paired": {name: _paired_report(rows, name, execution_breakdown=schema_version >= 3) for name in BASELINES},
+        "paired": {name: _paired_report(rows, name, schema_version=schema_version) for name in BASELINES},
     }
 
 
