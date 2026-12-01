@@ -1,0 +1,63 @@
+{
+  "archive_build_revision": "1016698b83e1f158d191eb72b96f69228c63ad19",
+  "independent_onboarding_measured": false,
+  "local_modified_archive_rejected_before_output": true,
+  "platforms": {
+    "macos-15": {
+      "artifact_id": 15533559644,
+      "report": {
+        "accepted_replay": true,
+        "archive_sha256": "30aa427067ff3e3c7918803e822330d000bb08ce3b2708c4e2eb9ea504043501",
+        "changed_wheel_rejected": true,
+        "elapsed_ms": 4090.359042,
+        "existing_environment_preserved": true,
+        "host": {
+          "machine": "arm64",
+          "python": "3.12.10",
+          "system": "Darwin"
+        },
+        "independent_onboarding_measured": false,
+        "public_archive_matches_rebuild": true,
+        "schema_version": 1,
+        "source_readme_sha256": "73ddfdd98e04479ef79c11c1164ab4a56db5ac57650076be36e93cc0b72804a3",
+        "wheel": {
+          "filename": "verify_anything-0.1.0a8-py3-none-any.whl",
+          "sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+          "url": "https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify_anything-0.1.0a8-py3-none-any.whl"
+        }
+      },
+      "report_sha256": "418dca87fba73208e6ecebf0649d7c699f7c94cc0bc5acccc8ce31e561a77c28"
+    },
+    "ubuntu-24.04": {
+      "artifact_id": 15536250306,
+      "report": {
+        "accepted_replay": true,
+        "archive_sha256": "30aa427067ff3e3c7918803e822330d000bb08ce3b2708c4e2eb9ea504043501",
+        "changed_wheel_rejected": true,
+        "elapsed_ms": 3068.449936,
+        "existing_environment_preserved": true,
+        "host": {
+          "machine": "x86_64",
+          "python": "3.12.16",
+          "system": "Linux"
+        },
+        "independent_onboarding_measured": false,
+        "public_archive_matches_rebuild": true,
+        "schema_version": 1,
+        "source_readme_sha256": "73ddfdd98e04479ef79c11c1164ab4a56db5ac57650076be36e93cc0b72804a3",
+        "wheel": {
+          "filename": "verify_anything-0.1.0a8-py3-none-any.whl",
+          "sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+          "url": "https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify_anything-0.1.0a8-py3-none-any.whl"
+        }
+      },
+      "report_sha256": "24ab990ebaa363ed55f844a0c0a8e1b03bc7caa16d097829983bdd44dc5495c4"
+    }
+  },
+  "public_download_url": "https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify-anything-0.1.0a8-offline-demo.zip",
+  "published_archive_sha256": "30aa427067ff3e3c7918803e822330d000bb08ce3b2708c4e2eb9ea504043501",
+  "published_wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+  "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46734916006",
+  "schema_version": 1,
+  "source_revision": "20f587ca51a758fb45654bb7359c02fd1df438c1"
+}
