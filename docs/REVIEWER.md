@@ -72,6 +72,8 @@ Freeze validates the contracts using built-in types; pins the exact original con
 
 New manifests record `reviewer_kit_sha256`, a digest of the names and exact contents of the top-level benchmark Python sources, excluding test modules. Use the reviewer's approved source checkout or source archive on every environment. The kit checks the source fingerprint when it loads the manifest, and packet replay reports the same fingerprint. Older manifests still support descriptive replay. Protected acceptance requires a source pin established at freeze. The reviewer verifies the source and wheel origins before approving them.
 
+With the same alpha 9 candidate wheel and kit fingerprint, hosted Linux and macOS each reproduced 39 synthetic cases and replayed the corresponding packet. Both refused a run from a copy of the kit with one changed Python file before it created an evidence directory or receipt index. A local run of the pinned source archive and wheel independently reproduced the technical result under the maintainer's control. [Exact artifacts and hosted control results](release-evidence/0.1.0a9-reviewer-kit-28e2f26.json)
+
 ## Run and score
 
 Operate from the repository root with the approved wheel installed. The source-checkout option `PYTHONPATH=src` is available for unpinned synthetic validation. All command paths other than the private root are relative to that root. The manifest and evidence remain separate from candidate trees. Output files use exclusive creation.

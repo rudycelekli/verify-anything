@@ -1,0 +1,40 @@
+{
+  "classification": "synthetic-validation",
+  "hosted_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46726350574",
+  "independent_operator_verified": false,
+  "local_artifact_reproduction": {
+    "manifest_sha256": "a9b930df86d3a31f517ec2cd5e9dc94695dfacf493f816a92bc16a85faa29694",
+    "scored_cases": 39
+  },
+  "platforms": {
+    "macos-15": {
+      "artifact_id": 15530331956,
+      "control_sha256": "e8ca555227a7bfba1f89f81fd2a270c6e089d8a6738efeb225abadd7cebf20bb",
+      "manifest_sha256": "c31d00fcff8a2a648ac08f004119208bd48bed79c8ef8d1094052fd7270b6645",
+      "matched_source_reproduced": true,
+      "modified_source_refused_before_evidence": true,
+      "packet_status_sha256": "7fdcef66a45fe92254fdb232dfd191a88d7b2553883e9f93331138162111347c",
+      "reproduction_sha256": "e59ddfa052f20b852744fec0c6099612e02e72d339eb92a91c9cf2efdf4b9541",
+      "reviewer_kit_sha256": "446a5c4ae25767ae7699c1b9a243a7c73315dc0663ef323b8bcbeee013e0d0b9",
+      "scored_cases": 39,
+      "wheel_sha256": "e9189beb6ed8dcf41ac689ee632a2a7f2d14f088f412581dfcf5a3c61d94d764"
+    },
+    "ubuntu-24.04": {
+      "artifact_id": 15531036392,
+      "control_sha256": "ffbd6420ce076b2c9cc3511f5b3172db5b25e2a5057d4376d4d822fdec69e397",
+      "manifest_sha256": "3e261713b8206bc6b71d8a74062892f9315b4589f0e7e675606774cf0b8465c8",
+      "matched_source_reproduced": true,
+      "modified_source_refused_before_evidence": true,
+      "packet_status_sha256": "fc283aaa27bf243be076574a25b4a92981cb7d81a68ead6cdc4aa8268a860ae4",
+      "reproduction_sha256": "dbc96983f9babbf8de985faf6d847e57995406f05817023f5069d9562309a41b",
+      "reviewer_kit_sha256": "446a5c4ae25767ae7699c1b9a243a7c73315dc0663ef323b8bcbeee013e0d0b9",
+      "scored_cases": 39,
+      "wheel_sha256": "e9189beb6ed8dcf41ac689ee632a2a7f2d14f088f412581dfcf5a3c61d94d764"
+    }
+  },
+  "reviewer_kit_sha256": "446a5c4ae25767ae7699c1b9a243a7c73315dc0663ef323b8bcbeee013e0d0b9",
+  "schema_version": 1,
+  "source_revision": "28e2f268372cdf92d5b9bbb801bd77ae440822bd",
+  "source_sha256": "fb8becc73dc6e02cff3c387048756e36cdd5416c1e982522ccecb604907965f9",
+  "wheel_sha256": "e9189beb6ed8dcf41ac689ee632a2a7f2d14f088f412581dfcf5a3c61d94d764"
+}
