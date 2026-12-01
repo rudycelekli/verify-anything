@@ -115,8 +115,9 @@ def _check_signature(root, accepted_case):
     run_id = accepted_case["run_id"]
     if trust["run_id"] != run_id:
         raise ValueError("signed handoff refers to a different accepted run")
-    args = ("replay-portable", run_id, "--bundle", signed.resolve() / "run.va.zip", "--offline", "--public-key")
-    observed = _cli(root, *args, signed.resolve() / "signer.pem")
+    args = ("replay-portable", run_id, "--bundle", signed.resolve() / "run.va.zip")
+    trusted = (*args, "--public-key", signed.resolve() / "signer.pem")
+    observed = _cli(root, *trusted, "--offline")
     expected = {"algorithm": "Ed25519", **trust, "revocation_policy": "unchecked"}
     if (observed["authentication"] != expected or observed["verdict"] != "ACCEPTED"
             or [check for check in observed["checks"] if check["mandatory"]] != accepted_case["mandatory_checks"]):
@@ -126,12 +127,36 @@ def _check_signature(root, accepted_case):
         wrong.write_bytes(_signing_key().public_key().public_bytes(
             serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo,
         ))
-        denied = _cli(root, *args, wrong, expected_exit=2)
+        denied = _cli(root, *args, "--offline", "--public-key", wrong, expected_exit=2)
         if (denied.get("verdict") != "INCONCLUSIVE"
                 or denied["error"]["code"] != "PORTABLE_EVIDENCE_UNAVAILABLE"
                 or "public-key digest differs" not in denied["error"]["message"]):
             raise ValueError("portable replay did not reject the wrong signer fingerprint")
-    return expected | {"verdict": observed["verdict"], "wrong_signer_exit_code": 2}
+
+    with TemporaryDirectory(prefix="verify-demo-receiver-policy-") as directory:
+        policy = Path(directory)
+        # Give the receiving operator a separate store for the one policy decision.
+        copytree(root / "evidence" / run_id, policy / run_id)
+        checked_args = (*trusted, "--revocation-store", policy)
+        checked = _cli(root, *checked_args)
+        if (checked["authentication"] != expected | {"revocation_policy": "selected_local_store"}
+                or checked["verdict"] != observed["verdict"] or checked["checks"] != observed["checks"]):
+            raise ValueError("portable replay did not report the selected receiver policy")
+        _cli(root, "revoke", run_id, "--evidence-dir", policy, "--reason", "synthetic receiver policy update")
+        blocked = _cli(root, *checked_args, expected_exit=2)
+        if (blocked.get("verdict") != "INCONCLUSIVE"
+                or blocked["error"]["code"] != "PORTABLE_EVIDENCE_UNAVAILABLE"
+                or "revoked" not in blocked["error"]["message"]):
+            raise ValueError("the receiver's revocation did not block signed replay")
+        unchecked = _cli(root, *trusted, "--offline")
+        if unchecked["authentication"] != expected or unchecked["verdict"] != "ACCEPTED":
+            raise ValueError("offline replay must continue to report the policy as unchecked")
+    return expected | {
+        "verdict": observed["verdict"], "wrong_signer_exit_code": 2,
+        "receiver_policy": {"mode": "selected_local_store", "before_revocation": checked["verdict"],
+                            "after_revocation": blocked["verdict"], "revoked_exit_code": 2,
+                            "offline_after_revocation": unchecked["authentication"]["revocation_policy"]},
+    }
 
 
 def replay(root, expected_source, *, require_revocation=False, require_signature=False):
