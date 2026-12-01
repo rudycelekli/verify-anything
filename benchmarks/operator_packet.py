@@ -101,17 +101,18 @@ def _sealed(destination, plan_sha, method, pins, cases, rows):
 
 def seal_report(packet, work, *, plan_sha, method, implementation, protocol, observations, output):
     destination = _report_destination(packet, work, output)
-    plan, cases = _checked_packet(packet, plan_sha)
-    pins, _, _ = _pinned_method(work, plan, method, implementation, protocol)
     raw = read_json(read_bytes(private_path(work, observations)))
     require(type(raw) is list, "baseline observations must be a list")
     rows = {}
     for row in raw:
         fields(row, ("id", "verdict", "elapsed_ns"), ("error_kind",))
         identifier = row["id"]
-        require(type(identifier) is str and identifier in cases and identifier not in rows,
+        require(type(identifier) is str and identifier not in rows,
                 "unknown or repeated baseline case")
         rows[identifier] = _observation(row)
+    plan, cases = _checked_packet(packet, plan_sha)
+    pins, _, _ = _pinned_method(work, plan, method, implementation, protocol)
+    require(rows.keys() <= cases.keys(), "unknown or repeated baseline case")
     return _sealed(destination, plan_sha, method, pins, cases, rows)
 
 

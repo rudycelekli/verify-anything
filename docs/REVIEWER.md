@@ -218,7 +218,7 @@ python -m benchmarks.operator_packet run --packet "$operator_packet" --plan-sha2
   --protocol protocol.json --out task-tests.json
 ```
 
-Each process gets a fresh working directory and a minimal environment. Run trusted scripts with the operator's usual filesystem and network permissions. Use `seal` for methods measured in a separately controlled environment.
+Each process gets a fresh working directory and a minimal environment. Run trusted scripts with the operator's usual filesystem and network permissions. Use `seal` for methods measured in a separately controlled environment. The sealer reads the observations first, then verifies the blinded packet, implementation, and protocol before writing the report. If the packet has changed, restore it from its approved copy and confirm the original observations came from that packet before sealing again.
 
 Pass `--checkpoint-dir progress` to save one attempt state per case in the private work root. To resume an incomplete run on the same host and interpreter, repeat the command with the same checkpoint directory, method, plan, and protocol. Keep the interpreter environment and its dependencies fixed throughout the run. The runner reuses completed attempts and executes cases it has yet to start. A case marked started without a completed record stays in the report as `ERROR` with `error_kind: interrupted` and no measured runtime. Keep the directory private alongside the sealed report.
 

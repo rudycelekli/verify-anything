@@ -963,6 +963,21 @@ class ReviewerKitTests(unittest.TestCase):
             envelope = read_json((work / filename).read_bytes())
             self.assertEqual([row["input_sha256"] for row in envelope["observations"]],
                              [row["input_sha256"] for row in plan["cases"]])
+            from benchmarks.operator_packet import _observation
+
+            staged = root / "packet/cases" / plan["cases"][0]["id"] / "after"
+
+            def change_packet_during_intake(row):
+                result = _observation(row)
+                (staged / "late-file.txt").write_bytes(b"synthetic change during baseline intake")
+                return result
+
+            with patch("benchmarks.operator_packet._observation", side_effect=change_packet_during_intake):
+                with self.assertRaisesRegex(VerifyAnythingError, "after differs"):
+                    seal("model_judge", raw, "drifted-baseline.json")
+            self.assertFalse((work / "drifted-baseline.json").exists())
+            (staged / "late-file.txt").unlink()
+            self.assertEqual(seal("model_judge", raw, "recovered-baseline.json"), baselines[-1][1])
             write_document(work / "missing-attempt.json", attempts[:-1])
             with self.assertRaisesRegex(VerifyAnythingError, "omits cases"):
                 seal("model_judge", "missing-attempt.json", "unsealed.json")
