@@ -115,6 +115,8 @@ The rollback check installs the pinned public wheel over the candidate in the sa
 
 Current source archives also run and score the 39-case synthetic reviewer panel through the same offline reproduction command. Look in `reviewer-handoff/primary-score.json` for the scored verdicts, wheel digest, mutation and equivalence plan digests, and the receipt index digest. The same directory retains both plans, the frozen inputs, and the receipts. The GitHub workflow transfers that directory to the other operating system and checks for 39 matching verdicts, 3 detected mutations, and 30 accepted alternatives across three domains. Historical archives without the panel benchmark still run their original suites. [Hosted handoff example](https://github.com/rudycelekli/verify-anything/actions/runs/46629908236)
 
+Each receiver also assembles a synthetic packet from the sender's score and the receiver's reproduction report. CI requires both assessments to pass and the packet to remain incomplete. A control copy with one case removed must fail intake even with a new report hash. The handoff artifact retains `reviewer-handoff-packet.json` and the rejection diagnostic.
+
 ## Reproduce the run
 
 From the repository root with Python 3.11 or newer and the package installed:

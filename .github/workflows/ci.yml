@@ -346,6 +346,35 @@ jobs:
             .operator_independence_verified == false
           ' "$review/reproduction.json" >/dev/null
           cp "$review/reproduction.json" "$RUNNER_TEMP/reviewer-reproduction-report.json"
+          candidate_score_sha=$(shasum -a 256 < "$review/primary-score.json" | cut -d ' ' -f 1)
+          reproduction_report_sha=$(shasum -a 256 < "$review/reproduction.json" | cut -d ' ' -f 1)
+          packet_args=(--root "$review" --manifest manifest.json --manifest-sha256 "$manifest_sha"
+                       --report candidate primary-score.json "$candidate_score_sha")
+          packet_status=0
+          packet_sha=$("$consumer/bin/python" -m benchmarks.reviewer_packet "${packet_args[@]}" \
+            --report reproduction reproduction.json "$reproduction_report_sha" \
+            --out handoff-packet.json) || packet_status=$?
+          test "$packet_status" -eq 1
+          test "$packet_sha" = "$(shasum -a 256 < "$review/handoff-packet.json" | cut -d ' ' -f 1)"
+          jq -e --arg wheel "$wheel_sha" --arg manifest "$manifest_sha" \
+            --arg candidate "$candidate_score_sha" --arg reproduction "$reproduction_report_sha" '
+            .wheel_sha256 == $wheel and .manifest_sha256 == $manifest and .classification == "synthetic-validation" and
+            .reports.candidate == {path: "primary-score.json", sha256: $candidate, status: "PASS"} and
+            .reports.reproduction == {path: "reproduction.json", sha256: $reproduction, status: "PASS"} and
+            .review_packet_complete == false and .release_qualified == false and .unresolved_reports == {} and
+            .missing_reports == ["lineage", "comparison", "repeatability", "cost"]
+          ' "$review/handoff-packet.json" >/dev/null
+          cp "$review/handoff-packet.json" "$RUNNER_TEMP/reviewer-handoff-packet.json"
+          jq '.observations |= .[1:]' "$review/reproduction.json" > "$review/reproduction-missing-case.json"
+          omitted_sha=$(shasum -a 256 < "$review/reproduction-missing-case.json" | cut -d ' ' -f 1)
+          omitted_status=0
+          "$consumer/bin/python" -m benchmarks.reviewer_packet "${packet_args[@]}" \
+            --report reproduction reproduction-missing-case.json "$omitted_sha" \
+            --out rejected-packet.json 2>"$RUNNER_TEMP/reviewer-handoff-negative-check.txt" || omitted_status=$?
+          test "$omitted_status" -eq 2
+          test ! -e "$review/rejected-packet.json"
+          grep -Fx 'reviewer packet: reproduction observations do not cover the frozen suite' \
+            "$RUNNER_TEMP/reviewer-handoff-negative-check.txt"
           "$consumer/bin/python" -m benchmarks.reviewer --root "$review" score \
             --manifest manifest.json --manifest-sha256 "$manifest_sha" \
             "${panels[@]}" --evidence reproduced-evidence \
@@ -387,6 +416,8 @@ jobs:
             ${{ runner.temp }}/upgrade-handoff-report.json
             ${{ runner.temp }}/rollback-handoff-report.json
             ${{ runner.temp }}/reviewer-reproduction-report.json
+            ${{ runner.temp }}/reviewer-handoff-packet.json
+            ${{ runner.temp }}/reviewer-handoff-negative-check.txt
             ${{ runner.temp }}/reviewer-panel-report.json
             ${{ runner.temp }}/replay-requirements.txt
           if-no-files-found: error
