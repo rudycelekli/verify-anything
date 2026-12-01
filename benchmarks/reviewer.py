@@ -330,17 +330,13 @@ def _thresholds_report(manifest: dict, matrix: dict, rows: list[dict]) -> dict:
     return gates
 
 
-def score(
-    root: Path, manifest_path: str, manifest_sha: str, evidence_path: str,
-    index_path: str, index_sha: str, report_path: str, *, mutation_plan=None, mutation_plan_sha=None,
-    equivalence_plan=None, equivalence_plan_sha=None,
+def build_score(
+    root: Path, *, manifest: dict, manifest_sha: str, evidence_path: str, index_path: str, index_sha: str,
+    mutation_plan=None, mutation_plan_sha=None, equivalence_plan=None, equivalence_plan_sha=None, scored_at=None,
 ) -> dict:
-    manifest = load_frozen(root, manifest_path, manifest_sha)
     panels, pins = _load_panels(root, manifest, manifest_sha, (mutation_plan, mutation_plan_sha),
                                 (equivalence_plan, equivalence_plan_sha))
     index, _ = _load_index(root, index_path, index_sha, manifest_sha, manifest, panel_pins=pins)
-    output = private_path(root, report_path)
-    require(not output.exists(), "review report must use a new file")
     store = EvidenceStore(private_path(root, evidence_path))
     rows, environments = _replay_rows(manifest, index, store)
 
@@ -395,7 +391,8 @@ def score(
         "suite_id": manifest["suite_id"], "suite_version": manifest["suite_version"],
         "classification": manifest["classification"], "reviewer": manifest["reviewer"],
         "acceptance_profile": manifest.get("acceptance_profile", CUSTOM_PROFILE),
-        "engine_version": manifest["engine_version"], "frozen_at": manifest["frozen_at"], "scored_at": now(),
+        "engine_version": manifest["engine_version"], "frozen_at": manifest["frozen_at"],
+        "scored_at": now() if scored_at is None else scored_at,
         "evidence_environments": environments, "case_count": len(rows),
         "aggregate": matrix, "gates": gates,
         "accepted_receipt_completeness": {
@@ -427,6 +424,21 @@ def score(
         report["mutations"] = mutations
     if equivalence:
         report["equivalence"] = equivalence
+    return report
+
+
+def score(
+    root: Path, manifest_path: str, manifest_sha: str, evidence_path: str,
+    index_path: str, index_sha: str, report_path: str, *, mutation_plan=None, mutation_plan_sha=None,
+    equivalence_plan=None, equivalence_plan_sha=None,
+) -> dict:
+    manifest = load_frozen(root, manifest_path, manifest_sha)
+    output = private_path(root, report_path)
+    require(not output.exists(), "review report must use a new file")
+    report = build_score(root, manifest=manifest, manifest_sha=manifest_sha, evidence_path=evidence_path,
+                         index_path=index_path, index_sha=index_sha, mutation_plan=mutation_plan,
+                         mutation_plan_sha=mutation_plan_sha, equivalence_plan=equivalence_plan,
+                         equivalence_plan_sha=equivalence_plan_sha)
     return {
         "report_sha256": write_document(output, report),
         "thresholds_met": report["thresholds_met"], "release_qualified": False,

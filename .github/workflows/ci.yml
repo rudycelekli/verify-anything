@@ -349,7 +349,10 @@ jobs:
           candidate_score_sha=$(shasum -a 256 < "$review/primary-score.json" | cut -d ' ' -f 1)
           reproduction_report_sha=$(shasum -a 256 < "$review/reproduction.json" | cut -d ' ' -f 1)
           packet_args=(--root "$review" --manifest manifest.json --manifest-sha256 "$manifest_sha"
-                       --report candidate primary-score.json "$candidate_score_sha")
+                       --report candidate primary-score.json "$candidate_score_sha"
+                       --candidate-run primary.json "$primary_sha" primary-evidence
+                       --plan mutation mutation.json "$mutation_sha"
+                       --plan equivalence equivalence.json "$equivalence_sha")
           packet_status=0
           packet_sha=$("$consumer/bin/python" -m benchmarks.reviewer_packet "${packet_args[@]}" \
             --report reproduction reproduction.json "$reproduction_report_sha" \
@@ -357,9 +360,10 @@ jobs:
           test "$packet_status" -eq 1
           test "$packet_sha" = "$(shasum -a 256 < "$review/handoff-packet.json" | cut -d ' ' -f 1)"
           jq -e --arg wheel "$wheel_sha" --arg manifest "$manifest_sha" \
-            --arg candidate "$candidate_score_sha" --arg reproduction "$reproduction_report_sha" '
+            --arg candidate "$candidate_score_sha" --arg reproduction "$reproduction_report_sha" --arg index "$primary_sha" '
             .wheel_sha256 == $wheel and .manifest_sha256 == $manifest and .classification == "synthetic-validation" and
             .reports.candidate == {path: "primary-score.json", sha256: $candidate, status: "PASS"} and
+            .candidate_run == {index_path: "primary.json", index_sha256: $index, evidence_path: "primary-evidence"} and
             .reports.reproduction == {path: "reproduction.json", sha256: $reproduction, status: "PASS"} and
             .review_packet_complete == false and .release_qualified == false and .unresolved_reports == {} and
             .missing_reports == ["lineage", "comparison", "repeatability", "cost"]

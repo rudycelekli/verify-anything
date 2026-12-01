@@ -198,8 +198,22 @@ class ReviewerKitTests(unittest.TestCase):
             self.assertTrue(outcome["thresholds_met"])
             report = read_json((root / "report.json").read_bytes())
             options = dict(manifest_path="manifest.json", manifest_sha=frozen)
-            assemble(root, **options, output="valid.json", reports=[("candidate", "report.json", outcome["report_sha256"])])
+            candidate_run = ("receipts.json", index, "evidence")
+            assemble(root, **options, output="valid.json", candidate_run=candidate_run,
+                     reports=[("candidate", "report.json", outcome["report_sha256"])])
             self.assertEqual(read_json((root / "valid.json").read_bytes())["reports"]["candidate"]["status"], "PASS")
+            bound = report["aggregate"]["rates"]["conclusive_coverage"]["exact_binomial_if_cases_were_independent"]
+            endpoint = bound["two_sided_95"][0]
+            bound["two_sided_95"][0] = endpoint + 2e-16
+            roundoff_pin = write_document(root / "roundoff.json", report)
+            assemble(root, **options, output="roundoff-packet.json", candidate_run=candidate_run,
+                     reports=[("candidate", "roundoff.json", roundoff_pin)])
+            bound["two_sided_95"][0] = endpoint
+            report["observations"][0]["execution_id"] = "0" * 32
+            altered_pin = write_document(root / "altered-observation.json", report)
+            with self.assertRaisesRegex(VerifyAnythingError, "candidate score differs from the pinned receipt index"):
+                assemble(root, **options, output="invalid.json", candidate_run=candidate_run,
+                         reports=[("candidate", "altered-observation.json", altered_pin)])
             for gate in ("zero_critical_false_acceptance", "zero_unverifiable_acceptance",
                          "minimum_accepted_receipt_completeness", "minimum_known_invalid"):
                 with self.subTest(missing=gate):
@@ -533,7 +547,8 @@ class ReviewerKitTests(unittest.TestCase):
                                  "NOT_EVALUABLE")
                 label_inputs = {"plans": [("labels", "plan.json", plan_sha)], "ledgers": ledgers}
                 evidence_inputs = label_inputs | {"plans": [*label_inputs["plans"], ("comparison", "plan.json", plan_sha)],
-                                                 "baselines": baseline_refs}
+                                                 "baselines": baseline_refs,
+                                                 "candidate_run": ("receipts.json", index, "evidence")}
                 _, complete = assemble(root, **options, **evidence_inputs, reports=reports, output="complete.json")
                 self.assertTrue(complete)
                 packet = read_json((root / "complete.json").read_bytes())
@@ -602,10 +617,18 @@ class ReviewerKitTests(unittest.TestCase):
                     assemble(root, **options, **label_inputs, reports=[("labels", "changed-vote.json", changed_pin)],
                              output="bad.json")
                 ledger = root / ledgers[0][0]
-                ledger.write_bytes(ledger.read_bytes() + b"\n")
+                original_ledger = ledger.read_bytes()
+                ledger.write_bytes(original_ledger + b"\n")
                 with self.assertRaisesRegex(VerifyAnythingError, "SHA-256 differs from its pin"):
                     record_review(root, **arguments, review_path="decision.json", review_sha=review_pin,
                                   output="bad-review.json")
+                ledger.write_bytes(original_ledger)
+                receipts = read_json((root / "receipts.json").read_bytes())
+                EvidenceStore(root / "evidence").revoke(receipts["cases"][0]["evidence_sha256"], "synthetic review test")
+                with self.assertRaisesRegex(VerifyAnythingError, "evidence run has been revoked"):
+                    record_review(root, **arguments, review_path="decision.json", review_sha=review_pin,
+                                  output="bad-review.json")
+                self.assertFalse((root / "bad-review.json").exists())
 
     def test_two_environment_reproduction_replays_fresh_receipts_and_pins_primary_run(self):
         with TemporaryDirectory() as temporary:

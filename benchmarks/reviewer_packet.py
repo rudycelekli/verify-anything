@@ -1,19 +1,19 @@
 """Index the reports for one frozen protected evaluation."""
 
 import argparse
-from math import isfinite
+from math import isclose, isfinite
 from pathlib import Path
 import sys
 
-from verify_anything import VerifyAnythingError
 from verify_anything.common import canonical_json, digest, fields, read_json, sha256
 
 from .protected_comparison import BASELINES, build_comparison
-from .reviewer import METHOD, PANEL_GATES, PANEL_GATE_SPECS, _gate, candidate_gate_specs
+from .reviewer import METHOD, PANEL_GATES, PANEL_GATE_SPECS, _gate, build_score, candidate_gate_specs
 from .reviewer_cost import assess_cost_report, bind_cost_plan
 from .reviewer_labels import build_audit
 from .reviewer_manifest import (
-    CUSTOM_PROFILE, load_frozen, private_path, private_root, read_bytes, require, write_document,
+    CUSTOM_PROFILE, UPPER_GATE, load_frozen, now, parse_utc, private_path, private_root, read_bytes, require,
+    write_document,
 )
 from .reviewer_reproduction import assess_reproduction_report
 from .reviewer_repeatability import assess_repeatability_report, bind_repeatability_panel
@@ -184,7 +184,43 @@ def _bind_reproduction_rows(reproduction, candidate, protected):
                 "reproduction primary observation used different candidate evidence")
 
 
-def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(), baselines=()):
+def _retain_binomial_roundoff(rebuilt, recorded, *, path=()):
+    # The binomial CDF uses floating-point powers that can vary across platforms.
+    if type(rebuilt) is dict and type(recorded) is dict:
+        return {key: _retain_binomial_roundoff(value, recorded.get(key), path=(*path, key))
+                for key, value in rebuilt.items()}
+    if type(rebuilt) is list and type(recorded) is list and len(rebuilt) == len(recorded):
+        return [_retain_binomial_roundoff(value, prior, path=path) for value, prior in zip(rebuilt, recorded)]
+    is_binomial_bound = (
+        path[:-1] == ("gates", UPPER_GATE) and path[-1:] == ("value",)
+    ) or (
+        path[:1] in (("aggregate",), ("by_family",), ("by_risk",))
+        and path[-2:] in (("exact_binomial_if_cases_were_independent", "two_sided_95"),
+                          ("exact_binomial_if_cases_were_independent", "upper_one_sided_95"))
+    )
+    if (is_binomial_bound and type(rebuilt) is float and type(recorded) is float
+            and 0 <= recorded <= 1 and isclose(rebuilt, recorded, rel_tol=0, abs_tol=1e-14)):
+        return recorded
+    return rebuilt
+
+
+def _rebuild_candidate(root, manifest, manifest_sha, report, run, plans):
+    index_path, index_sha, evidence_path = run
+    require(index_sha == report["receipt_index_sha256"], "candidate score used a different receipt index")
+    scored_at = report.get("scored_at")
+    require(parse_utc(manifest["frozen_at"]) <= parse_utc(scored_at) <= parse_utc(now()),
+            "candidate score time must follow the freeze and cannot be in the future")
+    mutation, equivalence = plans.get("mutation", {}), plans.get("equivalence", {})
+    rebuilt = build_score(root, manifest=manifest, manifest_sha=manifest_sha, evidence_path=evidence_path,
+                          index_path=index_path, index_sha=index_sha, scored_at=scored_at,
+                          mutation_plan=mutation.get("path"), mutation_plan_sha=mutation.get("sha256"),
+                          equivalence_plan=equivalence.get("path"), equivalence_plan_sha=equivalence.get("sha256"))
+    require(canonical_json(_retain_binomial_roundoff(rebuilt, report)) == canonical_json(report),
+            "candidate score differs from the pinned receipt index and replayed evidence")
+    return {"index_path": index_path, "index_sha256": index_sha, "evidence_path": evidence_path}
+
+
+def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(), baselines=(), candidate_run=None):
     ledgers, baselines = tuple(ledgers), tuple(baselines)
     loaded, entries = {}, {}
     for role, path, pin in reports:
@@ -195,12 +231,17 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(),
         loaded[role] = report
     plan_entries = {}
     for role, path, pin in plans:
-        require(role in (*STUDY_PLANS, LABEL_REPORT, "comparison") and role not in plan_entries,
+        require(role in (*STUDY_PLANS, LABEL_REPORT, "comparison", *PANEL_GATES) and role not in plan_entries,
                 "unknown or repeated study plan role")
-        require(role in loaded, "study plan requires its corresponding report")
+        require(("candidate" if role in PANEL_GATES else role) in loaded, "study plan requires its corresponding report")
         if role in STUDY_PLANS:
             STUDY_PLANS[role](root, loaded[role], manifest, manifest_sha, path, pin)
         plan_entries[role] = {"path": path, "sha256": pin}
+    if candidate_run is not None:
+        require("candidate" in loaded, "candidate run requires its candidate score")
+        candidate_run = _rebuild_candidate(root, manifest, manifest_sha, loaded["candidate"], candidate_run, plan_entries)
+    else:
+        require(not (PANEL_GATES.keys() & plan_entries.keys()), "evaluation panel plans require the original candidate run")
     label_plan = plan_entries.get(LABEL_REPORT)
     if label_plan is not None:
         audit = build_audit(root, manifest=manifest, manifest_sha=manifest_sha, plan_path=label_plan["path"],
@@ -227,6 +268,8 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(),
                 entries[role]["status"] = "NOT_EVALUABLE"
         if comparison_plan is None and "comparison" in entries:
             entries["comparison"]["status"] = "NOT_EVALUABLE"
+        if candidate_run is None and "candidate" in entries and entries["candidate"]["status"] == "PASS":
+            entries["candidate"]["status"] = "NOT_EVALUABLE"
     if "candidate" in loaded:
         if "cost" in loaded:
             _bind_cost_rows(loaded["cost"], loaded["candidate"])
@@ -251,13 +294,14 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(),
         **({"plans": plan_entries} if plan_entries else {}),
         **({"label_ledgers": [{"path": path, "sha256": pin} for path, pin in ledgers]} if ledgers else {}),
         **({"baseline_results": [{"path": path, "sha256": pin} for path, pin in baselines]} if baselines else {}),
+        **({"candidate_run": candidate_run} if candidate_run is not None else {}),
     }
 
 
-def assemble(root, *, manifest_path, manifest_sha, reports, output, plans=(), ledgers=(), baselines=()):
+def assemble(root, *, manifest_path, manifest_sha, reports, output, plans=(), ledgers=(), baselines=(), candidate_run=None):
     manifest = load_frozen(root, manifest_path, manifest_sha)
     document = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports, plans=plans,
-                            ledgers=ledgers, baselines=baselines)
+                            ledgers=ledgers, baselines=baselines, candidate_run=candidate_run)
     address = write_document(private_path(root, output), document)
     return address, document["review_packet_complete"]
 
@@ -271,14 +315,16 @@ def main():
     parser.add_argument("--plan", action="append", nargs=3, default=[], metavar=("ROLE", "PATH", "SHA256"))
     parser.add_argument("--ledger", action="append", nargs=2, default=[], metavar=("PATH", "SHA256"))
     parser.add_argument("--baseline", action="append", nargs=2, default=[], metavar=("PATH", "SHA256"))
+    parser.add_argument("--candidate-run", nargs=3, metavar=("INDEX", "SHA256", "EVIDENCE"))
     args = parser.parse_args()
     try:
         address, complete = assemble(private_root(args.root), manifest_path=args.manifest,
                                      manifest_sha=args.manifest_sha256, reports=args.report, output=args.out,
-                                     plans=args.plan, ledgers=args.ledger, baselines=args.baseline)
+                                     plans=args.plan, ledgers=args.ledger, baselines=args.baseline,
+                                     candidate_run=args.candidate_run)
         print(address)
         return 0 if complete else 1
-    except (KeyError, TypeError, VerifyAnythingError, OSError) as error:
+    except (KeyError, TypeError, ValueError, OSError) as error:
         print(f"reviewer packet: {error}", file=sys.stderr)
         return 2
 
