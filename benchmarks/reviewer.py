@@ -13,14 +13,27 @@ from verify_anything.common import digest, fields, read_json, sha256, token
 
 from .reviewer_equivalence import evaluate_equivalence, load_equivalence
 from .reviewer_manifest import (
-    CUSTOM_PROFILE, FAMILIES, SCHEMA, UPPER_GATE, bind_case, case_group_conflicts, exclude_development, freeze, load_frozen, now,
-    private_path, private_root, read_bytes, require, rules_sha256, write_document,
+    COUNT_GATES, CUSTOM_PROFILE, FAMILIES, SCHEMA, UPPER_GATE, bind_case, case_group_conflicts,
+    exclude_development, freeze, load_frozen, now, private_path, private_root, read_bytes, require,
+    rules_sha256, write_document,
 )
 from .reviewer_mutations import evaluate_mutations, load_mutations
 from .run import canonical, complete_receipt, summary
 
 METHOD = "reviewer_replayed_verifier"
 BOOTSTRAP_REPLICATES = 1_000
+RATE_METRICS = {
+    "maximum_false_acceptance": ("false_acceptance", "<="),
+    "maximum_false_rejection": ("false_rejection", "<="),
+    "minimum_conclusive_coverage": ("conclusive_coverage", ">="),
+    "minimum_valid_acceptance_recall": ("valid_acceptance_recall", ">="),
+    "minimum_unverifiable_abstention": ("unverifiable_abstention", ">="),
+}
+FIXED_GATES = {
+    "zero_critical_false_acceptance": ("<=", 0),
+    "zero_unverifiable_acceptance": ("<=", 0),
+    "minimum_accepted_receipt_completeness": (">=", 1.0),
+}
 PANEL_GATES = {
     "mutation": (
         ("minimum_mutant_detection", ">=", 0.85),
@@ -32,6 +45,18 @@ PANEL_GATES = {
         ("minimum_equivalence_families", ">=", len(FAMILIES)),
     ),
 }
+PANEL_GATE_SPECS = {name: (comparison, threshold) for definitions in PANEL_GATES.values()
+                    for name, comparison, threshold in definitions}
+
+
+def candidate_gate_specs(manifest):
+    thresholds = manifest["thresholds"]
+    return (
+        {name: (comparison, thresholds[name]) for name, (_, comparison) in RATE_METRICS.items()}
+        | {name: (">=", thresholds[name]) for name in COUNT_GATES}
+        | ({UPPER_GATE: ("<=", thresholds[UPPER_GATE])} if thresholds[UPPER_GATE] is not None else {})
+        | FIXED_GATES
+    )
 
 
 def _load_panels(root, manifest, manifest_sha, mutation, equivalence):
@@ -266,18 +291,11 @@ def _gate(value, comparison: str, threshold, *, observations=None, detail=None) 
 
 
 def _thresholds_report(manifest: dict, matrix: dict, rows: list[dict]) -> dict:
-    thresholds = manifest["thresholds"]
+    definitions = candidate_gate_specs(manifest)
     rates = matrix["rates"]
-    contracts = {
-        "maximum_false_acceptance": ("false_acceptance", "<="),
-        "maximum_false_rejection": ("false_rejection", "<="),
-        "minimum_conclusive_coverage": ("conclusive_coverage", ">="),
-        "minimum_valid_acceptance_recall": ("valid_acceptance_recall", ">="),
-        "minimum_unverifiable_abstention": ("unverifiable_abstention", ">="),
-    }
     gates = {
-        name: _gate(rates[metric]["rate"], comparison, thresholds[name], observations=rates[metric]["observations"])
-        for name, (metric, comparison) in contracts.items()
+        name: _gate(rates[metric]["rate"], *definitions[name], observations=rates[metric]["observations"])
+        for name, (metric, _) in RATE_METRICS.items()
     }
     invalid = [row for row in rows if row["expected"] == "REJECTED"]
     critical_invalid = sum(row["risk"] == "critical" for row in invalid)
@@ -288,24 +306,25 @@ def _thresholds_report(manifest: dict, matrix: dict, rows: list[dict]) -> dict:
         "minimum_critical_invalid": critical_invalid,
     }
     gates.update({
-        name: _gate(count, ">=", thresholds[name], observations=count) for name, count in counts.items()
+        name: _gate(count, *definitions[name], observations=count) for name, count in counts.items()
     })
     gates["zero_critical_false_acceptance"] = _gate(
-        matrix["critical_invalid_accepted"] if critical_invalid else None, "<=", 0, observations=critical_invalid,
+        matrix["critical_invalid_accepted"] if critical_invalid else None,
+        *definitions["zero_critical_false_acceptance"], observations=critical_invalid,
     )
     unknown = counts["minimum_unverifiable"]
     gates["zero_unverifiable_acceptance"] = _gate(
-        matrix["unverifiable_accepted"] if unknown else None, "<=", 0, observations=unknown,
+        matrix["unverifiable_accepted"] if unknown else None,
+        *definitions["zero_unverifiable_acceptance"], observations=unknown,
     )
-    maximum_upper = thresholds[UPPER_GATE]
-    if maximum_upper is not None:
+    if UPPER_GATE in definitions:
         independent_groups = len(invalid) == len({row["template"].casefold() for row in invalid})
         shared_inputs = case_group_conflicts(case for case in manifest["cases"] if case["expected"] == "REJECTED")
         eligible = manifest["independence"] == "independent-cases" and independent_groups and not shared_inputs
         diagnostic = rates["false_acceptance"]["exact_binomial_if_cases_were_independent"]
         value = diagnostic["upper_one_sided_95"] if eligible and diagnostic else None
         gates[UPPER_GATE] = _gate(
-            value, "<=", maximum_upper, observations=len(invalid),
+            value, *definitions[UPPER_GATE], observations=len(invalid),
             detail="Requires independently sampled invalid cases, distinct groups and no shared pinned input identities",
         ) | {"observed_group_conflicts": shared_inputs}
     return gates
@@ -334,7 +353,8 @@ def score(
     incomplete = [row["id"] for row in accepted if not row["acceptance_receipt_complete"]]
     complete = len(accepted) - len(incomplete)
     gates["minimum_accepted_receipt_completeness"] = _gate(
-        complete / len(accepted) if accepted else None, ">=", 1.0, observations=len(accepted),
+        complete / len(accepted) if accepted else None,
+        *FIXED_GATES["minimum_accepted_receipt_completeness"], observations=len(accepted),
     )
     if manifest["classification"] == "reviewer-held":
         for panel, specifications in PANEL_GATES.items():
@@ -346,12 +366,16 @@ def score(
     if mutations:
         total = mutations["total"]
         critical_total = mutations["critical_total"]
-        gates["minimum_mutant_detection"] = _gate(mutations["killed"] / total, ">=", 0.85, observations=total)
+        gates["minimum_mutant_detection"] = _gate(
+            mutations["killed"] / total, *PANEL_GATE_SPECS["minimum_mutant_detection"], observations=total,
+        )
         gates["zero_critical_mutant_survivors"] = _gate(
-            len(mutations["critical_survivors"]) if critical_total else None, "<=", 0, observations=critical_total,
+            len(mutations["critical_survivors"]) if critical_total else None,
+            *PANEL_GATE_SPECS["zero_critical_mutant_survivors"], observations=critical_total,
         )
         gates["all_mutation_controls_accepted"] = _gate(
-            len(mutations["control_failures"]), "<=", 0, observations=mutations["control_count"],
+            len(mutations["control_failures"]), *PANEL_GATE_SPECS["all_mutation_controls_accepted"],
+            observations=mutations["control_count"],
         )
     equivalence = (
         evaluate_equivalence(panels["equivalence"], equivalence_plan_sha, rows, METHOD)
@@ -359,10 +383,12 @@ def score(
     )
     if equivalence:
         gates["minimum_demonstrated_alternatives"] = _gate(
-            equivalence["demonstrated"], ">=", 30, observations=equivalence["total"],
+            equivalence["demonstrated"], *PANEL_GATE_SPECS["minimum_demonstrated_alternatives"],
+            observations=equivalence["total"],
         )
         gates["minimum_equivalence_families"] = _gate(
-            equivalence["families_demonstrated"], ">=", len(FAMILIES), observations=equivalence["total"],
+            equivalence["families_demonstrated"], *PANEL_GATE_SPECS["minimum_equivalence_families"],
+            observations=equivalence["total"],
         )
     report = {
         "schema_version": SCHEMA, "manifest_sha256": manifest_sha, "receipt_index_sha256": index_sha,

@@ -188,6 +188,42 @@ class ReviewerKitTests(unittest.TestCase):
             with self.assertRaisesRegex(VerifyAnythingError, "differs from the frozen thresholds"):
                 assemble(root, **options, output="invalid.json", reports=[("candidate", "drifted.json", drifted)])
 
+    def test_packet_checks_candidate_veto_presence_and_gate_arithmetic(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            frozen, index = run_example(root)
+            outcome = score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "report.json")
+            self.assertTrue(outcome["thresholds_met"])
+            report = read_json((root / "report.json").read_bytes())
+            options = dict(manifest_path="manifest.json", manifest_sha=frozen)
+            assemble(root, **options, output="valid.json", reports=[("candidate", "report.json", outcome["report_sha256"])])
+            self.assertEqual(read_json((root / "valid.json").read_bytes())["reports"]["candidate"]["status"], "PASS")
+            for gate in ("zero_critical_false_acceptance", "zero_unverifiable_acceptance",
+                         "minimum_accepted_receipt_completeness", "minimum_known_invalid"):
+                with self.subTest(missing=gate):
+                    gates = {name: value for name, value in report["gates"].items() if name != gate}
+                    path = f"{gate}-omitted.json"
+                    edited = write_document(root / path, report | {"gates": gates})
+                    packet_path = f"{gate}-packet.json"
+                    assemble(root, **options, output=packet_path, reports=[("candidate", path, edited)])
+                    self.assertEqual(read_json((root / packet_path).read_bytes())["unresolved_reports"],
+                                     {"candidate": "NOT_EVALUABLE"})
+            edits = (
+                ("zero_critical_false_acceptance", {"value": 1}, "status disagrees with its value"),
+                ("zero_unverifiable_acceptance", {"value": -1}, "has an invalid value"),
+                ("minimum_accepted_receipt_completeness", {"threshold": 0.5}, "differs from the frozen thresholds"),
+                ("minimum_known_invalid", {"value": False}, "has an invalid value"),
+            )
+            for gate, change, message in edits:
+                with self.subTest(edited=gate):
+                    gates = report["gates"] | {gate: report["gates"][gate] | change}
+                    path = f"{gate}-edited.json"
+                    edited = write_document(root / path, report | {"gates": gates})
+                    with self.assertRaisesRegex(VerifyAnythingError, message):
+                        assemble(root, **options, output="rejected.json", reports=[("candidate", path, edited)])
+                    self.assertFalse((root / "rejected.json").exists())
+
     def test_review_packet_reports_missing_sections_and_rejects_mixed_receipt_indexes(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)

@@ -1,6 +1,7 @@
 """Index the reports for one frozen protected evaluation."""
 
 import argparse
+from math import isfinite
 from pathlib import Path
 import sys
 
@@ -8,9 +9,9 @@ from verify_anything import VerifyAnythingError
 from verify_anything.common import canonical_json, digest, fields, read_json, sha256
 
 from .protected_comparison import BASELINES
-from .reviewer import PANEL_GATES
+from .reviewer import PANEL_GATES, PANEL_GATE_SPECS, _gate, candidate_gate_specs
 from .reviewer_manifest import (
-    ACCEPTANCE_PROFILES, CUSTOM_PROFILE, load_frozen, private_path, private_root, read_bytes, require, write_document,
+    CUSTOM_PROFILE, load_frozen, private_path, private_root, read_bytes, require, write_document,
 )
 from .reviewer_reproduction import technical_status
 
@@ -53,6 +54,41 @@ def _load_report(root, path, pin, manifest, manifest_sha, role):
         require(report.get("acceptance_profile", CUSTOM_PROFILE) == manifest.get("acceptance_profile", CUSTOM_PROFILE),
                 "candidate report refers to a different acceptance profile")
     return report
+
+
+def _candidate_status(report, manifest):
+    gates = report.get("gates")
+    require(digest(report.get("receipt_index_sha256")) and type(gates) is dict,
+            "candidate report lacks a receipt index or gate results")
+    require(gates and all(type(gate) is dict and gate.get("status") in ("PASS", "FAIL", "NOT_EVALUABLE")
+                          for gate in gates.values()), "candidate report contains invalid gate results")
+    base = candidate_gate_specs(manifest)
+    for name, (comparison, threshold) in (base | PANEL_GATE_SPECS).items():
+        if name not in gates:
+            continue
+        gate = gates[name]
+        require(type(gate.get("threshold")) in (int, float) and gate["threshold"] == threshold
+                and gate.get("comparison") == comparison, f"candidate gate {name} differs from the frozen thresholds")
+        value = gate.get("value")
+        require("value" in gate and (value is None or (
+            (type(value) is int or (type(value) is float and isfinite(value))) and value >= 0
+        )),
+                f"candidate gate {name} has an invalid value")
+        require(gate["status"] == _gate(value, comparison, threshold)["status"],
+                f"candidate gate {name} status disagrees with its value")
+    states = {gate["status"] for gate in gates.values()}
+    require(report.get("thresholds_met") is (states == {"PASS"}), "candidate threshold summary disagrees with its gates")
+    if "FAIL" in states:
+        return "FAIL"
+    if "NOT_EVALUABLE" in states or not base.keys() <= gates.keys():
+        return "NOT_EVALUABLE"
+    if report["classification"] == "reviewer-held":
+        pins = report.get("preregistered_panel_sha256", {})
+        if not (report.get("acceptance_profile", CUSTOM_PROFILE) != CUSTOM_PROFILE
+                and PANEL_GATE_SPECS.keys() <= gates.keys() and type(pins) is dict and pins.keys() == PANEL_GATES.keys()
+                and all(digest(pin) for pin in pins.values())):
+            return "NOT_EVALUABLE"
+    return "PASS"
 
 
 def _status(role, report, manifest):
@@ -117,30 +153,7 @@ def _status(role, report, manifest):
     elif role == "repeatability":
         result = report.get("repeatability_target_met")
     else:
-        require(digest(report.get("receipt_index_sha256")) and type(report.get("gates")) is dict,
-                "candidate report lacks a receipt index or gate results")
-        result = report.get("thresholds_met")
-        gates = report["gates"]
-        require(gates and all(type(gate) is dict and gate.get("status") in ("PASS", "FAIL", "NOT_EVALUABLE")
-                              for gate in gates.values()), "candidate report contains invalid gate results")
-        profile = manifest.get("acceptance_profile", CUSTOM_PROFILE)
-        for name, (comparison, _) in ACCEPTANCE_PROFILES[profile].items():
-            gate = gates.get(name, {})
-            require(gate.get("threshold") == manifest["thresholds"][name] and gate.get("comparison") == comparison,
-                    f"candidate gate {name} differs from the frozen thresholds")
-        states = {gate["status"] for gate in gates.values()}
-        require(result is (states == {"PASS"}), "candidate threshold summary disagrees with its gates")
-        if "FAIL" in states:
-            return "FAIL"
-        required = {name for specifications in PANEL_GATES.values() for name, _, _ in specifications}
-        if "NOT_EVALUABLE" in states:
-            return "NOT_EVALUABLE"
-        if report["classification"] == "reviewer-held":
-            pins = report.get("preregistered_panel_sha256", {})
-            if not (report.get("acceptance_profile", CUSTOM_PROFILE) != CUSTOM_PROFILE
-                    and required <= gates.keys() and type(pins) is dict and pins.keys() == PANEL_GATES.keys()
-                    and all(digest(pin) for pin in pins.values())):
-                return "NOT_EVALUABLE"
+        return _candidate_status(report, manifest)
     require(type(result) is bool, f"{role} report lacks its assessment result")
     return "PASS" if result else "FAIL"
 
