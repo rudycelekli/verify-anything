@@ -110,7 +110,13 @@ python -m benchmarks.onboarding_intake --root "$study_root" \
 
 The importer checks the pinned wheel, installation route, participant's interpreter and platform, and accepted demo replay. It saves both reports and only the evidence bundle referenced by the accepted replay. A repeated import of the same handoff returns the same hashes. An invalid handoff leaves the study's evidence unchanged. Keep the observer log, timing, consent, and intervention notes in the private study record.
 
-The published-alpha workflow rehearses this import on Linux and macOS using the literal participant commands and the published wheel. It verifies one synthetic completion, an identical retry, and rejection of a pip report naming a different wheel. The `participant-protocol.json` artifact records the intake and scoring hashes. [Published-alpha workflow](../.github/workflows/release-consumer.yml)
+The published-alpha workflow rehearses this import on Linux and macOS using the literal participant commands and the published wheel. It verifies one synthetic completion, an identical retry, and rejection of a pip report naming a different wheel. The `participant-protocol.json` artifact records the intake and scoring hashes. Each platform also retains `participant-handoff-proof/` with the pinned wheel, plan, reports and accepted demo evidence. A separate job uses the downloaded files to reproduce both synthetic scores byte for byte. [Published-alpha workflow](../.github/workflows/release-consumer.yml)
+
+From a checkout of the workflow revision with the exact wheel installed, set the downloaded proof directory to mode `0700` and replay its score. Use the score hash recorded in `participant-protocol.json`.
+
+```sh
+python -m benchmarks.onboarding_handoff_check --root "$proof_dir" --report-sha256 "$score_sha"
+```
 
 For manual filing, copy the replay output bytes to `replay-outputs/<participant>.json` and the demo evidence store to `evidence/<participant>/`. Use one filing method per participant. The observer still records failed or abandoned attempts when a completed handoff is unavailable.
 

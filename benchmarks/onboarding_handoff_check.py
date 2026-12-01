@@ -1,14 +1,18 @@
 """Exercise intake and scoring on artifacts from the real public participant commands."""
 
+import argparse
+from pathlib import Path
 import platform
 from shutil import copyfile, copytree
+import sys
 
 from verify_anything import VerifyAnythingError
 from verify_anything.common import read_json
 
 from .onboarding_intake import intake
-from .onboarding_study import PLATFORMS, _architecture, capture_observations, freeze_plan, score
-from .reviewer_manifest import require, write_document
+from .onboarding_study import PLATFORMS, _architecture, _pinned_bytes, capture_observations, evaluate, freeze_plan, score
+from .reviewer_manifest import parse_utc, private_root, require, write_document
+from .run import canonical
 
 
 def prepare(root, wheel, wheel_path, protocol):
@@ -28,7 +32,7 @@ def prepare(root, wheel, wheel_path, protocol):
     return freeze_plan(root, draft="draft.json", protocol="protocol.md", out="plan.json")
 
 
-def exercise_intake(root, plan_sha, source, *, started_at, finished_at, elapsed_seconds):
+def exercise_intake(root, plan_sha, source, *, started_at, finished_at, elapsed_seconds, proof=None):
     options = {"plan": "plan.json", "plan_sha": plan_sha}
     imported = intake(root, **options, participant="fixture", source=source)
     require(imported == intake(root, **options, participant="fixture", source=source),
@@ -58,6 +62,48 @@ def exercise_intake(root, plan_sha, source, *, started_at, finished_at, elapsed_
     else:
         require(False, "intake accepted the wrong wheel")
     require(not (root / "intake/wrong-wheel-control").exists(), "wrong-wheel handoff left published evidence")
+    if proof is not None:
+        _retain(root, proof)
     return imported | {"score_sha256": result["report_sha256"], "completion_outcome": outcomes["fixture"],
                        "targets_met": result["targets_met"], "retained_bundles": len(bundles),
                        "retry_hashes_match": True, "wrong_wheel_rejected": True}
+
+
+def _retain(root, destination):
+    plan = read_json((root / "plan.json").read_bytes())
+    require(plan["classification"] == "synthetic-validation", "only the synthetic handoff can be retained here")
+    destination.mkdir(mode=0o700)
+    for name in ("plan.json", "protocol.md", "observer-log.json", "observations.json", "results.json",
+                 plan["wheel"]["path"]):
+        copyfile(root / name, destination / name)
+    copytree(root / "intake/fixture", destination / "intake/fixture")
+
+
+def verify_score(root, report_sha):
+    payload = _pinned_bytes(root, "results.json", report_sha)
+    report = read_json(payload)
+    require(type(report) is dict and report.get("classification") == "synthetic-validation",
+            "expected a synthetic handoff score")
+    current = evaluate(root, plan="plan.json", plan_sha=report.get("plan_sha256"), observations="observations.json",
+                       observations_sha=report.get("observations_sha256"), scored_at=parse_utc(report.get("scored_at")))
+    require(canonical(current) == payload, "replayed handoff score differs from the original")
+    require(current["participant_outcomes"] == {"fixture": "success", "wrong-wheel-control": "missing"}
+            and not current["targets_met"], "unexpected synthetic handoff result")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", required=True, type=Path)
+    parser.add_argument("--report-sha256", required=True)
+    args = parser.parse_args()
+    try:
+        verify_score(private_root(args.root), args.report_sha256)
+    except (OSError, ValueError) as error:
+        print(f"onboarding handoff score: {error}", file=sys.stderr)
+        return 2
+    print(args.report_sha256)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -31,9 +31,11 @@ def _run(command, directory, environment):
     return result.stdout, (perf_counter_ns() - started) / 1e6
 
 
-def exercise(document, wheel, *, study_protocol=False, study_wheel=None):
+def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_proof=None):
     if study_wheel is not None and not study_protocol:
         raise ValueError("a study wheel requires the participant protocol")
+    if study_proof is not None and study_wheel is None:
+        raise ValueError("retaining study evidence requires an exact study wheel")
     install_command, replay_command = _commands(document, wheel, study_protocol=study_protocol)
     captured = {}
     with TemporaryDirectory(prefix="verify-anything-readme-") as work:
@@ -90,7 +92,7 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None):
             if study_wheel is not None:
                 captured["handoff"] = exercise_intake(observer, study_pin, directory,
                                                       started_at=started_at, finished_at=finished_at,
-                                                      elapsed_seconds=elapsed_seconds)
+                                                      elapsed_seconds=elapsed_seconds, proof=study_proof)
     document_pin = "protocol_sha256" if study_protocol else "readme_sha256"
     return {
         "schema_version": 1,
@@ -110,6 +112,7 @@ def main():
     documents.add_argument("--readme", type=Path)
     documents.add_argument("--study-protocol", type=Path)
     parser.add_argument("--study-wheel", type=Path, help="exact wheel already installed in the observer environment")
+    parser.add_argument("--study-proof", type=Path, help="new directory for reproducible synthetic scoring inputs")
     parser.add_argument("--repository", required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--wheel-sha256", required=True)
@@ -118,7 +121,8 @@ def main():
     try:
         document = args.study_protocol or args.readme
         report = exercise(document.read_bytes(), GitHubWheel(args.repository, args.version, args.wheel_sha256),
-                          study_protocol=args.study_protocol is not None, study_wheel=args.study_wheel)
+                          study_protocol=args.study_protocol is not None, study_wheel=args.study_wheel,
+                          study_proof=args.study_proof)
         with args.out.open("xb") as handle:
             handle.write(canonical(report) + b"\n")
     except subprocess.CalledProcessError as error:
