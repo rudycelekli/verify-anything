@@ -47,6 +47,42 @@ The published-alpha workflow also runs the literal README install and replay com
 | Evaluator interventions | `ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff` |
 | Paired workflows | `5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72` |
 
+### Alpha 0.1.0a9 candidate at `9022199`
+
+The candidate wheel and source archive from the Linux CI build were both reproduced byte for byte from a clean checkout on Apple silicon. The candidate evidence record preserves the artifact digests, hosted Python versions, benchmark report digests, and results after the CI artifacts expire. It describes this exact build of the unpublished candidate. [Candidate evidence record](release-evidence/0.1.0a9-9022199.json) · [Build and benchmark run](https://github.com/rudycelekli/verify-anything/actions/runs/46631577082)
+
+| Measurement | Linux x86-64 | macOS ARM64 |
+| --- | ---: | ---: |
+| Development verdicts matching labels | 300/300 | 300/300 |
+| Workflow verdicts matching labels | 36/36 | 36/36 |
+| JSON Pointer relations matching labels | 192/192 | 192/192 |
+| Fresh wheel installs with all three demo replays | 5/5 | 5/5 |
+| Median time to save demo evidence and replay the first accepted result, after installation | 119 ms | 219 ms |
+| Reviewer verdicts reproduced from the other host | 39/39 | 39/39 |
+| Reviewer mutations detected and alternatives accepted | 3/3 and 30/30 | 3/3 and 30/30 |
+
+The same wheel installed in 16 fresh environments across Linux x86-64, Linux ARM64, macOS Intel, and macOS ARM64 on Python 3.11 through 3.14. All 16 replayed the accepted, rejected, and inconclusive demo outcomes. Each configuration passed 30 optional interface, signing, and portable evidence tests. The four Intel macOS runs built the pinned cryptography dependency from source and recorded those dependency wheel digests separately. [Compatibility run](https://github.com/rudycelekli/verify-anything/actions/runs/46632039010)
+
+To recreate the exact pair after CI artifacts expire, use the pinned commit, uv 0.11.7, and Python 3.11 or newer. Build isolation uses the constraints from that commit. The offline reproduction script checks both rebuilt digests before installing. Set `VA_RELEASE_PYTHON` to a supported interpreter if your default `python3` is older.
+
+```sh
+revision=90221999bc212b8ff744649973f0d6b58e3521da
+work=$(mktemp -d)
+git archive "$revision" | tar -x -C "$work"
+epoch=$(git show -s --format=%ct "$revision")
+(
+  cd "$work" &&
+  SOURCE_DATE_EPOCH="$epoch" uv build --no-sources --require-hashes --no-create-gitignore \
+    --build-constraints .github/build-constraints.txt
+)
+sh .github/scripts/reproduce-release.sh \
+  "$work/dist/verify_anything-0.1.0a9-py3-none-any.whl" 8621762c311c2a9db552e6cb96874a10a8cbb2831a9ba4e86158caf58da481e6 \
+  "$work/dist/verify_anything-0.1.0a9.tar.gz" 566c7f73105964ca956e4a66a79cb785a4e689f79e28c17e9e08b1797a6a0093 \
+  "$work/results"
+```
+
+The test results above measure synthetic outcomes, automated installs, and hosted transfers. Independent first-use trials and protected evaluation are pending.
+
 ### Alpha 0.1.0a7 baseline
 
 These runs used the same benchmark source and CPython 3.12.11 on arm64 Darwin 27.0.0. The [published GitHub alpha 0.1.0a7](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a7) wheel has SHA-256 `a4e24f30623313aad3434f2cd51e0f6d14a4ae19aa9a81157a7896d9e71cd10e`. The main-branch candidate is [source revision `1d9d510`](https://github.com/rudycelekli/verify-anything/commit/1d9d510), built by [CI run 46564347272](https://github.com/rudycelekli/verify-anything/actions/runs/46564347272). Its wheel SHA-256 is `35e4ad65ffe7642ae30d0b8457d518b6e2f9e560749a3da9dab97e731aefa743`. Record the hash when comparing wheels that report the same package version.
