@@ -190,7 +190,8 @@ jobs:
           python -m benchmarks.offline_demo_bundle --readme "$RUNNER_TEMP/published-demo-README.md" \
             --license "$RUNNER_TEMP/published-demo-LICENSE" --repository "$GITHUB_REPOSITORY" --version "$version" \
             --wheel "$RUNNER_TEMP/release-assets/verify_anything-$version-py3-none-any.whl" --wheel-sha256 "$WHEEL_SHA" \
-            --published-archive "$download" --archive "$RUNNER_TEMP/verified-$name" \
+            --published-archive "$download" --consumer-guide docs/BENCHMARK.md \
+            --archive "$RUNNER_TEMP/verified-$name" \
             --report "$RUNNER_TEMP/release-results/public-offline-demo.json"
       - name: Compare the two alpha 8 quick starts
         if: inputs.compare_readme
@@ -350,9 +351,12 @@ jobs:
           done
           if [[ "$RELEASE_TAG" == v0.1.0a8 ]]; then
             pin=$(jq -er '.archive_sha256' "$GITHUB_WORKSPACE/docs/release-evidence/0.1.0a8-offline-demo-1016698.json")
-            jq -se --arg wheel "$WHEEL_SHA" --arg archive "$pin" '
+            guide_sha=$(shasum -a 256 < "$GITHUB_WORKSPACE/docs/BENCHMARK.md" | cut -d ' ' -f 1)
+            jq -se --arg wheel "$WHEEL_SHA" --arg archive "$pin" --arg guide "$guide_sha" '
               length == 2 and all(.[]; .wheel.sha256 == $wheel and .archive_sha256 == $archive and
-                .public_archive_matches_rebuild and .accepted_replay and .changed_wheel_rejected and .existing_environment_preserved) and
+                .consumer_guide_sha256 == $guide and .public_archive_matches_rebuild and
+                .consumer_guide_verified and .changed_archive_rejected_before_extraction and
+                .accepted_replay and .changed_wheel_rejected and .existing_environment_preserved) and
               (map(.host.system) | sort == ["Darwin", "Linux"])
             ' "$linux/public-offline-demo.json" "$macos/public-offline-demo.json" >/dev/null
           fi

@@ -207,11 +207,17 @@ The alpha 8 release includes a standalone ZIP with the approved wheel, its licen
 
 ```sh
 archive=verify-anything-0.1.0a8-offline-demo.zip
-printf '%s  %s\n' 30aa427067ff3e3c7918803e822330d000bb08ce3b2708c4e2eb9ea504043501 "$archive" |
-  shasum -a 256 -c &&
+python="${VERIFY_ANYTHING_PYTHON:-python3}"
+"$python" -I -c 'import hashlib, sys; sys.exit(0 if hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest() == sys.argv[2] else "Demo ZIP SHA-256 mismatch")' \
+  "$archive" 30aa427067ff3e3c7918803e822330d000bb08ce3b2708c4e2eb9ea504043501 &&
   mkdir verify-anything-offline-demo &&
-  python3 -m zipfile -e "$archive" verify-anything-offline-demo &&
-  (cd verify-anything-offline-demo && shasum -a 256 -c SHA256SUMS && sh run-demo.sh)
+  "$python" -I -m zipfile -e "$archive" verify-anything-offline-demo
+```
+
+Review the extracted `run-demo.sh`, then run it.
+
+```sh
+(cd verify-anything-offline-demo && sh run-demo.sh)
 ```
 
 The script uses the included wheel and leaves the demo and replay JSON in `.venv`. If your default Python is older, set `VERIFY_ANYTHING_PYTHON` to an installed Python 3.11 or newer before running the script.

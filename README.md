@@ -14,6 +14,8 @@ See the [batch comparison results](docs/BENCHMARK.md#batch-contract-comparison) 
 
 Run this in a fresh working directory on Linux or macOS with Python 3.11 or newer. If `python3 --version` reports an older version, run `export VERIFY_ANYTHING_PYTHON=python3.12` or use the path to another installed Python 3.11 or newer. The install URL pins the exact `0.1.0a8` wheel's SHA-256. [GitHub alpha release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8)
 
+For a machine without internet access, transfer the standalone demo ZIP. It includes the wheel and saves the demo results and a replay receipt in one run. [Standalone offline demo](docs/BENCHMARK.md#standalone-offline-demo)
+
 ```sh
 verify_anything_python="${VERIFY_ANYTHING_PYTHON:-python3}"
 verify_anything_env="${VERIFY_ANYTHING_DEMO_ENV:-.venv}"
