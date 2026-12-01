@@ -6,16 +6,22 @@ Verify Anything is an Apache-2.0 engineering alpha. It covers local software con
 
 ## Quick start
 
-Download the wheel for the alpha you want to try, then install it in a virtual environment. Replace `WHEEL_FILE` with the downloaded filename. [GitHub releases](https://github.com/rudycelekli/verify-anything/releases)
+Choose a public release for the exact wheel download and its direct `pip` command. With a downloaded wheel, replace `WHEEL_FILE` with its filename and use the steps below. The replay demo requires `0.1.0a8` or later. [GitHub releases](https://github.com/rudycelekli/verify-anything/releases)
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install ./WHEEL_FILE
-python -m verify_anything demo
+verify-anything demo --evidence-dir demo-evidence
 ```
 
-The same command is available as `verify-anything demo`. For versions listed on PyPI, use `python -m pip install --pre verify-anything` to select the newest alpha.
+Copy the `run_id` from the `ACCEPTED` case and replay it.
+
+```sh
+verify-anything replay RUN_ID --evidence-dir demo-evidence
+```
+
+The equivalent module commands start with `python -m verify_anything`. For releases listed on PyPI, `python -m pip install --pre verify-anything` selects an alpha. Tell us what happened on your first run, including successful replays and steps where you got stuck. [First-use feedback](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml)
 
 From a checkout, install into a virtual environment and run the included fixtures.
 
@@ -28,13 +34,6 @@ sh examples/replay.sh
 ```
 
 A verified main-branch [CI run](https://github.com/rudycelekli/verify-anything/actions) also retains its exact wheel, source archive, and SHA-256 checksums. Install the downloaded wheel into a fresh virtual environment and run `verify-anything demo` to try the installed commands without a checkout.
-
-Starting with `0.1.0a8`, the installed demo can save evidence for replay. Run the first command, copy the `run_id` from the `ACCEPTED` case, and use it in the second command.
-
-```sh
-verify-anything demo --evidence-dir demo-evidence
-verify-anything replay RUN_ID --evidence-dir demo-evidence
-```
 
 Verify the provided CSV transformation and preserve the observations.
 

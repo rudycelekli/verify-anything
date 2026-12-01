@@ -4,6 +4,21 @@ This benchmark measures whether the verifier reaches the declared verdict on rep
 
 ## Exact-wheel results
 
+### Public alpha 0.1.0a8
+
+The published wheel has SHA-256 `fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24`. The hosted Linux and native macOS benchmark runs used identical wheel bytes and fixture manifests. The public download was also installed in a fresh environment and replayed all three demo verdicts. [GitHub release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8) · [Build and hosted benchmarks](https://github.com/rudycelekli/verify-anything/actions/runs/46571966345)
+
+| Measurement | Hosted Linux | Native macOS |
+| --- | ---: | ---: |
+| Development labels matched | 300/300 | 300/300 |
+| Workflow labels matched | 36/36 | 36/36 |
+| Clean-room attempts with all three demo replays | 5/5 | 5/5 |
+| Median time to save demo evidence and replay the accepted case, after installation | 148 ms | 136 ms |
+
+Five additional native macOS attempts exercised signed portable handoff. Each replayed the accepted case in a second clean environment and rejected a different public key. These measurements use synthetic fixtures and a maintainer-operated workflow. Independent onboarding and protected outcomes remain open.
+
+### Alpha 0.1.0a7 baseline
+
 These runs used the same benchmark source and CPython 3.12.11 on arm64 Darwin 27.0.0. The [published GitHub alpha 0.1.0a7](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a7) wheel has SHA-256 `a4e24f30623313aad3434f2cd51e0f6d14a4ae19aa9a81157a7896d9e71cd10e`. The main-branch candidate is [source revision `1d9d510`](https://github.com/rudycelekli/verify-anything/commit/1d9d510), built by [CI run 46564347272](https://github.com/rudycelekli/verify-anything/actions/runs/46564347272). Its wheel SHA-256 is `35e4ad65ffe7642ae30d0b8457d518b6e2f9e560749a3da9dab97e731aefa743`. Record the hash when comparing wheels that report the same package version.
 
 | Measurement | Published alpha | Main-branch candidate |

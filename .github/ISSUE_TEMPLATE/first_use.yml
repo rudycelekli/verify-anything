@@ -1,0 +1,34 @@
+name: First-use feedback
+description: Tell us how installation, the packaged demo, or replay went
+title: "[First use]: "
+body:
+  - type: markdown
+    attributes:
+      value: This is a public issue. Share the outcome and a short sanitized excerpt. Keep credentials, private paths, raw evidence bundles, and protected cases out of the report.
+  - type: input
+    id: environment
+    attributes:
+      label: Version and environment
+      description: Include the alpha version, operating system, architecture, and Python version. Include where you obtained the package.
+      placeholder: "0.1.0a8, macOS arm64, Python 3.12, GitHub release wheel"
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: How far did you get?
+      options:
+        - Download blocked
+        - Installation blocked
+        - Demo blocked
+        - Replay blocked
+        - Accepted replay completed
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What happened?
+      description: Describe the last command you tried. Include the verdict or a short sanitized error and any instructions that were unclear.
+    validations:
+      required: true
