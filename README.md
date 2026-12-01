@@ -31,9 +31,11 @@ From a checkout, install into a virtual environment and run the included fixture
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install .
-verify-anything demo
+verify-anything demo --evidence-dir demo-evidence --replay
 sh examples/replay.sh
 ```
+
+A development wheel with `demo --replay` saves all three demo receipts and replays them after the original demo directories are removed. Each case reports its replay verdict and whether the original run ID and mandatory checks matched. The demo uses exit code 0 when all expected outcomes and replays match.
 
 A verified main-branch [CI run](https://github.com/rudycelekli/verify-anything/actions) also retains its exact wheel, source archive, and SHA-256 checksums. Install the downloaded wheel into a fresh virtual environment and run `verify-anything demo` to try the installed commands without a checkout.
 

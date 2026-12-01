@@ -70,9 +70,13 @@ if [ -f benchmarks/json_pointer_relations.py ]; then
     "$python" -m benchmarks.json_pointer_relations --manifest "$results/pointer-relations-manifest.json" \
         --out "$results/pointer-relations-report.json" || status=1
 fi
+set --
+if "$python" -m benchmarks.onboarding --help | grep -qF -- '--demo-with-replay'; then
+    set -- --demo-with-replay
+fi
 "$python" -m benchmarks.onboarding \
     --wheel "$wheel" --wheel-sha256 "$wheel_sha" --version "$version" --runs 5 --replay-demo \
-    --out "$results/onboarding-report.json" || status=1
+    --out "$results/onboarding-report.json" "$@" || status=1
 if [ -f benchmarks/demo_handoff.py ]; then
     "$python" -m benchmarks.demo_handoff produce "$results/demo-handoff" || status=1
 fi

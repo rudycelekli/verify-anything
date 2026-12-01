@@ -30,6 +30,8 @@ Each invocation captures raw synthetic stdout, stderr, exit codes, and elapsed t
 
 Pass `--replay-demo` when the wheel supports `demo --evidence-dir`. This also saves the three bundled demo cases and replays each after the demo process exits. Each replay must preserve the verdict and mandatory checks and identify the original evidence run. The `demo_to_first_replay` metric covers saving the evidence and replaying the accepted case. The offline route measures it after installation and the ordinary CLI checks.
 
+For wheels with `demo --replay`, add `--demo-with-replay` to time and verify the single-command workflow independently of the separate-process replay checks. The result appears under `by_step.verify_demo_with_replay`.
+
 To exercise the README's public installation route, replace `--wheel PATH` with `--github-release rudycelekli/verify-anything` and specify the target alpha version and SHA-256. Pip fetches the wheel directly from GitHub with that hash in the URL. The benchmark keeps pip's report and checks the recorded URL, digest, package and version. With `--replay-demo`, its first CLI invocation saves the demo evidence and immediately replays it before running the ordinary checks. The `first_demo_replay` metric includes fresh environment setup, the public download and installation, the demo, and the accepted replay. Report this timing separately from staged offline installs and observed human attempts. [Hosted public install matrix](../.github/workflows/release-consumer.yml)
 
 ## Optional signed portable handoff

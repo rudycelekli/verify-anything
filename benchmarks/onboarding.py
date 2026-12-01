@@ -275,6 +275,16 @@ def check_demo_replay(raw: bytes, case: dict) -> None:
         raise ValueError("packaged demo replay changed its original verdict, identity, or checks")
 
 
+def check_demo_with_replay(raw: bytes) -> dict:
+    demo = check_demo(raw, with_evidence=True)
+    for case in demo["cases"]:
+        replay = case.get("replay", {})
+        if (replay.get("source_run_id") != case["run_id"] or replay.get("verdict") != case["expected"]
+                or replay.get("matched") is not True):
+            raise ValueError("automatic demo replay did not confirm the original case")
+    return demo
+
+
 def check_portable_replay(raw: bytes, run_id: str, signer: str, identity: str) -> None:
     document = check_verdict(raw, "ACCEPTED", identity, original=False)
     expected = {
@@ -367,7 +377,7 @@ def replay_demo_cases(trace, cli, store, demo, started_demo, result):
 
 def exercise(
     number: int, base_python: Path, wheel: PinnedWheel | GitHubWheel, version: str, signing: list[PinnedWheel], *,
-    replay_demo: bool = False,
+    replay_demo: bool = False, demo_with_replay: bool = False,
 ) -> dict:
     started = perf_counter_ns()
     result = {"attempt": number, "started_at": utc_now(), "steps": [], "passed": False}
@@ -449,6 +459,10 @@ def exercise(
                     trace, interpreter, base_python, cli, core_wheel,
                     signed_wheels, sender, runs["ACCEPTED"], identity,
                 )
+            if demo_with_replay:
+                trace.command("verify_demo_with_replay", [
+                    cli, "demo", "--evidence-dir", directory / "automatic-demo-evidence", "--replay",
+                ], inspect=check_demo_with_replay)
         result["passed"] = True
     except (AttemptFailed, OSError, RuntimeError, ValueError) as exc:
         result["failure"] = f"{type(exc).__name__}: {exc}"
@@ -497,7 +511,8 @@ def evaluate(args) -> dict:
     report["core_wheel"] = wheel.describe()
     report["signing_wheels"] = [item.describe() for item in signing]
     for number in range(1, args.runs + 1):
-        receipt = exercise(number, base_python, wheel, args.version, signing, replay_demo=args.replay_demo)
+        receipt = exercise(number, base_python, wheel, args.version, signing, replay_demo=args.replay_demo,
+                           demo_with_replay=args.demo_with_replay)
         report["attempts"].append(receipt)
         print(f"Attempt {number}/{args.runs}: {'PASS' if receipt['passed'] else 'FAIL'}", file=sys.stderr)
     attempts = report["attempts"]
@@ -547,6 +562,7 @@ def main() -> int:
     parser.add_argument("--runs", type=positive_count, default=5)
     parser.add_argument("--python", type=Path, default=Path(sys._base_executable))
     parser.add_argument("--replay-demo", action="store_true", help="verify and time the packaged demo evidence path")
+    parser.add_argument("--demo-with-replay", action="store_true", help="also test the demo's automatic replay option")
     parser.add_argument("--signing-wheel", nargs=2, action="append", default=[], metavar=("SHA256", "PATH"),
                         help="repeat for each already-local signing dependency wheel")
     args = parser.parse_args()

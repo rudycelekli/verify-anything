@@ -37,6 +37,8 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", help="Run three self-contained synthetic verification examples.")
     demo.add_argument("--evidence-dir", type=Path, help="Save replayable evidence for each demo case.")
+    demo.add_argument("--replay", action="store_true",
+                      help="Replay and check each saved case automatically. Requires --evidence-dir.")
     validate = commands.add_parser("validate", help="Validate a verification contract.")
     validate.add_argument("contract", type=Path)
 
@@ -117,13 +119,16 @@ def _validate_store_location(store: Path, *observed_roots: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     """Run a CLI invocation and return its stable process exit code."""
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    args = parser.parse_args(argv)
     if args.command == "demo":
         from .demo import run_demo
 
+        if args.replay and args.evidence_dir is None:
+            parser.error("demo --replay requires --evidence-dir")
         try:
             store = EvidenceStore(args.evidence_dir) if args.evidence_dir is not None else None
-            demonstration = run_demo(store=store)
+            demonstration = run_demo(store=store, replay=args.replay)
         except (VerifyAnythingError, OSError) as error:
             return _error("DEMO_UNAVAILABLE", error, inconclusive=True)
         _emit(demonstration)

@@ -171,6 +171,9 @@ jobs:
             printf 'Source distribution did not produce the required JSON Pointer report\n' >&2
             exit 1
           fi
+          if [ "$status" -eq 0 ]; then
+            jq -e '.by_step.verify_demo_with_replay.samples == 5' "$reports/onboarding-report.json" >/dev/null
+          fi
           exit "$status"
       - name: Sign the synthetic accepted evidence
         shell: bash

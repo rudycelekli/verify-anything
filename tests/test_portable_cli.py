@@ -65,6 +65,33 @@ class DemoCliTests(unittest.TestCase):
             self.assertEqual(outcome["verdict"], "INCONCLUSIVE")
             self.assertEqual(outcome["error"]["code"], "DEMO_UNAVAILABLE")
 
+    def test_demo_can_save_and_check_all_three_replays_in_one_invocation(self):
+        with TemporaryDirectory() as temporary:
+            store_path = Path(temporary) / "demo-evidence"
+            result = subprocess.run(
+                [sys.executable, "-m", "verify_anything", "demo", "--evidence-dir", str(store_path), "--replay"],
+                capture_output=True, check=False, timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            demonstration = json.loads(result.stdout)
+            self.assertTrue(demonstration["passed"])
+            self.assertEqual([row["verdict"] for row in demonstration["cases"]],
+                             ["ACCEPTED", "REJECTED", "INCONCLUSIVE"])
+            store = EvidenceStore(store_path)
+            for row in demonstration["cases"]:
+                self.assertEqual(row["replay"], {
+                    "source_run_id": row["run_id"], "verdict": row["expected"], "matched": True,
+                })
+                self.assertEqual(store.replay(row["run_id"]).verdict.value, row["verdict"])
+
+    def test_demo_replay_requires_an_evidence_directory(self):
+        result = subprocess.run(
+            [sys.executable, "-m", "verify_anything", "demo", "--replay"],
+            capture_output=True, check=False, timeout=10,
+        )
+        self.assertEqual(result.returncode, 3, result.stderr)
+        self.assertIn(b"requires --evidence-dir", result.stderr)
+
 
 @unittest.skipUnless(importlib.util.find_spec("cryptography"), "optional signing extra is absent")
 class PortableCliTests(unittest.TestCase):

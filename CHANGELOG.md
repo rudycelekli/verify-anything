@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0a9
+
+- Added `demo --evidence-dir DIRECTORY --replay` to save and check replay of all three demo verdicts in one command.
+
 ## 0.1.0a8
 
 - The installed demo can save replayable evidence for all three example verdicts with `demo --evidence-dir`.
