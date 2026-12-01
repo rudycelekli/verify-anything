@@ -107,7 +107,8 @@ def _check_install_retry(directory, environment, wheel, install, replay):
     evidence = directory / "demo-evidence"
     if (failed.returncode == 0 or b"missing-ca.pem" not in failed.stderr
             or failed.stderr.count(b"Retrying once") != 1 or not previous.is_file()
-            or evidence.exists() or (directory / ".venv/demo.json").exists()):
+            or evidence.exists() or (directory / ".venv/demo.json").exists()
+            or (directory / ".venv/demo-evidence").exists()):
         raise ValueError("README retry control must fail during download without starting the demo")
     def original_files():
         return {
@@ -116,6 +117,7 @@ def _check_install_retry(directory, environment, wheel, install, replay):
         }
 
     original_environment = original_files()
+    evidence.write_text("pre-existing file from another workflow", encoding="utf-8")
     venv = ".venv retry"
     retry_environment = environment | {"VERIFY_ANYTHING_DEMO_ENV": venv}
     output, _ = _run(install, directory, retry_environment)
@@ -123,10 +125,10 @@ def _check_install_retry(directory, environment, wheel, install, replay):
     output, _ = _run(replay, directory, retry_environment)
     check_demo_replay(output, accepted)
     _check_installed_wheel(directory, retry_environment, wheel, venv)
-    if original_files() != original_environment:
-        raise ValueError("retry changed the original environment")
+    if original_files() != original_environment or evidence.read_text() != "pre-existing file from another workflow":
+        raise ValueError("retry changed the original environment or the working directory's evidence path")
     return {"download_failure_detected": True, "original_environment_preserved": True, "accepted_replay": True,
-            "run_id": accepted["run_id"]}
+            "unrelated_evidence_path_preserved": True, "run_id": accepted["run_id"]}
 
 
 def _check_offline_install(directory, environment, document, wheel, offline_wheel, replay):
@@ -139,8 +141,11 @@ def _check_offline_install(directory, environment, document, wheel, offline_whee
     if sha256(approved).hexdigest() != wheel.digest:
         raise ValueError("offline test requires the exact published wheel")
     path = directory / wheel.name
-    path.write_bytes(approved + b"changed bytes")
     env = environment | OFFLINE_PROXIES
+    missing = subprocess.run(["sh", "-c", install], cwd=directory, env=env, capture_output=True, timeout=30)
+    if missing.returncode == 0 or b"Wheel not found" not in missing.stderr or (directory / ".venv").exists():
+        raise ValueError("the offline instructions must report a missing wheel before creating an environment")
+    path.write_bytes(approved + b"changed bytes")
     failed = subprocess.run(["sh", "-c", install], cwd=directory, env=env, capture_output=True, timeout=30)
     if failed.returncode == 0 or b"Wheel SHA-256 mismatch" not in failed.stderr or (directory / ".venv").exists():
         raise ValueError("the offline instructions must reject altered bytes before creating an environment")
@@ -150,7 +155,8 @@ def _check_offline_install(directory, environment, document, wheel, offline_whee
     output, _ = _run(replay, directory, env)
     check_demo_replay(output, accepted)
     _check_installed_wheel(directory, env, wheel, ".venv", source_url=path.as_uri())
-    return {"changed_wheel_rejected_before_setup": True, "installed_from_local_file": True,
+    return {"missing_wheel_reported_before_setup": True, "changed_wheel_rejected_before_setup": True,
+            "installed_from_local_file": True,
             "accepted_replay": True, "run_id": accepted["run_id"]}
 
 
