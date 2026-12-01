@@ -1,6 +1,7 @@
 import copy
 import csv
 from dataclasses import replace
+from decimal import InvalidOperation, localcontext
 from errno import EACCES, ENOSPC
 from importlib.resources import files
 from itertools import product
@@ -88,6 +89,24 @@ class ContractTests(unittest.TestCase):
                 path.write_text(value)
                 with self.subTest(value=value), self.assertRaises(VerifyAnythingError):
                     Contract.load(path)
+
+    def test_cli_rejects_a_contract_number_outside_the_decimal_range(self):
+        contract = document(declaration("json_equal", {"path": "out", "expected": "VALUE"}))
+        with TemporaryDirectory() as temporary:
+            path = Path(temporary) / "contract.json"
+            path.write_text(json.dumps(contract).replace('"VALUE"', "1e-9999999999999999999999999"))
+            for trap_enabled in (True, False):
+                with self.subTest(trap_enabled=trap_enabled), localcontext() as context:
+                    context.traps[InvalidOperation] = trap_enabled
+                    with self.assertRaisesRegex(VerifyAnythingError, "numeric range"):
+                        Contract.load(path)
+            result = subprocess.run(
+                [sys.executable, "-m", "verify_anything", "validate", str(path)],
+                capture_output=True, check=False, timeout=10,
+            )
+            self.assertEqual(result.returncode, 3, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["error"]["code"], "INVALID_CONTRACT")
+            self.assertEqual(result.stderr, b"")
 
     def test_json_pointer_syntax_is_validated_before_observation(self):
         for pointer in (None, [], "key", "#/key", "/~", "/~2", "/nested\n/~3"):
@@ -199,6 +218,15 @@ class VerificationTests(unittest.TestCase):
             with self.subTest(raw=raw):
                 path.write_text(raw)
                 self.assertIs(self.evaluate(check).verdict, expected)
+
+    def test_out_of_range_observed_json_remains_inconclusive_on_replay(self):
+        (self.after / "out").write_text('{"value":1e-9999999999999999999999999}')
+        check = declaration("json_equal", {"path": "out", "expected": {"value": 0}})
+        verdict = self.evaluate(check)
+        self.assertIs(verdict.verdict, Verdict.INCONCLUSIVE)
+        self.assertEqual(verdict.checks[-1].code, "numeric_work_limit")
+        store = EvidenceStore(self.root / "evidence")
+        self.assertEqual(store.replay(store.write(verdict)).checks, verdict.checks)
 
     def test_json_pointer_resolves_exact_values_and_distinguishes_missing_from_null(self):
         path = self.after / "out"

@@ -4,6 +4,7 @@
 
 - Added `demo --evidence-dir DIRECTORY --replay` to save and check replay of all three demo verdicts in one command.
 - Report common evidence storage failures, including occupied paths, permission errors, and full or read-only filesystems.
+- Report contract numbers outside the supported numeric range as invalid contract input through the CLI and SDK.
 
 ## 0.1.0a8
 

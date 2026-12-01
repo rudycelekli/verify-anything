@@ -1,6 +1,6 @@
 """Shared encoding and validation for the version-one protocol."""
 
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import hashlib
 import json
 import math
@@ -29,7 +29,13 @@ def _parse_float(text):
     value = float(text)
     if not math.isfinite(value):
         _invalid_constant(text)
-    if Decimal(text) != Decimal(str(value)):
+    try:
+        exact = Decimal(text)
+    except InvalidOperation as exc:
+        raise VerifyAnythingError("JSON number exceeds the supported numeric range") from exc
+    if not exact.is_finite():
+        raise VerifyAnythingError("JSON number exceeds the supported numeric range")
+    if exact != Decimal(str(value)):
         raise VerifyAnythingError("JSON fractional precision exceeds the contract encoding")
     return value
 
