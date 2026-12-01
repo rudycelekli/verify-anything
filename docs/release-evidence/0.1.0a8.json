@@ -448,6 +448,49 @@
     "verify_anything-0.1.0a8-py3-none-any.whl": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
     "verify_anything-0.1.0a8.tar.gz": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb"
   },
+  "quick_start_recovery": {
+    "configurations": [
+      {
+        "install_retry": {
+          "accepted_replay": true,
+          "original_environment_preserved": true,
+          "unrelated_evidence_path_preserved": true
+        },
+        "machine": "x86_64",
+        "offline_install": {
+          "accepted_replay": true,
+          "changed_wheel_rejected_before_setup": true,
+          "missing_wheel_reported_before_setup": true
+        },
+        "python": "3.12.16",
+        "report_sha256": "074bba3823c261ed546372c244fc394ea58033b6eba7f8e342d6f4437f739b02",
+        "runner": "ubuntu-24.04",
+        "system": "Linux"
+      },
+      {
+        "install_retry": {
+          "accepted_replay": true,
+          "original_environment_preserved": true,
+          "unrelated_evidence_path_preserved": true
+        },
+        "machine": "arm64",
+        "offline_install": {
+          "accepted_replay": true,
+          "changed_wheel_rejected_before_setup": true,
+          "missing_wheel_reported_before_setup": true
+        },
+        "python": "3.12.10",
+        "report_sha256": "031218b6c9a63131cf1650fdf8826faff1f3bab8c11e39b4ee08a3d351823eae",
+        "runner": "macos-15",
+        "system": "Darwin"
+      }
+    ],
+    "readme_sha256": "65ffcf64b19c03ecdd359064564105655705c307bb76e23faf7cdf5f1a850a74",
+    "readme_url": "https://github.com/rudycelekli/verify-anything/blob/a3ec220f45bab7bcae6d13c5f12bb1572b334951/README.md#quick-start",
+    "scope": "automated-readme-recovery",
+    "verification_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46667077134",
+    "verification_workflow_revision": "a3ec220f45bab7bcae6d13c5f12bb1572b334951"
+  },
   "release_download_probe": {
     "configurations": 16,
     "outcomes": {
