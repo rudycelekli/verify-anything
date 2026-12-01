@@ -1,11 +1,13 @@
 """Offline benchmark tests with synthetic artifacts and no installed-package dependency."""
 
 import argparse
+from email.message import Message
 from hashlib import sha256
 import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -14,9 +16,23 @@ from benchmarks.onboarding import (
     check_portable_replay, check_verdict, child_environment, evaluate, make_fixtures, timing,
 )
 from benchmarks.public_install_summary import summarize
+from benchmarks.release_download_probe import _receive
 
 
 class OnboardingTests(unittest.TestCase):
+    def test_release_download_probe_classifies_expiry_without_recording_redirect_credentials(self):
+        headers = Message()
+        headers["Content-Type"] = "text/html; charset=utf-8"
+        body = b"<html>jwt:expired</html>"
+        response = SimpleNamespace(headers=headers, read=lambda _: body, getcode=lambda: 618,
+                                   geturl=lambda: "https://release-assets.githubusercontent.com/path?token=fixture-token")
+        report = _receive(response, "a" * 64)
+        self.assertEqual(report["outcome"], "expired_redirect")
+        self.assertEqual(report["response_host"], "release-assets.githubusercontent.com")
+        self.assertEqual(report["body_sha256"], sha256(body).hexdigest())
+        self.assertNotIn(b"fixture-token", canonical(report))
+        self.assertNotIn(body, canonical(report))
+
     def test_public_install_summary_retains_failed_first_attempt_after_recovery(self):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)
