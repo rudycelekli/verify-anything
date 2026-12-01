@@ -106,6 +106,18 @@ python -m benchmarks.plot_impact \
   --out docs/images/benchmark-impact.png
 ```
 
+For a candidate that includes `--expect-transitions`, add `--check-expected-transitions` to the benchmark command and use that candidate's verified wheel and digest. The additional scenarios check exact matches, ten unexpected rejections, a declaration assigned to the wrong receipt, incomplete evidence, and an omitted control. The hosted Linux and macOS benchmark runs all five against the verified wheel. [Transition policy format](../examples/README.md#gate-intentional-verdict-changes)
+
+The locally installed candidate at `2cf5386` returned the expected exit code on all 25 trials and preserved all 94 evidence files. [Exact local wheel and report hashes](release-evidence/0.1.0a9-2cf5386.json)
+
+| Declared policy scenario | Result | Detail |
+| --- | --- | --- |
+| Declare all 20 observed changes | Pass (0) | All 30 comparable decisions matched the policy. |
+| Declare only the 10 new acceptances | Fail (1) | 10 unexpected rejections and two unavailable receipts. |
+| Move one declaration to another receipt | Fail (1) | Two mismatches despite the same declared change count. |
+| Include two unavailable receipts with an otherwise correct policy | Inconclusive (2) | No confirmed mismatches. |
+| Omit one pinned control receipt from the command | Invalid policy (3) | The command and policy selected different receipt sets. |
+
 ### Alpha 0.1.0a9 candidate at `74eac59`
 
 The locally rebuilt wheel and source archive matched the hosted distributions byte for byte. The exact wheel passed clean install and demo replay on all 16 combinations of Python 3.11–3.14, Linux x86-64 and ARM64, and macOS Intel and ARM64. The same configurations passed 480 optional signing, portable replay, and MCP tests, with no skips. Each Intel run built the pinned `cryptography` source with its hosted Rust, Xcode, and Homebrew OpenSSL toolchain. Compilation took 128–165 seconds. The Intel result verifies this source-build path on the hosted runner. [Exact artifact and report hashes](release-evidence/0.1.0a9-74eac59.json) · [Compatibility run](https://github.com/rudycelekli/verify-anything/actions/runs/46688328971)

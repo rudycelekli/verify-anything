@@ -80,24 +80,32 @@ def snapshot(evidence):
     return {path.relative_to(evidence): digest(path.read_bytes()) for path in evidence.rglob("*") if path.is_file()}
 
 
-def measure(command, evidence, contract, expected, status, exit_code):
-    ids = [row[0] for row in expected]
+def repeat(command, exit_code):
     samples, output = [], None
     for _ in range(REPEATS):
         start = perf_counter()
-        raw = run([*command, "compare-contract", *ids, "--contract", contract,
-                   "--evidence-dir", evidence, "--preserve-verdicts"], expected=exit_code)
+        raw = run(command, expected=exit_code)
         samples.append((perf_counter() - start) * 1000)
         if output is not None and raw != output:
-            raise ValueError(f"{status} produced different report bytes across repeats")
+            raise ValueError(f"exit {exit_code} produced different report bytes across repeats")
         output = raw
-    report = json.loads(output)
+    return json.loads(output), {"repeats": len(samples), "median_cli_ms": round(median(samples), 3),
+                                "report_sha256": digest(output), "same_json_bytes": True}
+
+
+def measure(command, evidence, contract, expected, status, exit_code, *, policy_file=None, expected_gate=None):
+    ids = [row[0] for row in expected]
+    flags = ["--preserve-verdicts"] if policy_file is None else ["--expect-transitions", policy_file]
+    report, metrics = repeat([*command, "compare-contract", *ids, "--contract", contract,
+                              "--evidence-dir", evidence, *flags], exit_code)
     pairs = Counter((old, new) for _, old, new in expected if old is not None)
     matrix = {old: {new: pairs[old, new] for new in VERDICTS} for old in VERDICTS}
     compared = sum(pairs.values())
     changed = sum(count for (old, new), count in pairs.items() if old != new)
     unavailable = len(ids) - compared
-    gate = {"policy": "preserve-verdicts", "status": status, "verdicts_changed": changed}
+    gate = expected_gate if expected_gate is not None else {
+        "policy": "preserve-verdicts", "status": status, "verdicts_changed": changed,
+    }
     rows = [(row["source_run_id"], row.get("original", {}).get("verdict"), row.get("proposed", {}).get("verdict"))
             for row in report["comparisons"]]
     error_codes = [row.get("error", {}).get("code") for row in report["comparisons"]]
@@ -107,8 +115,51 @@ def measure(command, evidence, contract, expected, status, exit_code):
             != (len(ids), compared, unavailable)):
         raise ValueError(f"{status} report differs from the synthetic oracle")
     return {"status": status, "exit": exit_code, "compared": compared, "changed": changed, "unavailable": unavailable,
-            "transitions": matrix, "repeats": len(samples), "median_cli_ms": round(median(samples), 3),
-            "report_sha256": digest(output), "same_json_bytes": True}
+            "transitions": matrix, **metrics}
+
+
+def measure_declared(command, evidence, proposal, receipts, missing):
+    policy_path = proposal.with_name("policy.json")
+    contract_pin = digest(proposal.read_bytes())
+    actual = {run_id: (old, new) for run_id, old, new in receipts}
+    changed = {run_id: pair for run_id, pair in actual.items() if pair[0] != pair[1]}
+    newly_accepted = {run_id: pair for run_id, pair in changed.items() if pair[1] == "ACCEPTED"}
+    tightened = [run_id for run_id in changed if run_id not in newly_accepted]
+    moved = next(iter(newly_accepted))
+    wrong = next(run_id for run_id, pair in actual.items() if pair == ("REJECTED", "REJECTED"))
+    swapped = dict(changed)
+    swapped[wrong] = swapped.pop(moved)
+    scenarios = {}
+    for name, expected, declarations, status, exit_code, rejected_ids in (
+        ("all_changes_declared", receipts, changed, "PASS", 0, []),
+        ("only_new_acceptances_declared", receipts + missing, newly_accepted, "FAIL", 1, tightened),
+        ("wrong_receipt_same_change_count", receipts, swapped, "FAIL", 1, [moved, wrong]),
+        ("correct_policy_incomplete_evidence", receipts + missing, changed, "INCONCLUSIVE", 2, []),
+    ):
+        ids = [row[0] for row in expected]
+        document = {"schema_version": 1, "proposed_contract_sha256": contract_pin, "run_ids": ids,
+                    "transitions": {run_id: {"original": old, "proposed": new}
+                                    for run_id, (old, new) in declarations.items()}}
+        policy_path.write_bytes(encode(document))
+        mismatches = []
+        for run_id in sorted(rejected_ids, key=ids.index):
+            original, candidate = actual[run_id]
+            wanted_original, wanted_proposed = declarations.get(run_id, (original, original))
+            mismatches.append({"source_run_id": run_id, "expected_original": wanted_original,
+                               "expected_proposed": wanted_proposed, "actual_original": original,
+                               "actual_proposed": candidate})
+        gate = {"policy": "expect-transitions", "status": status, "transitions_declared": len(declarations),
+                "policy_sha256": digest(encode(document)), "mismatches": mismatches}
+        scenarios[name] = measure(command, evidence, proposal, expected, status, exit_code,
+                                  policy_file=policy_path, expected_gate=gate) | {
+                                      "mismatches": len(mismatches), "transitions_declared": len(declarations),
+                                  }
+    smaller_cohort = [run_id for run_id, _, _ in receipts + missing if run_id != wrong]
+    report, metrics = repeat([*command, "compare-contract", *smaller_cohort, "--contract", proposal,
+                              "--evidence-dir", evidence, "--expect-transitions", policy_path], 3)
+    if report.get("error", {}).get("code") != "INVALID_TRANSITION_POLICY":
+        raise ValueError("omitting a pinned receipt must invalidate the transition policy")
+    return scenarios | {"omitted_receipt": {"exit": 3, **metrics}}
 
 
 def evaluate(args, fixture):
@@ -133,13 +184,17 @@ def evaluate(args, fixture):
             "missing_or_revoked": measure(candidate, evidence, original, unchanged + missing, "INCONCLUSIVE", 2),
             "changed_and_unavailable": measure(candidate, evidence, proposal, receipts + missing, "FAIL", 1),
         }
+        declared = measure_declared(candidate, evidence, proposal, receipts, missing) if args.check_expected_transitions else None
         if snapshot(evidence) != start:
             raise ValueError("contract comparison modified the evidence store")
-        return {"schema_version": 1, "baseline_wheel_sha256": args.baseline_sha256,
-                "candidate_wheel_sha256": args.candidate_sha256,
-                "runtime": {"system": platform.system(), "architecture": platform.machine(),
-                            "python": platform.python_version()},
-                "evidence_files_unchanged": len(start), "scenarios": scenarios}
+        report = {"schema_version": 1, "baseline_wheel_sha256": args.baseline_sha256,
+                  "candidate_wheel_sha256": args.candidate_sha256,
+                  "runtime": {"system": platform.system(), "architecture": platform.machine(),
+                              "python": platform.python_version()},
+                  "evidence_files_unchanged": len(start), "scenarios": scenarios}
+        if declared is not None:
+            report["expected_transition_scenarios"] = declared
+        return report
 
 
 def main():
@@ -148,6 +203,8 @@ def main():
         parser.add_argument(f"--{role}-wheel", required=True, type=Path)
         parser.add_argument(f"--{role}-sha256", required=True)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--check-expected-transitions", action="store_true",
+                        help="Also exercise the candidate's declared transition policy.")
     args = parser.parse_args()
     fixture = Path(__file__).resolve().parents[1] / "examples" / "data"
     try:

@@ -1,0 +1,233 @@
+{
+  "baseline_wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+  "candidate_wheel_sha256": "edd64dad64a3d3bc65f436bd8e348f6b6a9ba0d5b3552a272e9e753663688f02",
+  "evidence_files_unchanged": 94,
+  "expected_transition_scenarios": {
+    "all_changes_declared": {
+      "changed": 20,
+      "compared": 30,
+      "exit": 0,
+      "median_cli_ms": 291.062,
+      "mismatches": 0,
+      "repeats": 5,
+      "report_sha256": "37fba1660b7ccfaf38203d1cd7d168a2f5d6d14812b6793a9ace800f87a1912f",
+      "same_json_bytes": true,
+      "status": "PASS",
+      "transitions": {
+        "ACCEPTED": {
+          "ACCEPTED": 0,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 10
+        },
+        "INCONCLUSIVE": {
+          "ACCEPTED": 0,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 0
+        },
+        "REJECTED": {
+          "ACCEPTED": 10,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 10
+        }
+      },
+      "transitions_declared": 20,
+      "unavailable": 0
+    },
+    "correct_policy_incomplete_evidence": {
+      "changed": 20,
+      "compared": 30,
+      "exit": 2,
+      "median_cli_ms": 318.002,
+      "mismatches": 0,
+      "repeats": 5,
+      "report_sha256": "d42a9cd2c150db34762436d20391fec8f36ace1b500f18c9f338bc666ff3845a",
+      "same_json_bytes": true,
+      "status": "INCONCLUSIVE",
+      "transitions": {
+        "ACCEPTED": {
+          "ACCEPTED": 0,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 10
+        },
+        "INCONCLUSIVE": {
+          "ACCEPTED": 0,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 0
+        },
+        "REJECTED": {
+          "ACCEPTED": 10,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 10
+        }
+      },
+      "transitions_declared": 20,
+      "unavailable": 2
+    },
+    "omitted_receipt": {
+      "exit": 3,
+      "median_cli_ms": 150.765,
+      "repeats": 5,
+      "report_sha256": "60f493e2f2d29040b26f014af25bf48324b131657f7139afc7da7a9c5bc66a98",
+      "same_json_bytes": true
+    },
+    "only_new_acceptances_declared": {
+      "changed": 20,
+      "compared": 30,
+      "exit": 1,
+      "median_cli_ms": 256.858,
+      "mismatches": 10,
+      "repeats": 5,
+      "report_sha256": "139267d77400507d84e50c02baa1d1b2549646cc1f756e6e65e39017964fe433",
+      "same_json_bytes": true,
+      "status": "FAIL",
+      "transitions": {
+        "ACCEPTED": {
+          "ACCEPTED": 0,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 10
+        },
+        "INCONCLUSIVE": {
+          "ACCEPTED": 0,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 0
+        },
+        "REJECTED": {
+          "ACCEPTED": 10,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 10
+        }
+      },
+      "transitions_declared": 10,
+      "unavailable": 2
+    },
+    "wrong_receipt_same_change_count": {
+      "changed": 20,
+      "compared": 30,
+      "exit": 1,
+      "median_cli_ms": 324.878,
+      "mismatches": 2,
+      "repeats": 5,
+      "report_sha256": "0fbdc96d65d14269c62ac1635bf17aa8e794c1dfc12c2989326aef0257984924",
+      "same_json_bytes": true,
+      "status": "FAIL",
+      "transitions": {
+        "ACCEPTED": {
+          "ACCEPTED": 0,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 10
+        },
+        "INCONCLUSIVE": {
+          "ACCEPTED": 0,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 0
+        },
+        "REJECTED": {
+          "ACCEPTED": 10,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 10
+        }
+      },
+      "transitions_declared": 20,
+      "unavailable": 0
+    }
+  },
+  "local_distributions_sha256": {
+    "verify_anything-0.1.0a9-py3-none-any.whl": "edd64dad64a3d3bc65f436bd8e348f6b6a9ba0d5b3552a272e9e753663688f02",
+    "verify_anything-0.1.0a9.tar.gz": "259e23f3182308dc5696bb0fafb306f1166ad5f3eed9a1127b785e349466e6c9"
+  },
+  "runtime": {
+    "architecture": "arm64",
+    "python": "3.13.13",
+    "system": "Darwin"
+  },
+  "scenarios": {
+    "changed_and_unavailable": {
+      "changed": 20,
+      "compared": 30,
+      "exit": 1,
+      "median_cli_ms": 250.753,
+      "repeats": 5,
+      "report_sha256": "3c808ecbc28d01f8ad592e184cf39ba1aa690c78d3979e91ddc2e022f0ed4577",
+      "same_json_bytes": true,
+      "status": "FAIL",
+      "transitions": {
+        "ACCEPTED": {
+          "ACCEPTED": 0,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 10
+        },
+        "INCONCLUSIVE": {
+          "ACCEPTED": 0,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 0
+        },
+        "REJECTED": {
+          "ACCEPTED": 10,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 10
+        }
+      },
+      "unavailable": 2
+    },
+    "missing_or_revoked": {
+      "changed": 0,
+      "compared": 30,
+      "exit": 2,
+      "median_cli_ms": 267.618,
+      "repeats": 5,
+      "report_sha256": "c1c38cd74912c5790d39771308d57ca5e3795e2e5afa4f80a7b41f86eb0c3c19",
+      "same_json_bytes": true,
+      "status": "INCONCLUSIVE",
+      "transitions": {
+        "ACCEPTED": {
+          "ACCEPTED": 10,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 0
+        },
+        "INCONCLUSIVE": {
+          "ACCEPTED": 0,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 0
+        },
+        "REJECTED": {
+          "ACCEPTED": 0,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 20
+        }
+      },
+      "unavailable": 2
+    },
+    "unchanged": {
+      "changed": 0,
+      "compared": 30,
+      "exit": 0,
+      "median_cli_ms": 294.762,
+      "repeats": 5,
+      "report_sha256": "dac0ecabf8016aa3192ed7adaa2bbd567d510224acba4c237a46d5a0d9d15820",
+      "same_json_bytes": true,
+      "status": "PASS",
+      "transitions": {
+        "ACCEPTED": {
+          "ACCEPTED": 10,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 0
+        },
+        "INCONCLUSIVE": {
+          "ACCEPTED": 0,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 0
+        },
+        "REJECTED": {
+          "ACCEPTED": 0,
+          "INCONCLUSIVE": 0,
+          "REJECTED": 20
+        }
+      },
+      "unavailable": 0
+    }
+  },
+  "schema_version": 1,
+  "scope": "Local generated CSV receipts. Durations include CLI startup and are diagnostic.",
+  "source_ci_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46691487309",
+  "source_revision": "2cf538648b03689de318ef4f6b8da89f2e2f58cf"
+}
