@@ -1,0 +1,53 @@
+{
+  "build": {
+    "artifact_id": 15539941152,
+    "jobs_passed": 13,
+    "local_clean_rebuild_byte_identical": true,
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46745155347"
+  },
+  "compatibility": {
+    "core_configurations_passed": 16,
+    "extras_configurations_passed": 16,
+    "extras_tests_passed": 480,
+    "harness_revision": "66587e0725e2ba5777576e0780a143bfe7db71e8",
+    "intel_source_builds": 4,
+    "local_reaudit_byte_identical": true,
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46745673019",
+    "summary_archive_digest": "sha256:28939ae4d3113313e4b9d9e6f834b350b514fe854d62b373ef1a78d488702026",
+    "summary_artifact_id": 15540323271,
+    "summary_report_sha256": "641aa55f83bddc9018613bb5b73e83f791f3883f345f363f8fe64f3a0c8c9146"
+  },
+  "distributions": {
+    "verify_anything-0.1.0a9-py3-none-any.whl": "dc1d0907f1d67ac78358ac676737e16568448ac7e266d14defb1b13cd397d961",
+    "verify_anything-0.1.0a9.tar.gz": "463b467722adee0928d099394ec8e8fd9ba19a296b615a54ba361fa11d43d9aa"
+  },
+  "independent_onboarding_measured": false,
+  "local_offline_reproduction": {
+    "benchmark_suite_tests_passed": 98,
+    "clean_installs_and_demo_replays": 5,
+    "development_labels_matched": 300,
+    "machine": "arm64",
+    "network_disabled": true,
+    "pointer_relations_matched": 192,
+    "python": "3.12",
+    "report_sha256": {
+      "development-report.json": "111b3a6ef146dd6ea3368e22d2a39062b2e79ecbe0669d78290978eb64eaf1cd",
+      "onboarding-report.json": "8f544b7729dff45130922b227b48f3b9f51cf935b2d3635b5b7c1e56aebd56a9",
+      "pointer-relations-report.json": "b7cab190b27ae9dae5497e8787f410af3a0ce36fc79a3aba18a439f334e4cc48",
+      "reviewer-handoff/primary-score.json": "23cf70eaacbe62982b270d967bf3454880b9b19f014c182357d10da83c6f3bb1",
+      "workflow-report.json": "7d020ad5dc9785558dd7e8e2f239347e7055a638211d3b78559704dd995a24aa"
+    },
+    "system": "Darwin",
+    "workflow_labels_matched": 36
+  },
+  "protected_evaluation_performed": false,
+  "publishing_preflight": {
+    "evidence_artifact_id": 15540981264,
+    "public_install_job": "skipped",
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46746941084",
+    "upload_job": "skipped"
+  },
+  "schema_version": 1,
+  "source_revision": "6af980d093f10ba8388b011d1854e322f90d7f07",
+  "version": "0.1.0a9"
+}
