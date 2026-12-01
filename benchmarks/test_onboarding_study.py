@@ -21,6 +21,7 @@ class OnboardingStudyTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.platform = {"Linux": "Linux", "Darwin": "macOS"}[platform.system()]
+        self.architecture = "arm64" if platform.machine() in ("arm64", "aarch64") else "x86_64"
         self.wheel_sha = "a" * 64
 
     def attempt(self, participant, *, verdict="ACCEPTED", **overrides):
@@ -46,6 +47,7 @@ class OnboardingStudyTests(unittest.TestCase):
             }],
             "environment": environment or {
                 "python_full_version": platform.python_version(), "platform_system": platform.system(),
+                "platform_machine": platform.machine(),
             },
         })
 
@@ -57,14 +59,16 @@ class OnboardingStudyTests(unittest.TestCase):
         pin = write_document(directory / f"{participant}.json", store.replay(row["run_id"]).to_dict() | overrides)
         return row | {"replay_output_sha256": pin, "finished_at": datetime.now(timezone.utc).isoformat()}
 
-    def write_plan(self, path, roster, classification, *, version=3, source=None):
+    def write_plan(self, path, roster, classification, *, version=4, source=None, architectures=None):
         wheel = {"path": "test.whl", "sha256": self.wheel_sha}
         if source is not None:
             wheel["public_source"] = source
         return write_document(self.root / path, {
             "schema_version": version, "study_id": "synthetic", "classification": classification,
             "delivery_route": "supplied-wheel" if source is None else "public-download", "wheel": wheel,
-            "roster": [{"participant": name, "platform": self.platform} for name in roster],
+            "roster": [{"participant": name, "platform": self.platform} |
+                       ({"architecture": (architectures or {}).get(name, self.architecture)} if version == 4 else {})
+                       for name in roster],
         })
 
     def report(self, roster, rows, *, classification="synthetic-validation", plan_sha=None):
@@ -164,8 +168,65 @@ class OnboardingStudyTests(unittest.TestCase):
         report = self.report(["legacy"], [row], plan_sha=pin)
         self.assertEqual(report["participant_outcomes"], {"legacy": "success"})
         self.assertFalse(report["delivery_route_binding_required"])
-        with self.assertRaisesRegex(VerifyAnythingError, "schema version 3"):
+        with self.assertRaisesRegex(VerifyAnythingError, "schema version 4"):
             freeze_plan(self.root, draft="plan.json", protocol="protocol.md", out="frozen.json")
+
+    def test_architecture_is_bound_to_install_demo_and_replay_and_reported_by_cohort(self):
+        roster = ["matched", "install-mismatch", "demo-mismatch", "replay-mismatch", "no-platform-run"]
+        other = "x86_64" if self.architecture == "arm64" else "arm64"
+        self.write_plan("invalid.json", roster, "observer-recorded", architectures={"matched": "unknown"})
+        self.write_plan("draft.json", roster, "observer-recorded", architectures={roster[-1]: other})
+        (self.root / "protocol.md").write_text("Record the participant interpreter architecture.\n")
+        with patch("benchmarks.onboarding_study.verify_installed_wheel"):
+            with self.assertRaisesRegex(VerifyAnythingError, "invalid study architecture"):
+                freeze_plan(self.root, draft="invalid.json", protocol="protocol.md", out="invalid-plan.json")
+            pin = freeze_plan(self.root, draft="draft.json", protocol="protocol.md", out="plan.json")
+        environment = {
+            "python_full_version": platform.python_version(), "platform_system": platform.system(),
+            "platform_machine": "aarch64" if self.architecture == "arm64" else "AMD64",
+        }
+        rows = []
+        for name in roster[:-1]:
+            selected = environment | ({"platform_machine": other} if name == "install-mismatch" else {})
+            install = self.installation(name, selected)
+            if name == "demo-mismatch":
+                with patch("verify_anything.engine.platform.machine", return_value=other):
+                    row = self.attempt(name, install_report_sha256=install)
+            else:
+                row = self.attempt(name, install_report_sha256=install)
+            if name == "replay-mismatch":
+                replay = EvidenceStore(self.root / "evidence" / name).replay(row["run_id"]).to_dict()
+                row = self.replay_output(row, environment=replay["environment"] | {"machine": other})
+            else:
+                row = self.replay_output(row)
+            rows.append(row)
+        report = self.report(roster, rows, plan_sha=pin)
+        self.assertTrue(report["architecture_binding_required"])
+        self.assertEqual(report["participant_outcomes"], {
+            "matched": "success", "install-mismatch": "install_unverified", "demo-mismatch": "replay_unverified",
+            "replay-mismatch": "replay_output_unverified", "no-platform-run": "missing",
+        })
+        by_arch = report["platforms"][self.platform]["by_architecture"]
+        self.assertEqual(by_arch[self.architecture]["success_rate"], 1 / 4)
+        self.assertEqual(by_arch[other]["outcomes"], {"missing": 1})
+
+    def test_existing_frozen_v3_plan_keeps_its_os_only_scoring(self):
+        self.write_plan("draft.json", ["original"], "observer-recorded", version=3)
+        protocol = b"Existing study protocol.\n"
+        (self.root / "protocol.md").write_bytes(protocol)
+        original = read_json((self.root / "draft.json").read_bytes())
+        pin = write_document(self.root / "plan.json", original | {
+            "frozen_at": datetime.now(timezone.utc).isoformat(),
+            "protocol": {"path": "protocol.md", "sha256": sha256(protocol)},
+        })
+        environment = {"python_full_version": platform.python_version(), "platform_system": platform.system()}
+        install = self.installation("original", environment)
+        result = self.replay_output(self.attempt("original", install_report_sha256=install))
+        report = self.report(["original"], [result], plan_sha=pin)
+        self.assertTrue(report["observer_window_required"])
+        self.assertFalse(report["architecture_binding_required"])
+        self.assertEqual(report["participant_outcomes"], {"original": "success"})
+        self.assertNotIn("by_architecture", report["platforms"][self.platform])
 
     def test_timed_study_bounds_the_demo_and_replay_and_keeps_late_attempts(self):
         roster = ["on-time", "understated", "started-late", "ended-early", "future", "absent-window"]

@@ -20,10 +20,18 @@ from .run import binomial_diagnostic
 
 
 PLATFORMS = {"Linux": "Linux", "macOS": "Darwin"}
+ARCHITECTURES = ("x86_64", "arm64")
 DEADLINE_SECONDS = 300
 MINIMUM_ATTEMPTS = 30
 TIMED_STUDY_SCHEMA = 3
+ARCHITECTURE_STUDY_SCHEMA = 4
 CAPTURE_ISSUES = ("install_unverified", "replay_output_unverified")
+
+
+def _architecture(value):
+    if type(value) is not str:
+        return None
+    return {"x86_64": "x86_64", "amd64": "x86_64", "arm64": "arm64", "aarch64": "arm64"}.get(value.lower())
 
 
 def _utc(value):
@@ -60,7 +68,8 @@ def _plan(raw, *, frozen=False):
     required = ("schema_version", "study_id", "classification", "delivery_route", "wheel", "roster")
     fields(raw, required + (("frozen_at", "protocol") if frozen else ()))
     version = raw["schema_version"]
-    require(type(version) is int and version in (1, 2, TIMED_STUDY_SCHEMA), "unsupported study schema")
+    require(type(version) is int and version in (1, 2, TIMED_STUDY_SCHEMA, ARCHITECTURE_STUDY_SCHEMA),
+            "unsupported study schema")
     require(token(raw["study_id"]), "invalid study ID")
     require(raw["classification"] in ("synthetic-validation", "observer-recorded"), "invalid study classification")
     require(raw["delivery_route"] in ("public-download", "supplied-wheel"), "invalid cohort delivery route")
@@ -80,11 +89,14 @@ def _plan(raw, *, frozen=False):
     require(type(raw["roster"]) is list and raw["roster"], "study roster must be a nonempty list")
     roster = {}
     for row in raw["roster"]:
-        fields(row, ("participant", "platform"))
+        fields(row, ("participant", "platform") + (("architecture",) if version >= ARCHITECTURE_STUDY_SCHEMA else ()))
         participant = row["participant"]
         require(token(participant) and participant not in roster, "invalid or duplicate roster participant")
         require(type(row["platform"]) is str and row["platform"] in PLATFORMS, "invalid study platform")
-        roster[participant] = row["platform"]
+        architecture = row.get("architecture")
+        if version >= ARCHITECTURE_STUDY_SCHEMA:
+            require(architecture in ARCHITECTURES, "invalid study architecture")
+        roster[participant] = (row["platform"], architecture)
     return roster
 
 
@@ -93,8 +105,8 @@ def freeze_plan(root, *, draft, protocol, out):
     _plan(plan)
     if plan["classification"] == "observer-recorded":
         require_untracked_root(root)
-        require(plan["schema_version"] == TIMED_STUDY_SCHEMA,
-                "new observed studies require a timed schema version 3 plan")
+        require(plan["schema_version"] == ARCHITECTURE_STUDY_SCHEMA,
+                "new observed studies require a timed schema version 4 plan with architecture")
     verify_installed_wheel(root, plan["wheel"])
     instructions = read_bytes(private_path(root, protocol))
     require(instructions.strip(), "study protocol must not be empty")
@@ -200,7 +212,7 @@ def capture_observations(root, *, plan, plan_sha, draft, out):
     return write_document(private_path(root, out), captured)
 
 
-def _installation_matches(root, platform, row, study):
+def _installation_matches(root, platform, architecture, row, study):
     name = f"install-reports/{row['participant']}.json"
     try:
         report = _read_pinned(root, name, row["install_report_sha256"])
@@ -215,6 +227,7 @@ def _installation_matches(root, platform, row, study):
             and package["download_info"]["archive_info"]["hashes"]["sha256"] == study["wheel"]["sha256"]
             and environment["platform_system"] == PLATFORMS[platform]
             and environment["python_full_version"] == row["python"]
+            and (architecture is None or _architecture(environment.get("platform_machine")) == architecture)
         )
         if not valid_identity or study["schema_version"] == 1:
             return valid_identity
@@ -227,7 +240,7 @@ def _installation_matches(root, platform, row, study):
         return False
 
 
-def _verified_replay_window(root, platform, row, original, replay):
+def _verified_replay_window(root, platform, architecture, row, original, replay):
     try:
         output = _read_pinned(root, f"replay-outputs/{row['participant']}.json", row["replay_output_sha256"])
         expected = replay.to_dict()
@@ -241,6 +254,7 @@ def _verified_replay_window(root, platform, row, original, replay):
             and provenance["source_run_id"] == row["run_id"]
             and provenance["engine"] == expected["provenance"]["engine"]
             and environment["system"] == PLATFORMS[platform] and environment["python"] == row["python"]
+            and (architecture is None or _architecture(environment.get("machine")) == architecture)
             and original_finished <= started <= finished
             and all(canonical_json(output[key]) == canonical_json(expected[key]) for key in (
                 "contract", "snapshots", "verdict", "checks", "changed_paths", "missing_required_paths", "issues",
@@ -267,7 +281,7 @@ def _observed_duration(row, frozen_at, original, replay_window, scored_at):
     return None
 
 
-def _outcome(root, platform, row, study, contract_sha, *, observer_recorded, frozen_at, scored_at):
+def _outcome(root, platform, architecture, row, study, contract_sha, *, observer_recorded, frozen_at, scored_at):
     if row is None:
         return "missing"
     if row["status"] != "completed":
@@ -277,7 +291,7 @@ def _outcome(root, platform, row, study, contract_sha, *, observer_recorded, fro
     if row["wheel_sha256"] != study["wheel"]["sha256"]:
         return "wheel_mismatch"
     if "install_report_sha256" in row:
-        if not _installation_matches(root, platform, row, study):
+        if not _installation_matches(root, platform, architecture, row, study):
             return "install_unverified"
     elif observer_recorded:
         return "install_unverified"
@@ -296,19 +310,20 @@ def _outcome(root, platform, row, study, contract_sha, *, observer_recorded, fro
     if (
         original["environment"].get("system") != PLATFORMS[platform]
         or original["environment"].get("python") != row["python"]
+        or (architecture is not None and _architecture(original["environment"].get("machine")) != architecture)
         or original["provenance"]["observer"] != "local-directory-snapshot/v1"
         or replay.contract.sha256 != contract_sha or replay.verdict is not Verdict.ACCEPTED
     ):
         return "replay_unverified"
     replay_window = None
     if "replay_output_sha256" in row:
-        replay_window = _verified_replay_window(root, platform, row, original, replay)
+        replay_window = _verified_replay_window(root, platform, architecture, row, original, replay)
         if replay_window is None:
             return "replay_output_unverified"
     elif observer_recorded and frozen_at is not None:
         return "replay_output_unverified"
     duration = row["elapsed_seconds"]
-    if study["schema_version"] == TIMED_STUDY_SCHEMA:
+    if study["schema_version"] >= TIMED_STUDY_SCHEMA:
         verified_duration = _observed_duration(row, frozen_at, original, replay_window, scored_at)
         if verified_duration is None:
             return "timing_unverified"
@@ -329,11 +344,23 @@ def _load_study(root, plan, plan_sha):
     return study, roster, frozen_at
 
 
+def _summary(counts):
+    total, successes = counts.total(), counts["success"]
+    interval = binomial_diagnostic(successes, total)
+    return {
+        "attempts_preregistered": total, "unassisted_on_time": successes,
+        "success_rate": successes / total if total else None,
+        "exact_95_if_independent": interval["two_sided_95"] if interval else None,
+        "outcomes": dict(counts),
+    }
+
+
 def score(root, *, plan, plan_sha, observations, observations_sha, out):
     study, roster, frozen_at = _load_study(root, plan, plan_sha)
     observer_recorded = study["classification"] == "observer-recorded"
     delivery_bound = study["schema_version"] >= 2
-    timing_bound = study["schema_version"] == TIMED_STUDY_SCHEMA
+    timing_bound = study["schema_version"] >= TIMED_STUDY_SCHEMA
+    architecture_bound = study["schema_version"] >= ARCHITECTURE_STUDY_SCHEMA
     eligible_for_targets = not observer_recorded or (frozen_at is not None and timing_bound)
     rows = _observations(_read_pinned(root, observations, observations_sha), roster)
     destination = private_path(root, out)
@@ -341,32 +368,34 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
     wheel_sha = study["wheel"]["sha256"]
     scored_at = _utc(now())
     outcomes = {
-        participant: _outcome(root, platform, rows.get(participant), study, contract_sha,
+        participant: _outcome(root, platform, architecture, rows.get(participant), study, contract_sha,
                               observer_recorded=observer_recorded, frozen_at=frozen_at, scored_at=scored_at)
-        for participant, platform in roster.items()
+        for participant, (platform, architecture) in roster.items()
     }
     results = {}
     for platform in PLATFORMS:
-        participants = [participant for participant, enrolled in roster.items() if enrolled == platform]
+        participants = [participant for participant, (enrolled, _) in roster.items() if enrolled == platform]
         counts = Counter(outcomes[participant] for participant in participants)
         failure_stages = Counter(rows[participant]["failure_stage"] for participant in participants
                                  if outcomes[participant] in ("failed", "abandoned"))
         total, successes = counts.total(), counts["success"]
-        interval = binomial_diagnostic(successes, total)
-        results[platform] = {
-            "attempts_preregistered": total, "unassisted_on_time": successes,
-            "success_rate": successes / total if total else None,
-            "exact_95_if_independent": interval["two_sided_95"] if interval else None,
-            "outcomes": dict(counts),
+        results[platform] = _summary(counts) | {
             "failure_stages": dict(failure_stages),
             "target_met": (eligible_for_targets and total >= MINIMUM_ATTEMPTS
                            and not counts["missing"] and 100 * successes >= 95 * total),
         }
+        if architecture_bound:
+            results[platform]["by_architecture"] = {
+                architecture: _summary(Counter(outcomes[participant] for participant in participants
+                                               if roster[participant][1] == architecture))
+                for architecture in ARCHITECTURES
+            }
     report = {
         "schema_version": 1, "study_id": study["study_id"], "classification": study["classification"],
         "delivery_route": study["delivery_route"], "wheel_sha256": wheel_sha,
         "delivery_route_binding_required": delivery_bound,
         "observer_window_required": timing_bound,
+        "architecture_binding_required": architecture_bound,
         "scored_at": scored_at.isoformat(),
         "plan_sha256": plan_sha, "observations_sha256": observations_sha,
         "plan_frozen_at": study.get("frozen_at"), "protocol_sha256": study["protocol"]["sha256"] if frozen_at else None,

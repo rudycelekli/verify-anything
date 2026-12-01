@@ -64,7 +64,7 @@ Create a directory outside Git worktrees owned by the observer and accessible on
 
 ```json
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "study_id": "first-use-01",
   "classification": "observer-recorded",
   "delivery_route": "public-download",
@@ -73,11 +73,13 @@ Create a directory outside Git worktrees owned by the observer and accessible on
     "sha256": "WHEEL_SHA256",
     "public_source": {"url": "https://github.com/OWNER/REPO/releases/download/TAG/WHEEL_FILE.whl", "is_direct": true}
   },
-  "roster": [{"participant": "p001", "platform": "Linux"}]
+  "roster": [{"participant": "p001", "platform": "Linux", "architecture": "x86_64"}]
 }
 ```
 
 For the public GitHub route, use the exact release URL from the quick start without its SHA-256 fragment. The pip command still includes the fragment. An index route uses the approved file URL reported by pip with `is_direct` set to `false`. Use a separate frozen plan for each public source. For `supplied-wheel`, omit `public_source`. Pip must report a direct install from a local wheel file. [pip installation report format](https://pip.pypa.io/en/stable/reference/installation-report/)
+
+Record the architecture of the Python interpreter the participant will use. Before the timed attempt, the observer can run `python -c "import platform; print(platform.machine())"` with that interpreter. Use `x86_64` for Intel and AMD 64-bit Python and `arm64` for 64-bit ARM Python, including interpreters that report `aarch64`. On an Apple silicon Mac, an Intel Python running under Rosetta belongs in the `x86_64` group.
 
 With the pinned wheel installed, save the exact instructions to be shown to participants and the observer procedure in `protocol.md`. Freeze before any attempt and log the returned plan hash in the observer's study record. The freeze command validates the wheel and roster, pins the protocol bytes, and records the UTC freeze time in a new plan.
 
@@ -117,4 +119,8 @@ python -m benchmarks.onboarding_study --root "$study_root" \
   --out results.json
 ```
 
-The report keeps every rostered attempt in the platform denominator, including missing observations, unverified installations, and demo receipts dated before the freeze. It checks the protocol, install source, and wheel digest against the frozen plan. For an observed frozen study, the participant's captured replay must follow the original demo and agree with the scorer's replay on its source run ID, verdict, checks, and snapshots. Results include a conditional exact 95% interval and per-platform outcome counts. The command exits 0 if both platform targets are met, 1 if either remains unmet, and 2 if the study files cannot be processed. Qualification requires a frozen schema version 3 plan. Historical plans can still be scored descriptively. The study owner confirms independence, timing, and observed assistance and logs the plan hash separately before the first attempt.
+The report keeps every rostered attempt in the platform denominator, including missing observations, unverified installations, and demo receipts dated before the freeze. It checks the protocol, install source, and wheel digest against the frozen plan. For an observed frozen study, the participant's captured replay must follow the original demo and agree with the scorer's replay on its source run ID, verdict, checks, and snapshots.
+
+Schema version 4 checks the planned architecture against the original pip report, demo receipt, and replay output. Per-architecture counts, rates, and conditional exact 95% intervals appear under each platform's `by_architecture` field. A group with zero enrolled participants has no rate or interval. Use these counts to see which interpreter architectures contributed to the per-OS targets.
+
+The command exits 0 if both OS targets are met, 1 if either remains unmet, and 2 if the study files cannot be processed. Freeze new observed plans using version 4. Already frozen version 3 plans retain their OS-level scoring. Versions 1 and 2 can still be scored descriptively. The study owner confirms independence, timing, and observed assistance and logs the plan hash separately before the first attempt.
