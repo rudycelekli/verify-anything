@@ -1,0 +1,47 @@
+{
+  "host": {
+    "machine": "arm64",
+    "pip": "25.3",
+    "python": "3.12.12",
+    "system": "Darwin"
+  },
+  "independent_onboarding_measured": false,
+  "observation_limit_seconds": 25,
+  "readme_sha256": {
+    "baseline": "48b5ac15616eef0f3add31419b09fd42562d09ca7178f8a4d754d29e98fa0e8d",
+    "candidate": "ba6561c8bddef904f915c5597ae1dab3dc4eb9bea73324b1fe49f712cbea21bb"
+  },
+  "results": {
+    "stall": {
+      "baseline": {
+        "elapsed_seconds": 25.007,
+        "requests": 2,
+        "status": "observation-limit"
+      },
+      "candidate": {
+        "elapsed_seconds": 10.306,
+        "requests": 1,
+        "status": "socket-read-timeout"
+      }
+    },
+    "status": {
+      "baseline": {
+        "elapsed_seconds": 7.826,
+        "requests": 6,
+        "status": "http-503"
+      },
+      "candidate": {
+        "elapsed_seconds": 0.302,
+        "requests": 1,
+        "status": "http-503"
+      }
+    }
+  },
+  "samples_per_command_and_failure": 1,
+  "schema_version": 1,
+  "wheel": {
+    "filename": "verify_anything-0.1.0a8-py3-none-any.whl",
+    "sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+    "url": "https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify_anything-0.1.0a8-py3-none-any.whl"
+  }
+}

@@ -23,7 +23,8 @@ verify_anything_url='https://github.com/rudycelekli/verify-anything/releases/dow
 verify_anything_asset='https://api.github.com/repos/rudycelekli/verify-anything/releases/assets/815683608'
 verify_anything_install() {
   PIP_CONFIG_FILE=/dev/null "$verify_anything_env/bin/python" -I -m pip \
-    --isolated --disable-pip-version-check install --no-index --no-deps --no-cache-dir "$@"
+    --isolated --disable-pip-version-check --retries 0 --timeout 10 \
+    install --no-index --no-deps --no-cache-dir "$@"
 }
 verify_anything_recover() {
   printf '%s\n' 'The wheel install failed. Retrying once through the GitHub asset API with the same SHA-256 pin.' >&2
@@ -59,7 +60,7 @@ verify_anything_run_id=$("$verify_anything_env/bin/python" -I -c 'import json, s
   "$verify_anything_env/bin/python" -I -m verify_anything replay "$verify_anything_run_id" --evidence-dir "$verify_anything_env/demo-evidence"
 ```
 
-If the direct download fails, the quick start uses `curl` to fetch the same release asset through GitHub's API. It checks the response hash before handing the wheel to pip. If the API route fails or returns different bytes, the quick start tries the original URL once more. Every install uses the original wheel hash. If `.venv` already exists or the retries fail, run `export VERIFY_ANYTHING_DEMO_ENV=.venv-retry` and rerun both blocks, or use the offline fallback below. Choose an environment name that does not already exist. Each environment holds its own demo JSON and replay evidence.
+If the direct download fails, the quick start uses `curl` to fetch the same release asset through GitHub's API. It checks the response hash before handing the wheel to pip. If the API route fails or returns different bytes, the quick start tries the original URL once more. The quick start handles connection retries, and each pip call uses a 10-second socket timeout. Every install uses the original wheel hash. If `.venv` already exists or the retries fail, run `export VERIFY_ANYTHING_DEMO_ENV=.venv-retry` and rerun both blocks, or use the offline fallback below. Choose an environment name that does not already exist. Each environment holds its own demo JSON and replay evidence.
 
 The install ignores pip configuration and installs only the pinned wheel into the fresh environment. The demo and replay commands use Python's isolated mode so they load the verifier from the fresh environment even when `PYTHONPATH` points to another checkout. Tell us what happened on your first run, including successful replays and steps where you got stuck. [First-use feedback](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml)
 

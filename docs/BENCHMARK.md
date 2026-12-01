@@ -141,6 +141,16 @@ The quick start also verifies the asset API response before passing it to pip. I
 
 The offline handoff control forces both direct installs and the asset API request to fail. The online command exits before the demo and tells the reader to use the offline steps. Linux and macOS then installed the same pinned wheel and replayed the demo in a fresh environment with HTTP proxies pointed at an unavailable local address. The earlier environment's files and symlinks kept their original identities. [Pinned offline handoff evidence](release-evidence/0.1.0a8-offline-after-exhaustion-d3b8f63.json)
 
+The quick start sets pip's connection retries to zero and its socket timeout to 10 seconds so it can move to the next download route sooner. In one Apple silicon loopback run per condition, HTTP 503 produced one request in 0.30 s, down from six requests in 7.83 s with the previous instructions. A connection that sent no headers returned in 10.31 s. The previous command was still running at the 25-second observation limit. These are local failure controls for one pip call. [Pinned network measurements](release-evidence/0.1.0a8-quick-start-network.json) · [pip socket and retry options](https://pip.pypa.io/en/stable/cli/pip/#general-options)
+
+```sh
+git show 22e02f650b5c31279505d8c77f5ece0c27588b0c:README.md > network-baseline.md
+python -m benchmarks.quick_start_network --baseline network-baseline.md --candidate README.md \
+  --repository rudycelekli/verify-anything --version 0.1.0a8 \
+  --wheel-sha256 fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24 \
+  --out quick-start-network.json
+```
+
 Set `probe_downloads` to compare the canonical wheel URL with a fresh query string after each smoke attempt. The probe alternates request order and checks both response bodies against the same wheel hash. It records status, size, media type, digest, and timing in `release-download-probe.json`. It keeps signed redirect URLs and response bodies out of the report. Probe results are separate from install outcomes and participant trials.
 
 With `probe_downloads` enabled, the smoke attempt also records redacted metadata from pip's own request in `install-replay.json`. The trace includes allowlisted response hosts, numeric HTTP statuses including nonstandard codes, and reported content lengths. It also records pip's exact byte counts where available and the expected and observed SHA-256 values when verification fails. Rounded size displays such as `48 kB` are excluded from the byte counts. The report drops signed URLs, request paths, response bodies, and pip's verbose output. These instrumented timings include logging overhead.

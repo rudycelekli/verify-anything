@@ -158,6 +158,10 @@ def _check_retry_pins(pip_trace, asset_trace, wheel, *, retry_original=False):
             or f"{wheel.url}#sha256={wheel.digest}" not in attempts[0]
             or f"{source_url}#sha256={wheel.digest}" not in attempts[1]):
         raise ValueError("both documented install attempts must verify the approved wheel hash")
+    for args in attempts:
+        if any(args.count(option) != 1 or args[args.index(option) + 1] != value
+               for option, value in (("--retries", "0"), ("--timeout", "10"))):
+            raise ValueError("both documented install attempts must use the bounded pip network policy")
     return source_url, asset[-1]
 
 
@@ -182,6 +186,7 @@ def _check_transient_install_retry(directory, environment, wheel, install, repla
     check_demo_replay(output, accepted)
     _check_installed_wheel(directory, environment, wheel, ".venv", source_url=source_url)
     return {"initial_failure_detected": True, "pip_attempts": 2, "accepted_replay": True,
+            "pip_network_policy": {"retries": 0, "socket_timeout_seconds": 10},
             "asset_response": ("simulated-403" if api_denied else "altered-fixture" if altered else
                                "approved-fixture" if asset_fixture else "live"),
             "asset_api_url": asset_url, "run_id": accepted["run_id"]}
