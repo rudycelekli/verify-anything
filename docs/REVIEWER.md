@@ -110,7 +110,7 @@ python -m benchmarks.reviewer_reproduction --root "$review_root" \
   --out reproduction-report.json
 ```
 
-The comparison replays every receipt and rejects reused executions. It reports agreement separately from the frozen expected labels. Technical agreement passes when all verdicts match, all receipts replay consistently, and each run records one distinct environment. A verdict or replay disagreement is a failure when those environments are distinct. Same or mixed environments leave the check unevaluable. The operator IDs are declarations. The reviewer verifies operator independence and custody separately.
+Before replay, the comparison verifies that both receipt indexes record the same panel hashes. A reviewer-held run needs both the mutation and valid-alternative plans to qualify for technical comparison. The report replays every receipt, rejects reused executions, and reports agreement separately from the frozen expected labels. Technical agreement passes when all verdicts match, all receipts replay consistently, and each run records one distinct environment. Same or mixed environments leave the check unevaluable. The operator IDs are declarations. The reviewer verifies operator independence and custody separately.
 
 ### Score protected mutations
 

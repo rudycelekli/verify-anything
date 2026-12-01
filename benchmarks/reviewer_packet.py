@@ -5,13 +5,14 @@ from pathlib import Path
 import sys
 
 from verify_anything import VerifyAnythingError
-from verify_anything.common import digest, read_json, sha256
+from verify_anything.common import canonical_json, digest, fields, read_json, sha256
 
 from .protected_comparison import BASELINES
 from .reviewer import PANEL_GATES
 from .reviewer_manifest import (
     ACCEPTANCE_PROFILES, CUSTOM_PROFILE, load_frozen, private_path, private_root, read_bytes, require, write_document,
 )
+from .reviewer_reproduction import technical_status
 
 
 REPORTS = ("lineage", "candidate", "comparison", "repeatability", "cost")
@@ -66,10 +67,23 @@ def _status(role, report, manifest):
         distinct = report.get("distinct_environments")
         matches = report.get("matching_verdicts")
         replays = report.get("replay_disagreement_case_ids")
+        panels = report.get("preregistered_panel_sha256", {})
+        fields(panels, (), tuple(PANEL_GATES))
+        require(all(digest(pin) for pin in panels.values()), "invalid reproduction panel pin")
+        environments = [run.get("environments") for run in (primary, reproduction)]
+        require(all(type(found) is dict and found and all(
+            type(environment) is dict and pin == sha256(canonical_json(environment))
+            for pin, environment in found.items()
+        ) for found in environments), "reproduction environment hashes do not match their reports")
+        verified_distinct = all(len(found) == 1 for found in environments) and environments[0].keys() != environments[1].keys()
         require(type(distinct) is bool and type(replays) is list and
                 type(matches) is int and 0 <= matches <= len(manifest["cases"]),
                 "invalid technical reproduction evidence")
-        status = "NOT_EVALUABLE" if not distinct else "PASS" if matches == len(manifest["cases"]) and not replays else "FAIL"
+        require(distinct == verified_distinct, "reproduction environment summary disagrees with its evidence")
+        status = technical_status(manifest["classification"], panels, distinct,
+                                  matches == len(manifest["cases"]) and not replays)
+        if "preregistered_panel_sha256" not in report and manifest["classification"] == "reviewer-held":
+            return "NOT_EVALUABLE"
         require(report.get("technical_reproduction") == status, "reproduction status disagrees with its results")
         return status
     if role == LABEL_REPORT:
@@ -148,8 +162,15 @@ def assemble(root, *, manifest_path, manifest_sha, reports, output):
             require(loaded["comparison"]["reviewer_report_sha256"] == entries["candidate"]["sha256"],
                     "comparison report used a different candidate report")
         if REPRODUCTION_REPORT in loaded:
-            require(loaded[REPRODUCTION_REPORT]["primary"]["receipt_index_sha256"]
+            reproduction = loaded[REPRODUCTION_REPORT]
+            require(reproduction["primary"]["receipt_index_sha256"]
                     == loaded["candidate"]["receipt_index_sha256"], "reproduction used a different primary run")
+            if "preregistered_panel_sha256" in reproduction and (
+                manifest["classification"] == "reviewer-held" or "preregistered_panel_sha256" in loaded["candidate"]
+            ):
+                require(reproduction["preregistered_panel_sha256"]
+                        == loaded["candidate"].get("preregistered_panel_sha256", {}),
+                        "reproduction and candidate report used different preregistered panels")
     if "labels" in loaded and "comparison" in loaded:
         require(loaded["labels"]["plan_sha256"] == loaded["comparison"].get("plan_sha256"),
                 "label and comparison reports use different blinded plans")

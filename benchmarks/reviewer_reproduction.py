@@ -8,7 +8,7 @@ import sys
 from verify_anything import EvidenceStore, VerifyAnythingError
 from verify_anything.common import token
 
-from .reviewer import _check_receipt, _load_index
+from .reviewer import PANEL_GATES, _check_receipt, _load_index
 from .reviewer_manifest import load_frozen, private_path, private_root, require, write_document
 
 
@@ -31,6 +31,12 @@ def _observe_run(manifest, index, store):
     return rows, environments, executions
 
 
+def technical_status(classification, panel_pins, distinct_environments, all_agree):
+    if not distinct_environments or (classification == "reviewer-held" and panel_pins.keys() != PANEL_GATES.keys()):
+        return "NOT_EVALUABLE"
+    return "PASS" if all_agree else "FAIL"
+
+
 def compare(root, *, manifest_path, manifest_sha, primary, reproduction, output):
     manifest = load_frozen(root, manifest_path, manifest_sha)
     require(all(token(run[0]) for run in (primary, reproduction))
@@ -42,9 +48,12 @@ def compare(root, *, manifest_path, manifest_sha, primary, reproduction, output)
     require(not any(destination.is_relative_to(store) for store in stores),
             "reproduction report must be outside both evidence stores")
 
+    plan_runs = primary, reproduction
+    first_index, first_panels = _load_index(root, primary[1], primary[2], manifest_sha, manifest)
+    second_index, second_panels = _load_index(root, reproduction[1], reproduction[2], manifest_sha, manifest)
+    require(first_panels == second_panels, "reproduction used different preregistered panels")
     runs, references, executions = [], [], []
-    for (operator, path, pin, _), store in zip((primary, reproduction), stores, strict=True):
-        index = _load_index(root, path, pin, manifest_sha, manifest)
+    for (operator, _, pin, _), store, index in zip(plan_runs, stores, (first_index, second_index), strict=True):
         rows, environments, execution_ids = _observe_run(manifest, index, EvidenceStore(store))
         runs.append(rows)
         executions.append(execution_ids)
@@ -65,11 +74,13 @@ def compare(root, *, manifest_path, manifest_sha, primary, reproduction, output)
                            if row["primary_replay_disagreement"] or row["reproduced_replay_disagreement"]]
     environments = [set(run["environments"]) for run in references]
     distinct_environments = all(len(found) == 1 for found in environments) and environments[0] != environments[1]
-    status = "NOT_EVALUABLE" if not distinct_environments else "FAIL" if disagreement or replay_disagreement else "PASS"
+    status = technical_status(manifest["classification"], first_panels, distinct_environments,
+                              not (disagreement or replay_disagreement))
     report = {
         "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
         "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "case_count": len(observations),
         "primary": references[0], "reproduction": references[1],
+        "preregistered_panel_sha256": first_panels,
         "matching_verdicts": len(observations) - len(disagreement), "disagreement_case_ids": disagreement,
         "replay_disagreement_case_ids": replay_disagreement,
         "distinct_environments": distinct_environments, "technical_reproduction": status,

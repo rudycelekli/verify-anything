@@ -61,7 +61,7 @@ def score_cost(root, *, manifest_path, manifest_sha, index_path, index_sha, evid
     basis = read_bytes(private_path(root, basis_path))
     require(basis.strip() and sha256(basis) == plan["accounting_basis_sha256"],
             "cost accounting basis differs from the frozen plan")
-    index = _load_index(root, index_path, index_sha, manifest_sha, manifest)
+    index, _ = _load_index(root, index_path, index_sha, manifest_sha, manifest)
     ledger = _pinned(root, ledger_path, ledger_sha)
     measurements = _measurements(ledger, plan_sha, index, set(plan["case_ids"]))
     store_path = private_path(root, evidence_path)

@@ -484,6 +484,7 @@ class ReviewerKitTests(unittest.TestCase):
             report = read_json((root / "reproduction.json").read_bytes())
             self.assertEqual(report["matching_verdicts"], 3)
             self.assertFalse(report["operator_independence_verified"])
+            self.assertEqual(report["preregistered_panel_sha256"], {})
             candidate = score(root, "manifest.json", frozen, "other-evidence", "other.json", other, "candidate.json")
             with self.assertRaisesRegex(VerifyAnythingError, "different primary run"):
                 assemble(root, **options, output="packet.json", reports=[
@@ -507,6 +508,19 @@ class ReviewerKitTests(unittest.TestCase):
             failed = read_json((root / "disagreement.json").read_bytes())
             self.assertEqual(failed["matching_verdicts"], 3)
             self.assertEqual(failed["replay_disagreement_case_ids"], ["positive", "negative", "unknown"])
+            changed_index = read_json((root / "other.json").read_bytes()) | {"panel_sha256": {"mutation": "a" * 64}}
+            changed_pin = write_document(root / "changed-index.json", changed_index)
+            with (
+                patch.object(EvidenceStore, "read", side_effect=AssertionError("replay began before panel validation")),
+                self.assertRaisesRegex(VerifyAnythingError, "different preregistered panels"),
+            ):
+                compare_reproduction(root, **options, primary=original,
+                                     reproduction=("replica", "changed-index.json", changed_pin, "other-evidence"),
+                                     output="different-panels.json")
+            with self.assertRaisesRegex(VerifyAnythingError, "environment summary disagrees"):
+                edited = write_document(root / "edited-reproduction.json", report | {"distinct_environments": False})
+                assemble(root, **options, output="invalid-environments.json",
+                         reports=[("reproduction", "edited-reproduction.json", edited)])
 
     def test_repeatability_keeps_stable_wrong_verdict_separate_from_label_agreement(self):
         with TemporaryDirectory() as temporary:

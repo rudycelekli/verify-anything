@@ -175,7 +175,8 @@ def run_cases(
         os.close(lock)
 
 
-def _load_index(root: Path, path: str, expected_sha: str, manifest_sha: str, manifest: dict, *, panel_pins=None) -> dict:
+def _load_index(root: Path, path: str, expected_sha: str, manifest_sha: str, manifest: dict, *,
+                panel_pins=None) -> tuple[dict[str, str], dict]:
     require(bool(digest(expected_sha)), "expected receipt-index SHA-256 must be provided")
     raw = read_bytes(private_path(root, path), single_link=False)
     require(sha256(raw) == expected_sha, "receipt index digest mismatch")
@@ -205,7 +206,7 @@ def _load_index(root: Path, path: str, expected_sha: str, manifest_sha: str, man
         used_evidence.add(address)
     require(result.keys() == {case["id"] for case in manifest["cases"]},
             "receipt index case set differs from frozen manifest")
-    return result
+    return result, recorded
 
 
 def _check_receipt(bundle, case, manifest, earliest, execution_ids):
@@ -318,7 +319,7 @@ def score(
     manifest = load_frozen(root, manifest_path, manifest_sha)
     panels, pins = _load_panels(root, manifest, manifest_sha, (mutation_plan, mutation_plan_sha),
                                 (equivalence_plan, equivalence_plan_sha))
-    index = _load_index(root, index_path, index_sha, manifest_sha, manifest, panel_pins=pins)
+    index, _ = _load_index(root, index_path, index_sha, manifest_sha, manifest, panel_pins=pins)
     output = private_path(root, report_path)
     require(not output.exists(), "review report must use a new file")
     store = EvidenceStore(private_path(root, evidence_path))
@@ -392,7 +393,7 @@ def score(
         ],
         "observations": rows,
     }
-    if manifest["classification"] == "reviewer-held":
+    if manifest["classification"] == "reviewer-held" or pins:
         report["preregistered_panel_sha256"] = pins
     if "wheel" in manifest:
         report["wheel_sha256"] = manifest["wheel"]["sha256"]
