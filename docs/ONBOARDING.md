@@ -49,3 +49,31 @@ These measurements characterize repeatable automation and first-use package beha
 Require five successful automated clean-room attempts on each hosted operating system for a main-branch benchmark pass. Each attempt must install the exact approved wheel, exercise all three verdicts, and replay all three receipts in a separate store. Track latency and keep failed runs available for diagnosis. [Exact-wheel results](BENCHMARK.md#exact-wheel-results)
 
 For the independent onboarding study, target at least 95% unassisted first success within five minutes on each supported operating system. Start the clock when a participant opens the quick start. Success means installing the documented package, producing the packaged demo's accepted result with `demo --evidence-dir`, and replaying its receipt. Record prerequisites, interpreter and OS, failures, interventions, and elapsed time for every attempt. Aim for at least 30 first-time participants per operating system and report per-platform uncertainty with the observed success rate. The study requires independent participants and has yet to run.
+
+### Score a preregistered cohort
+
+Use a private directory outside Git worktrees. Before any attempts, record the exact wheel hash and freeze a pseudonymous roster in `plan.json`. Verify that each participant is a first-time user. Use a separate plan for each delivery route so success installing a supplied wheel does not get pooled with success downloading the public package. Record the plan file's SHA-256 in the observer's study log before collection.
+
+```json
+{
+  "schema_version": 1,
+  "study_id": "first-use-01",
+  "classification": "observer-recorded",
+  "delivery_route": "public-download",
+  "wheel": {"path": "candidate.whl", "sha256": "WHEEL_SHA256"},
+  "roster": [{"participant": "p001", "platform": "Linux"}]
+}
+```
+
+`observations.json` is an array. For every observed attempt, record `participant`, `status` (`completed`, `failed`, or `abandoned`), `elapsed_seconds`, `assisted`, `python`, `wheel_sha256`, and `run_id`. A completed row requires the three installation and replay values. For other rows, use `null` where these values were unavailable and include a short `failure_stage` such as `install` or `replay`. Record completion only after observing a matching accepted replay. Copy that participant's demo evidence store to `evidence/<participant>/` so the scorer can replay it independently. Keep prerequisites and intervention notes in the observer's log.
+
+With the pinned wheel installed, score from a checkout using the recorded plan hash and the frozen observations hash.
+
+```sh
+python -m benchmarks.onboarding_study --root "$study_root" \
+  --plan plan.json --plan-sha "$plan_sha" \
+  --observations observations.json --observations-sha "$observations_sha" \
+  --out results.json
+```
+
+The report keeps every rostered attempt in the platform denominator, including missing observations. It checks accepted replay evidence against the packaged demo contract, recorded interpreter and operating system. Results include a conditional exact 95% interval and per-platform outcome counts. The command exits 0 if both platform targets are met, 1 if either remains unmet, and 2 if the study files cannot be processed. A study owner still needs to establish participant independence, timing, observed assistance, and how installation identities were recorded.

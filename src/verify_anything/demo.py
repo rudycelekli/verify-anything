@@ -9,9 +9,8 @@ from .engine import Verdict, verify
 from .evidence import EvidenceStore
 
 
-def run_demo(*, store: EvidenceStore | None = None) -> dict:
-    """Run the normal verifier on three small synthetic directory transitions."""
-    contract = Contract.from_dict({
+def _demo_contract() -> Contract:
+    return Contract.from_dict({
         "schema_version": 1, "id": "demo-feature-flag", "version": "1", "family": "software", "risk": "low",
         "checks": [{
             "id": "feature-enabled", "type": "json_equal", "mandatory": True,
@@ -20,6 +19,11 @@ def run_demo(*, store: EvidenceStore | None = None) -> dict:
         "allowed_changes": ["settings.json", "receipt.txt"],
         "evidence": {"required_paths": ["receipt.txt"]},
     })
+
+
+def run_demo(*, store: EvidenceStore | None = None) -> dict:
+    """Run the normal verifier on three small synthetic directory transitions."""
+    contract = _demo_contract()
     cases = (
         ("flag enabled and evidence present", True, True, Verdict.ACCEPTED),
         ("flag still disabled", False, True, Verdict.REJECTED),
