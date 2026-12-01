@@ -180,6 +180,8 @@ jobs:
           fi
           exit "$status"
       - name: Create signed evidence under both the candidate and the public baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -198,11 +200,14 @@ jobs:
             --require-hashes --only-binary :all: -r "$requirements"
           "$signer/bin/python" -m benchmarks.demo_handoff sign "$RUNNER_TEMP/benchmark-reports/demo-handoff"
           baseline="$RUNNER_TEMP/baseline-env"
+          baseline_dist="$RUNNER_TEMP/baseline-dist"
           wheel="verify_anything-$BASELINE_RELEASE-py3-none-any.whl"
-          url="https://github.com/rudycelekli/verify-anything/releases/download/v$BASELINE_RELEASE/$wheel"
+          gh release download "v$BASELINE_RELEASE" --repo rudycelekli/verify-anything \
+            --pattern "$wheel" --dir "$baseline_dist"
+          (cd "$baseline_dist" && printf '%s  %s\n' "$BASELINE_WHEEL_SHA" "$wheel" | shasum -a 256 -c -)
           python -m venv "$baseline"
           "$baseline/bin/python" -m pip --isolated --disable-pip-version-check install \
-            --no-index --no-deps --no-cache-dir "$url#sha256=$BASELINE_WHEEL_SHA"
+            --no-index --no-deps --no-cache-dir "$baseline_dist/$wheel"
           "$baseline/bin/python" -m pip --isolated --disable-pip-version-check install \
             --require-hashes --only-binary :all: -r "$requirements"
           handoff="$RUNNER_TEMP/benchmark-reports/baseline-demo-handoff"
