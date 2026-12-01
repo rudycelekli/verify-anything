@@ -6,14 +6,14 @@ This benchmark measures whether the verifier reaches the declared verdict on rep
 
 ### Public alpha 0.1.0a8
 
-The published wheel has SHA-256 `fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24`. The hosted Linux and native macOS benchmark runs used identical wheel bytes and fixture manifests. The public download was also installed in a fresh environment and replayed all three demo verdicts. [GitHub release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8) · [Build and hosted benchmarks](https://github.com/rudycelekli/verify-anything/actions/runs/46571966345)
+The published wheel has SHA-256 `fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24`. The hosted Linux and macOS benchmark runs used identical wheel bytes and fixture manifests. The public download was also installed in a fresh environment and replayed all three demo verdicts. [GitHub release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8) · [Build and hosted benchmarks](https://github.com/rudycelekli/verify-anything/actions/runs/46571966345)
 
-| Measurement | Hosted Linux | Native macOS |
+| Measurement | Hosted Linux | Hosted macOS |
 | --- | ---: | ---: |
 | Development labels matched | 300/300 | 300/300 |
 | Workflow labels matched | 36/36 | 36/36 |
 | Clean-room attempts with all three demo replays | 5/5 | 5/5 |
-| Median time to save demo evidence and replay the accepted case, after installation | 148 ms | 136 ms |
+| Median time to save demo evidence and replay the accepted case, after installation | 148 ms | 185 ms |
 
 Five additional native macOS attempts exercised signed portable handoff. Each replayed the accepted case in a second clean environment and rejected a different public key. These measurements use synthetic fixtures and a maintainer-operated workflow. Independent onboarding and protected outcomes remain open.
 
@@ -56,6 +56,21 @@ python -m benchmarks.run --case scoped-marker-01/invalid
 A source checkout can set `PYTHONPATH=src` instead of installing the package. The benchmark writes a canonical manifest of contract declarations, labels, and file digests before materializing the fixture trees. Both trees use the same provisioned parent directories. The runner fixes file and directory modes, records environment and source digests, and stores one row for every primary attempt, including infrastructure or serialization errors. Use `--stress 0` to skip the 1,000-invocation exercise. The default `--bootstrap 1000` uses seed 64129. The one-case command prints the declared label, observed verdict, check outcomes, and evidence digests.
 
 The probabilities in this report refer to the exact fixture matrix. File tree generation and evaluation require local temporary storage. The benchmark has zero provider API calls. It sends no fixture content to external services.
+
+## JSON Pointer transformation tests
+
+The JSON Pointer suite uses metamorphic testing. Starting from an accepted artifact, it checks transformations that should preserve the verdict and changes that should flip it. Reformatting, escaped Unicode, key reordering, and unrelated updates preserve acceptance for these contracts. Changing or removing the selected value must reject even when the expected string appears elsewhere in the file. Removing mandatory evidence must result in an inconclusive verdict. The 192 cases form 32 related groups across ordinary keys, arrays, escaped slashes, and escaped tildes. [Saha and Kanewala's metamorphic testing study](https://arxiv.org/abs/2004.08518)
+
+```sh
+mkdir -p .verify-anything/benchmark
+python -m benchmarks.json_pointer_relations \
+  --manifest .verify-anything/benchmark/pointer-relations-manifest.json \
+  --out .verify-anything/benchmark/pointer-relations-report.json
+```
+
+CI runs this suite against the verified wheel and retains the frozen manifest and per-case outcomes. Keep these related groups together during analysis. The results establish regression coverage for these transformations. The protected evaluation still needs separately authored labels and holdouts grouped by repository and task family. [SWE-bench Pro's repository partitioning](https://arxiv.org/abs/2509.16941) · [Protected reviewer kit](REVIEWER.md)
+
+The exact public `0.1.0a8` wheel matched all 192 expected outcomes locally, with 32 matches per transformation. The frozen manifest SHA-256 was `f65a3338434a2c414a6430297a0876a753324d68a4b3c8a0e19043a64eed0ed4`. Missing evidence stays a separate outcome in evaluation. Research on code-agent abstention motivates scoring that behavior explicitly. [BouncerBench preprint](https://arxiv.org/abs/2506.17812)
 
 ## Corpus
 

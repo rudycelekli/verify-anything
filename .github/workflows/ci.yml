@@ -181,6 +181,12 @@ jobs:
           reports="$RUNNER_TEMP/benchmark-reports"
           "$RUNNER_TEMP/benchmark-env/bin/python" -m benchmarks.workflow_run \
             --manifest "$reports/workflow-manifest.json" --out "$reports/workflow-report.json"
+      - name: Verify JSON Pointer transformation relations
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          reports="$RUNNER_TEMP/benchmark-reports"
+          "$RUNNER_TEMP/benchmark-env/bin/python" -m benchmarks.json_pointer_relations \
+            --manifest "$reports/pointer-relations-manifest.json" --out "$reports/pointer-relations-report.json"
       - name: Run five clean-room onboarding attempts
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |

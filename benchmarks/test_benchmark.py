@@ -1,17 +1,36 @@
 """Tests for the public fixture generator and benchmark evaluator."""
 
 from collections import Counter
+import json
 from math import isclose
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
+
+from verify_anything import Verdict
 
 from benchmarks.corpus import generate_cases, manifest
 from benchmarks.evaluator_audit import interventions, witness_manifest
+from benchmarks.json_pointer_relations import evaluate
 from benchmarks.run import (
     binomial_diagnostic, canonical, cluster_bootstrap, complete_receipt, probabilities,
 )
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_pointer_relations_reject_an_always_accept_evaluator(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            destination = root / "report.json"
+            with patch("benchmarks.json_pointer_relations.verify", return_value=SimpleNamespace(verdict=Verdict.ACCEPTED)):
+                self.assertFalse(evaluate(root / "manifest.json", destination))
+            report = json.loads(destination.read_bytes())
+            self.assertEqual(report["cases"], 192)
+            self.assertEqual(report["matched"], 96)
+            self.assertNotIn("remove-required-evidence", report["matched_by_transformation"])
+
     def test_manifest_and_reference(self):
         cases = generate_cases()
         self.assertEqual(

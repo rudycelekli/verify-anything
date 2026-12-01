@@ -96,7 +96,7 @@ jobs:
         with:
           name: verified-pypi-distributions
           path: dist/
-      - name: Check PyPI file hashes and run the installed demo
+      - name: Verify PyPI file hashes, installation, and replay
         shell: bash
         env:
           RELEASE_TAG: ${{ inputs.tag }}
@@ -138,4 +138,51 @@ jobs:
           consumer/bin/python -m pip --isolated --disable-pip-version-check install \
             --index-url https://pypi.org/simple --no-cache-dir --no-deps \
             --only-binary :all: --require-hashes -r release-requirement.txt
-          consumer/bin/python -m verify_anything demo
+          consumer/bin/python -I - "$version" <<'PY'
+          import json
+          import re
+          import subprocess
+          import sys
+          from tempfile import TemporaryDirectory
+
+          release, alpha = sys.argv[1].split("a")
+          replay_supported = (*map(int, release.split(".")), int(alpha)) >= (0, 1, 0, 8)
+          verdicts = ("ACCEPTED", "REJECTED", "INCONCLUSIVE")
+
+          with TemporaryDirectory() as directory:
+              def run_cli(*args, expected_exit=0):
+                  result = subprocess.run(
+                      [sys.executable, "-I", "-m", "verify_anything", *args], cwd=directory,
+                      capture_output=True, check=False, timeout=20,
+                  )
+                  if result.returncode != expected_exit:
+                      raise SystemExit(f"{args[0]} returned {result.returncode}, expected {expected_exit}")
+                  return json.loads(result.stdout)
+
+              demo_flags = ("--evidence-dir", "evidence") if replay_supported else ()
+              demo = run_cli("demo", *demo_flags)
+              cases = demo["cases"]
+              if (
+                  demo.get("synthetic") is not True or demo.get("passed") is not True
+                  or tuple(case["expected"] for case in cases) != verdicts
+                  or tuple(case["verdict"] for case in cases) != verdicts
+              ):
+                  raise SystemExit("The installed demo did not produce all expected verdicts")
+              if replay_supported:
+                  run_ids = [case.get("run_id") for case in cases]
+                  if (
+                      any(not isinstance(run_id, str) or not re.fullmatch(r"[0-9a-f]{64}", run_id) for run_id in run_ids)
+                      or len(set(run_ids)) != len(verdicts)
+                  ):
+                      raise SystemExit("The demo did not produce three distinct evidence run IDs")
+                  for exit_code, case in enumerate(cases):
+                      replay = run_cli("replay", case["run_id"], *demo_flags, expected_exit=exit_code)
+                      if (
+                          replay["verdict"] != case["verdict"]
+                          or replay["provenance"]["observer"] != "evidence-replay/v1"
+                          or replay["provenance"]["source_run_id"] != case["run_id"]
+                          or [check for check in replay["checks"] if check["mandatory"]] != case["mandatory_checks"]
+                      ):
+                          raise SystemExit(f"{case['verdict']} replay changed its original identity or result")
+          print("Verified the three installed demo verdicts" + (" and their evidence replays" if replay_supported else ""))
+          PY
