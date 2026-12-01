@@ -309,7 +309,7 @@ After inspecting the pinned reports and original evidence, the independent revie
 - `baseline_comparability`
 - `reviewer_independent`
 
-Keep identities, reasons and the review hash in the authorized private record.
+Use a consistent pseudonym for each person across the pinned label ledgers and the decision declaration. Acceptance rejects a blind-label reviewer whose ID matches the producer or implementation owner, including differences in letter case. A conflicting packet can still record a rejection or deferral. Keep identities, reasons and the review hash in the authorized private record.
 
 ```sh
 python -m benchmarks.reviewer_decision --root "$review_root" --manifest manifest.json \

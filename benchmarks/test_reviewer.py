@@ -630,6 +630,18 @@ class ReviewerKitTests(unittest.TestCase):
                 accept_pin = write_document(root / "accept.json", decision | {"decision": "ACCEPT"})
                 with self.assertRaisesRegex(VerifyAnythingError, "complete reviewer-held packet with resolved gates"):
                     record_review(root, **arguments, review_path="accept.json", review_sha=accept_pin, output="bad-review.json")
+                for field, labeler in (("producer", "ONE"), ("implementation_owner", "TWO")):
+                    with self.subTest(conflict=field):
+                        conflict_accept = write_document(root / f"accept-{field}.json", decision | {
+                            "decision": "ACCEPT", field: labeler,
+                        })
+                        with self.assertRaisesRegex(VerifyAnythingError, "label reviewer conflicts"):
+                            record_review(root, **arguments, review_path=f"accept-{field}.json",
+                                          review_sha=conflict_accept, output="bad-review.json")
+                conflict_defer = write_document(root / "defer-conflict.json", decision | {"producer": "ONE"})
+                _, accepted = record_review(root, **arguments, review_path="defer-conflict.json",
+                                            review_sha=conflict_defer, output="deferred-conflict.json")
+                self.assertFalse(accepted)
                 conflict_pin = write_document(root / "conflict.json", decision | {"reviewer": "MAINTAINER"})
                 with self.assertRaisesRegex(VerifyAnythingError, "reviewer must be distinct"):
                     record_review(root, **arguments, review_path="conflict.json", review_sha=conflict_pin,

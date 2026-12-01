@@ -9,7 +9,7 @@ from verify_anything.common import digest, fields, read_json, sha256, token
 from .reviewer_manifest import (
     CUSTOM_PROFILE, now, parse_utc, private_path, private_root, read_bytes, require, write_document,
 )
-from .reviewer_packet import replay_packet
+from .reviewer_packet import LABEL_REPORT, replay_packet
 
 
 CHECKS = (
@@ -57,6 +57,12 @@ def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path
 
     accepted = decision == "ACCEPT"
     if accepted:
+        if rebuilt["classification"] == "reviewer-held" and LABEL_REPORT in entries:
+            label_entry = entries[LABEL_REPORT]
+            labels = _read_pinned(root, label_entry["path"], label_entry["sha256"], "label report")
+            labelers = {labeler.casefold() for labeler in labels["reviewer_ledger_sha256"]}
+            require(labelers.isdisjoint((producer.casefold(), owner.casefold())),
+                    "label reviewer conflicts with the declared producer or implementation owner")
         require(
             rebuilt["classification"] == "reviewer-held" and rebuilt["acceptance_profile"] != CUSTOM_PROFILE
             and rebuilt["review_packet_complete"] and not rebuilt["unresolved_reports"] and all(checks.values()),
