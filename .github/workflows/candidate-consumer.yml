@@ -150,7 +150,7 @@ jobs:
           tar -xzf "$dist/$archive.tar.gz" -C "$workspace"
           cd "$workspace/$archive"
           requirements="$RUNNER_TEMP/extras-requirements.txt"
-          signing=(--extra signing)
+          extras=(--extra mcp)
           export SIGNING_SCOPE=checked
           if [[ "$(uname -s)" = Darwin && "$(uname -m)" = x86_64 ]]; then
             # pyca removed Intel macOS wheels in 49.0.0. Recheck the candidate's lock rather than substituting a version.
@@ -169,11 +169,13 @@ jobs:
           PY
             )
             if [[ "$wheel_scope" = no-pinned-wheel ]]; then
-              signing=()
               export SIGNING_SCOPE=no-pinned-wheel
             fi
           fi
-          uv export --locked "${signing[@]}" --extra mcp --no-emit-project --output-file "$requirements" >/dev/null
+          if [[ "$SIGNING_SCOPE" = checked ]]; then
+            extras+=(--extra signing)
+          fi
+          uv export --locked "${extras[@]}" --no-emit-project --output-file "$requirements" >/dev/null
           python -I -m venv "$RUNNER_TEMP/extras-env"
           consumer="$RUNNER_TEMP/extras-env/bin/python"
           "$consumer" -I -m pip --isolated --disable-pip-version-check install --no-index --no-deps "$dist/$wheel"
