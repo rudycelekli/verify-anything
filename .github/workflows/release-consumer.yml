@@ -324,6 +324,9 @@ jobs:
               all(.[]; .transient_install_retry.asset_response == "approved-fixture" and
                 .asset_api_denied_retry.asset_response == "simulated-403" and .asset_api_denied_retry.pip_attempts == 2 and
                 .asset_api_denied_retry.accepted_replay and .asset_api_denied_retry.run_id != .accepted_run_id) and
+              all(.[]; .asset_api_altered_retry.asset_response == "altered-fixture" and .asset_api_altered_retry.pip_attempts == 2 and
+                .asset_api_altered_retry.accepted_replay and .asset_api_altered_retry.run_id != .accepted_run_id and
+                .asset_api_altered_retry.run_id != .asset_api_denied_retry.run_id) and
               all(.[]; .install_retry.download_failure_detected and .install_retry.altered_asset_rejected and
                 .install_retry.original_environment_preserved and
                 .install_retry.accepted_replay and .install_retry.run_id != .accepted_run_id) and

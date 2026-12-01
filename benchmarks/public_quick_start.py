@@ -147,13 +147,13 @@ else:
     }
 
 
-def _check_retry_pins(pip_trace, asset_trace, wheel, *, api_denied=False):
+def _check_retry_pins(pip_trace, asset_trace, wheel, *, retry_original=False):
     attempts = [json.loads(line) for line in pip_trace.read_bytes().splitlines()]
     asset = json.loads(asset_trace.read_bytes())
     if not re.fullmatch(rf"https://api.github.com/repos/{re.escape(wheel.repository)}/releases/assets/[0-9]+", asset[-1]):
         raise ValueError("the retry must use the release asset endpoint for the approved repository")
     path = (asset_trace.parent / asset[asset.index("--output") + 1]).resolve()
-    source_url = wheel.url if api_denied else path.as_uri()
+    source_url = wheel.url if retry_original else path.as_uri()
     if (path.name != wheel.name or len(attempts) != 2
             or f"{wheel.url}#sha256={wheel.digest}" not in attempts[0]
             or f"{source_url}#sha256={wheel.digest}" not in attempts[1]):
@@ -161,24 +161,29 @@ def _check_retry_pins(pip_trace, asset_trace, wheel, *, api_denied=False):
     return source_url, asset[-1]
 
 
-def _check_transient_install_retry(directory, environment, wheel, install, replay, *, asset_fixture=None, api_denied=False):
+def _check_transient_install_retry(directory, environment, wheel, install, replay, *,
+                                   asset_fixture=None, api_denied=False, altered=False):
     directory.mkdir()
     pip_trace, asset_trace, hooked = _download_control(directory, environment, asset_fixture=asset_fixture,
-                                                       api_denied=api_denied)
+                                                       api_denied=api_denied, altered=altered)
     result = subprocess.run(["sh", "-c", install], cwd=directory, env=hooked, capture_output=True,
                             check=True, timeout=120)
-    source_url, asset_url = _check_retry_pins(pip_trace, asset_trace, wheel, api_denied=api_denied)
+    source_url, asset_url = _check_retry_pins(pip_trace, asset_trace, wheel, retry_original=api_denied or altered)
     if b"missing-ca.pem" not in result.stderr or result.stderr.count(b"Retrying once") != 1:
         raise ValueError("README must recover from the first failure with one pinned retry")
     if api_denied and (b"returned error: 403" not in result.stderr
                        or result.stderr.count(b"Retrying the original pinned URL once") != 1):
         raise ValueError("README must recover from the refused asset request with the original pinned URL")
+    if altered and (b"Asset response did not match the wheel SHA-256" not in result.stderr
+                    or result.stderr.count(b"Retrying the original pinned URL once") != 1):
+        raise ValueError("README must reject altered bytes and retry the original pinned URL")
     accepted = _accepted_demo(result.stdout)
     output, _ = _run(replay, directory, environment)
     check_demo_replay(output, accepted)
     _check_installed_wheel(directory, environment, wheel, ".venv", source_url=source_url)
     return {"initial_failure_detected": True, "pip_attempts": 2, "accepted_replay": True,
-            "asset_response": "simulated-403" if api_denied else ("approved-fixture" if asset_fixture else "live"),
+            "asset_response": ("simulated-403" if api_denied else "altered-fixture" if altered else
+                               "approved-fixture" if asset_fixture else "live"),
             "asset_api_url": asset_url, "run_id": accepted["run_id"]}
 
 
@@ -191,12 +196,13 @@ def _file_identities(directory):
 
 def _check_install_retry(directory, environment, wheel, install, replay):
     directory.mkdir()
-    pip_trace, asset_trace, hooked = _download_control(directory, environment, altered=True)
+    pip_trace, asset_trace, hooked = _download_control(directory, environment, altered=True, failed_attempts=2)
     failed = subprocess.run(["sh", "-c", install], cwd=directory, env=hooked, capture_output=True, timeout=120)
-    _check_retry_pins(pip_trace, asset_trace, wheel)
+    _check_retry_pins(pip_trace, asset_trace, wheel, retry_original=True)
     previous = directory / ".venv/pyvenv.cfg"
     evidence = directory / "demo-evidence"
-    if (failed.returncode == 0 or b"missing-ca.pem" not in failed.stderr or b"DO NOT MATCH THE HASHES" not in failed.stderr
+    if (failed.returncode != 1 or failed.stderr.count(b"missing-ca.pem") != 2
+            or b"Asset response did not match the wheel SHA-256" not in failed.stderr
             or failed.stderr.count(b"Retrying once") != 1 or not previous.is_file()
             or evidence.exists() or (directory / ".venv/demo.json").exists()
             or (directory / ".venv/demo-evidence").exists()):
@@ -275,7 +281,7 @@ def _check_offline_after_exhaustion(directory, environment, document, wheel, off
     directory.mkdir()
     pip_trace, asset_trace, hooked = _download_control(directory, environment, api_denied=True, failed_attempts=2)
     failed = subprocess.run(["sh", "-c", install], cwd=directory, env=hooked, capture_output=True, timeout=120)
-    _check_retry_pins(pip_trace, asset_trace, wheel, api_denied=True)
+    _check_retry_pins(pip_trace, asset_trace, wheel, retry_original=True)
     previous = directory / ".venv"
     if (failed.returncode != 1 or failed.stderr.count(b"missing-ca.pem") != 2
             or b"returned error: 403" not in failed.stderr
@@ -383,6 +389,10 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
             captured["asset_api_denied_retry"] = _check_transient_install_retry(
                 directory / "denied-asset-download", environment, wheel, install_command, replay_command,
                 api_denied=True,
+            )
+            captured["asset_api_altered_retry"] = _check_transient_install_retry(
+                directory / "altered-asset-download", environment, wheel, install_command, replay_command,
+                altered=True,
             )
             captured["install_retry"] = _check_install_retry(directory / "failed-install", environment, wheel,
                                                              install_command, replay_command)
