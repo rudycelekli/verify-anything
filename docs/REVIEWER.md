@@ -211,7 +211,9 @@ To preregister baseline verdict coverage, add `--coverage coverage.json` when cr
 }
 ```
 
-Each configured baseline can use integer percentages from 1 through 100 for `overall` and any frozen label represented in the suite. The operator sees the floors and opaque case IDs. The reviewer keeps the label for each case in the private manifest. `ACCEPTED`, `REJECTED`, and `INCONCLUSIVE` responses count as returned verdicts. Errors and skipped work stay in the denominator. If any configured floor misses, the review packet marks the comparison as failed and record replay recomputes that gate from the sealed baselines.
+Each configured baseline can use integer percentages from 1 through 100 for `overall` and any frozen label represented in the suite. The operator sees the floors and opaque case IDs. The reviewer keeps the label for each case in the private manifest. `ACCEPTED`, `REJECTED`, and `INCONCLUSIVE` responses count as returned verdicts. Errors and skipped work stay in the denominator. If any configured floor misses, a reviewer-held packet marks the comparison as failed and record replay recomputes that gate from the sealed baselines.
+
+In a synthetic three-case regression, the model baseline returned two verdicts and passed its 66% overall floor. Its missing verdict was the only `REJECTED` case, so the comparison failed its per-label floor. Packet assembly reproduced the failure and rejected a changed report claiming a pass. The regression passed in eight hosted Linux and macOS Python configurations and locally against the exact alpha 9 CI wheel. [Pinned coverage test results](release-evidence/0.1.0a9-baseline-coverage-942abc2.json)
 
 The plan contains shuffled opaque case IDs and contract, before, and after digests. It omits per-case labels, group names, original IDs, and file paths. Stage the matching inputs locally in a new private directory. Staging preserves the contract bytes and snapshot file modes, checks them against the frozen case, and verifies the new packet before exposing it at the requested output path.
 

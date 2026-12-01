@@ -1,0 +1,40 @@
+{
+  "classification": "synthetic-validation",
+  "hosted_source_build_jobs": {
+    "test (macos-15, 3.11)": "https://github.com/rudycelekli/verify-anything/actions/runs/46738953726/job/142970454318",
+    "test (macos-15, 3.12)": "https://github.com/rudycelekli/verify-anything/actions/runs/46738953726/job/142970454331",
+    "test (macos-15, 3.13)": "https://github.com/rudycelekli/verify-anything/actions/runs/46738953726/job/142970454634",
+    "test (macos-15, 3.14)": "https://github.com/rudycelekli/verify-anything/actions/runs/46738953726/job/142970454312",
+    "test (ubuntu-24.04, 3.11)": "https://github.com/rudycelekli/verify-anything/actions/runs/46738953726/job/142970454302",
+    "test (ubuntu-24.04, 3.12)": "https://github.com/rudycelekli/verify-anything/actions/runs/46738953726/job/142970453828",
+    "test (ubuntu-24.04, 3.13)": "https://github.com/rudycelekli/verify-anything/actions/runs/46738953726/job/142970454061",
+    "test (ubuntu-24.04, 3.14)": "https://github.com/rudycelekli/verify-anything/actions/runs/46738953726/job/142970454315"
+  },
+  "independent_evaluation_performed": false,
+  "local_installed_ci_candidate": {
+    "distribution_sha256": {
+      "verify_anything-0.1.0a9-py3-none-any.whl": "c703f69ad858d75e86d416d8c5e82c615627287408e9bebc5ed913b6a2bffb01",
+      "verify_anything-0.1.0a9.tar.gz": "19e459b7f98aeb391311e8a008a7aaf0c8d515c1003294ecbceac64a37802192"
+    },
+    "regression_test": "test_preregistered_baseline_coverage_detects_missing_invalid_case_verdicts"
+  },
+  "schema_version": 1,
+  "source_revision": "942abc2e09d82b701183612e9db23455e0ba4bb8",
+  "synthetic_baseline_observations": {
+    "REJECTED": {
+      "cases": 1,
+      "minimum_percent": 100,
+      "status": "FAIL",
+      "verdicts_returned": 0
+    },
+    "altered_coverage_report_rejected": true,
+    "comparison_packet_status": "FAIL",
+    "overall": {
+      "cases": 3,
+      "minimum_percent": 66,
+      "status": "PASS",
+      "verdicts_returned": 2
+    }
+  },
+  "workflow_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46738953726"
+}
