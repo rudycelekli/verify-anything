@@ -348,6 +348,22 @@ jobs:
           cp "$review/reproduction.json" "$RUNNER_TEMP/reviewer-reproduction-report.json"
           candidate_score_sha=$(shasum -a 256 < "$review/primary-score.json" | cut -d ' ' -f 1)
           reproduction_report_sha=$(shasum -a 256 < "$review/reproduction.json" | cut -d ' ' -f 1)
+          jq --arg manifest "$manifest_sha" '
+            {schema_version: 1, manifest_sha256: $manifest, case_ids: [.cases[:30][].id]}
+          ' "$review/manifest.json" > "$review/repeatability-panel.json"
+          repeat_panel_sha=$(shasum -a 256 < "$review/repeatability-panel.json" | cut -d ' ' -f 1)
+          repeat_report_sha=$("$consumer/bin/python" -m benchmarks.reviewer_repeatability --root "$review" \
+            --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+            --panel repeatability-panel.json --panel-sha256 "$repeat_panel_sha" \
+            --evidence repeatability-evidence --out repeatability.json)
+          jq -e --arg wheel "$wheel_sha" '
+            .wheel_sha256 == $wheel and .classification == "synthetic-validation" and
+            .verified_executions == 300 and .case_count == 30 and .stable_cases == 30
+          ' "$review/repeatability.json" >/dev/null
+          cp "$review/repeatability.json" "$RUNNER_TEMP/reviewer-repeatability-report.json"
+          tar -czf "$RUNNER_TEMP/reviewer-repeatability-proof.tar.gz" -C "$review" \
+            manifest.json repeatability-panel.json repeatability.json repeatability-evidence
+          (cd "$RUNNER_TEMP" && shasum -a 256 reviewer-repeatability-proof.tar.gz > reviewer-repeatability-proof.sha256)
           packet_args=(--root "$review" --manifest manifest.json --manifest-sha256 "$manifest_sha"
                        --report candidate primary-score.json "$candidate_score_sha"
                        --candidate-run primary.json "$primary_sha" primary-evidence
@@ -357,19 +373,24 @@ jobs:
           packet_status=0
           packet_sha=$("$consumer/bin/python" -m benchmarks.reviewer_packet "${packet_args[@]}" \
             --report reproduction reproduction.json "$reproduction_report_sha" \
+            --report repeatability repeatability.json "$repeat_report_sha" \
+            --plan repeatability repeatability-panel.json "$repeat_panel_sha" \
+            --repeatability-evidence repeatability-evidence \
             --out handoff-packet.json) || packet_status=$?
           test "$packet_status" -eq 1
           test "$packet_sha" = "$(shasum -a 256 < "$review/handoff-packet.json" | cut -d ' ' -f 1)"
           jq -e --arg wheel "$wheel_sha" --arg manifest "$manifest_sha" \
             --arg candidate "$candidate_score_sha" --arg reproduction "$reproduction_report_sha" \
-            --arg index "$primary_sha" --arg reproduced_index "$reproduced_sha" '
+            --arg index "$primary_sha" --arg reproduced_index "$reproduced_sha" --arg repeat "$repeat_report_sha" '
             .wheel_sha256 == $wheel and .manifest_sha256 == $manifest and .classification == "synthetic-validation" and
             .reports.candidate == {path: "primary-score.json", sha256: $candidate, status: "PASS"} and
             .candidate_run == {index_path: "primary.json", index_sha256: $index, evidence_path: "primary-evidence"} and
             .reproduction_run == {index_path: "reproduced.json", index_sha256: $reproduced_index, evidence_path: "reproduced-evidence"} and
             .reports.reproduction == {path: "reproduction.json", sha256: $reproduction, status: "PASS"} and
+            .reports.repeatability == {path: "repeatability.json", sha256: $repeat, status: "PASS"} and
+            .repeatability_evidence == "repeatability-evidence" and
             .review_packet_complete == false and .release_qualified == false and .unresolved_reports == {} and
-            .missing_reports == ["lineage", "comparison", "repeatability", "cost"]
+            .missing_reports == ["lineage", "comparison", "cost"]
           ' "$review/handoff-packet.json" >/dev/null
           cp "$review/handoff-packet.json" "$RUNNER_TEMP/reviewer-handoff-packet.json"
           jq '.observations |= .[1:]' "$review/reproduction.json" > "$review/reproduction-missing-case.json"
@@ -423,6 +444,9 @@ jobs:
             ${{ runner.temp }}/upgrade-handoff-report.json
             ${{ runner.temp }}/rollback-handoff-report.json
             ${{ runner.temp }}/reviewer-reproduction-report.json
+            ${{ runner.temp }}/reviewer-repeatability-report.json
+            ${{ runner.temp }}/reviewer-repeatability-proof.tar.gz
+            ${{ runner.temp }}/reviewer-repeatability-proof.sha256
             ${{ runner.temp }}/reviewer-handoff-packet.json
             ${{ runner.temp }}/reviewer-handoff-negative-check.txt
             ${{ runner.temp }}/reviewer-panel-report.json

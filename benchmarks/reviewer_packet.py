@@ -16,7 +16,7 @@ from .reviewer_manifest import (
     write_document,
 )
 from .reviewer_reproduction import assess_reproduction_report, build_reproduction
-from .reviewer_repeatability import assess_repeatability_report, bind_repeatability_panel
+from .reviewer_repeatability import assess_repeatability_report, bind_repeatability_panel, verify_repeatability_evidence
 
 
 REPORTS = ("lineage", "candidate", "comparison", "repeatability", "cost")
@@ -237,7 +237,7 @@ def _rebuild_reproduction(root, manifest, manifest_sha, report, primary, run):
 
 
 def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(), baselines=(), candidate_run=None,
-                 reproduction_run=None):
+                 reproduction_run=None, repeatability_evidence=None):
     ledgers, baselines = tuple(ledgers), tuple(baselines)
     loaded, entries = {}, {}
     for role, path, pin in reports:
@@ -254,6 +254,10 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(),
         if role in STUDY_PLANS:
             STUDY_PLANS[role](root, loaded[role], manifest, manifest_sha, path, pin)
         plan_entries[role] = {"path": path, "sha256": pin}
+    if repeatability_evidence is not None:
+        require("repeatability" in plan_entries, "repeatability evidence requires its report and original panel")
+        verify_repeatability_evidence(root, loaded["repeatability"], manifest, manifest_sha,
+                                      plan_entries["repeatability"], repeatability_evidence)
     if candidate_run is not None:
         require("candidate" in loaded, "candidate run requires its candidate score")
         candidate_run = _rebuild_candidate(root, manifest, manifest_sha, loaded["candidate"], candidate_run, plan_entries)
@@ -294,6 +298,8 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(),
             entries["candidate"]["status"] = "NOT_EVALUABLE"
         if reproduction_run is None and entries.get(REPRODUCTION_REPORT, {}).get("status") == "PASS":
             entries[REPRODUCTION_REPORT]["status"] = "NOT_EVALUABLE"
+        if repeatability_evidence is None and entries.get("repeatability", {}).get("status") == "PASS":
+            entries["repeatability"]["status"] = "NOT_EVALUABLE"
     if "candidate" in loaded:
         if "cost" in loaded:
             _bind_cost_rows(loaded["cost"], loaded["candidate"])
@@ -320,15 +326,16 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(),
         **({"baseline_results": [{"path": path, "sha256": pin} for path, pin in baselines]} if baselines else {}),
         **({"candidate_run": candidate_run} if candidate_run is not None else {}),
         **({"reproduction_run": reproduction_run} if reproduction_run is not None else {}),
+        **({"repeatability_evidence": repeatability_evidence} if repeatability_evidence is not None else {}),
     }
 
 
 def assemble(root, *, manifest_path, manifest_sha, reports, output, plans=(), ledgers=(), baselines=(), candidate_run=None,
-             reproduction_run=None):
+             reproduction_run=None, repeatability_evidence=None):
     manifest = load_frozen(root, manifest_path, manifest_sha)
     document = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports, plans=plans,
                             ledgers=ledgers, baselines=baselines, candidate_run=candidate_run,
-                            reproduction_run=reproduction_run)
+                            reproduction_run=reproduction_run, repeatability_evidence=repeatability_evidence)
     address = write_document(private_path(root, output), document)
     return address, document["review_packet_complete"]
 
@@ -344,12 +351,14 @@ def main():
     parser.add_argument("--baseline", action="append", nargs=2, default=[], metavar=("PATH", "SHA256"))
     parser.add_argument("--candidate-run", nargs=3, metavar=("INDEX", "SHA256", "EVIDENCE"))
     parser.add_argument("--reproduction-run", nargs=3, metavar=("INDEX", "SHA256", "EVIDENCE"))
+    parser.add_argument("--repeatability-evidence", metavar="PATH")
     args = parser.parse_args()
     try:
         address, complete = assemble(private_root(args.root), manifest_path=args.manifest,
                                      manifest_sha=args.manifest_sha256, reports=args.report, output=args.out,
                                      plans=args.plan, ledgers=args.ledger, baselines=args.baseline,
-                                     candidate_run=args.candidate_run, reproduction_run=args.reproduction_run)
+                                     candidate_run=args.candidate_run, reproduction_run=args.reproduction_run,
+                                     repeatability_evidence=args.repeatability_evidence)
         print(address)
         return 0 if complete else 1
     except (KeyError, TypeError, ValueError, OSError) as error:

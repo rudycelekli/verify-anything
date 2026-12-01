@@ -96,21 +96,10 @@ def bind_repeatability_panel(root, report, manifest, manifest_sha, path, pin):
                 "repeatability observations differ from the planned cases")
 
 
-def repeat(root, *, manifest_path, manifest_sha, panel_path, panel_sha, evidence_path, output):
-    manifest = load_frozen(root, manifest_path, manifest_sha)
-    panel = _load_panel(root, panel_path, panel_sha, manifest, manifest_sha)
-    destination = private_path(root, output)
-    store_path = private_path(root, evidence_path)
-    require(not destination.exists() and not destination.is_relative_to(store_path),
-            "repeatability report requires a new file outside its evidence store")
-    prepared = _prepare_cases(root, panel)
-    store_path.mkdir(mode=0o700)
-    store = EvidenceStore(store_path)
+def _report_from_receipts(panel, manifest_sha, panel_sha, store, indexes):
     attempts = {case["id"]: [] for case in panel["cases"]}
     identities, environments = set(), {}
-    for _ in range(REPETITIONS):
-        index = {case["id"]: _record_case(store, case, contract, paths)
-                 for case, contract, paths in prepared}
+    for index in indexes:
         rows, observed_environments = _replay_rows(panel, index, store)
         environments.update(observed_environments)
         for row in rows:
@@ -131,12 +120,38 @@ def repeat(root, *, manifest_path, manifest_sha, panel_path, panel_sha, evidence
             "expected": case["expected"], "stable": len(verdicts) == 1,
             "matched_label": verdicts == {case["expected"]}, "observations": observations,
         })
-    report = {
-        "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
-        "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "panel_sha256": panel_sha,
+    return {
+        "schema_version": 1, "classification": panel["classification"], "manifest_sha256": manifest_sha,
+        "wheel_sha256": panel.get("wheel", {}).get("sha256"), "panel_sha256": panel_sha,
         **repeatability_statistics(cases, len(identities)),
         "release_qualified": False, "evidence_environments": environments, "cases": cases,
     }
+
+
+def verify_repeatability_evidence(root, report, manifest, manifest_sha, plan, evidence_path):
+    require("cases" in report, "repeatability evidence requires the report's receipt observations")
+    panel = _load_panel(root, plan["path"], plan["sha256"], manifest, manifest_sha)
+    indexes = ({case["id"]: case["observations"][attempt]["evidence_sha256"] for case in report["cases"]}
+               for attempt in range(REPETITIONS))
+    store = EvidenceStore(private_path(root, evidence_path))
+    rebuilt = _report_from_receipts(panel, manifest_sha, plan["sha256"], store, indexes)
+    require(canonical_json(rebuilt) == canonical_json(report),
+            "repeatability report differs from the original replayed receipts")
+
+
+def repeat(root, *, manifest_path, manifest_sha, panel_path, panel_sha, evidence_path, output):
+    manifest = load_frozen(root, manifest_path, manifest_sha)
+    panel = _load_panel(root, panel_path, panel_sha, manifest, manifest_sha)
+    destination = private_path(root, output)
+    store_path = private_path(root, evidence_path)
+    require(not destination.exists() and not destination.is_relative_to(store_path),
+            "repeatability report requires a new file outside its evidence store")
+    prepared = _prepare_cases(root, panel)
+    store_path.mkdir(mode=0o700)
+    store = EvidenceStore(store_path)
+    indexes = ({case["id"]: _record_case(store, case, contract, paths) for case, contract, paths in prepared}
+               for _ in range(REPETITIONS))
+    report = _report_from_receipts(panel, manifest_sha, panel_sha, store, indexes)
     pin = write_document(destination, report)
     return {"report_sha256": pin, "repeatability_target_met": report["repeatability_target_met"]}
 

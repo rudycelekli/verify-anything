@@ -77,7 +77,8 @@ def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path
                            ledgers=_source_references(packet, "label_ledgers"),
                            baselines=_source_references(packet, "baseline_results"),
                            candidate_run=_run_reference(packet, "candidate_run"),
-                           reproduction_run=_run_reference(packet, "reproduction_run"))
+                           reproduction_run=_run_reference(packet, "reproduction_run"),
+                           repeatability_evidence=packet.get("repeatability_evidence"))
     require(canonical_json(rebuilt) == canonical_json(packet), "review packet differs from its pinned reports")
 
     earliest = parse_utc(manifest["frozen_at"])

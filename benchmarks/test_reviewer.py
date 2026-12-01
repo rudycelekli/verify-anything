@@ -750,8 +750,20 @@ class ReviewerKitTests(unittest.TestCase):
             packet_options = dict(manifest_path="manifest.json", manifest_sha=manifest_sha)
             reference = ("repeatability", "repeat.json", outcome["report_sha256"])
             plan_ref = [("repeatability", "panel.json", panel_sha)]
-            assemble(root, **packet_options, output="packet.json", reports=[reference], plans=plan_ref)
+            replay_sources = {"plans": plan_ref, "repeatability_evidence": "repeat-evidence"}
+            assemble(root, **packet_options, output="packet.json", reports=[reference], **replay_sources)
             self.assertEqual(read_json((root / "packet.json").read_bytes())["reports"]["repeatability"]["status"], "FAIL")
+            altered = report["cases"][0]["observations"][0]
+            altered["elapsed_ns"] += 1
+            updated = write_document(root / "updated-latency.json", report)
+            with self.assertRaisesRegex(VerifyAnythingError, "repeatability report differs from the original replayed receipts"):
+                assemble(root, **packet_options, output="invalid.json", **replay_sources,
+                         reports=[("repeatability", "updated-latency.json", updated)])
+            altered["elapsed_ns"] -= 1
+            evidence.revoke(altered["evidence_sha256"], "synthetic repeatability replay test")
+            with self.assertRaisesRegex(VerifyAnythingError, "evidence run has been revoked"):
+                assemble(root, **packet_options, output="invalid.json", reports=[reference], **replay_sources)
+            self.assertFalse((root / "invalid.json").exists())
             other_panel = write_document(root / "other-panel.json", {
                 "schema_version": 1, "manifest_sha256": manifest_sha, "case_ids": ["positive", "unknown"],
             })
