@@ -20,10 +20,26 @@ class CandidateInstallSummaryTests(unittest.TestCase):
                 "source_commit": args.commit, "source_ci_run": args.ci_run,
                 "wheel_sha256": args.wheel_sha256, "harness_commit": args.harness_commit,
             }))
+            verdicts = ("ACCEPTED", "REJECTED", "INCONCLUSIVE")
+            cases = [{"expected": verdict, "verdict": verdict, "run_id": digit * 64, "mandatory_checks": []}
+                     for digit, verdict in zip("abc", verdicts, strict=True)]
+            demo = {"synthetic": True, "passed": True, "cases": cases}
+            steps = [{"name": "save_demo_evidence", "status": "PASS", "exit_code": 0, "stdout": json.dumps(demo)}]
+            for code, case in enumerate(cases):
+                replay = {"verdict": case["verdict"], "checks": [], "provenance": {
+                    "observer": "evidence-replay/v1", "source_run_id": case["run_id"],
+                }}
+                steps.append({"name": f"replay_demo_{case['verdict'].lower()}", "status": "PASS",
+                              "exit_code": code, "stdout": json.dumps(replay)})
+            automatic = demo | {"cases": [case | {"replay": {
+                "source_run_id": case["run_id"], "verdict": case["verdict"], "matched": True,
+            }} for case in cases]}
+            steps.append({"name": "verify_demo_with_replay", "status": "PASS", "exit_code": 0,
+                          "stdout": json.dumps(automatic)})
             install = {
                 "expected_version": args.version, "expected_core_wheel_sha256": args.wheel_sha256,
                 "core_wheel": {"sha256": args.wheel_sha256}, "passed": True, "attempts_requested": 1,
-                "attempts": [{"passed": True}], "by_step": {"verify_demo_with_replay": {"samples": 1}},
+                "attempts": [{"passed": True, "steps": steps}], "by_step": {"verify_demo_with_replay": {"samples": 1}},
                 "host": {"system": "Darwin", "machine": "x86_64", "benchmark_python": "3.12.10"},
             }
             (row / "install-replay.json").write_text(json.dumps(install))
@@ -38,6 +54,18 @@ class CandidateInstallSummaryTests(unittest.TestCase):
             self.assertEqual(sum(item["core"] == "MISSING" for item in report["configurations"]), 15)
             self.assertFalse(report["receipts_complete"])
             self.assertFalse(report["all_extras_passed"])
+            for changed_steps in (
+                steps[:-1],
+                [steps[0], steps[1] | {"exit_code": 1}, *steps[2:]],
+                [*steps[:-1], steps[-1] | {"stdout": steps[-1]["stdout"].replace(
+                    '"source_run_id": "' + "b" * 64, '"source_run_id": "' + "c" * 64,
+                )}],
+            ):
+                modified = install | {"attempts": [{"passed": True, "steps": changed_steps}]}
+                (row / "install-replay.json").write_text(json.dumps(modified))
+                with self.assertRaisesRegex(ValueError, "invalid successful core replay"):
+                    summary.summarize(args)
+            (row / "install-replay.json").write_text(json.dumps(install))
             args.intel_source_probe = True
             with self.assertRaisesRegex(ValueError, "unexpected pinned dependency omission"):
                 summary.summarize(args)

@@ -7,13 +7,34 @@ from pathlib import Path
 import re
 import sys
 
-from .onboarding import canonical
+from .onboarding import EXIT_CODES, canonical, check_demo, check_demo_replay, check_demo_with_replay
 from .public_install_summary import PYTHONS, RUNNERS
 
 
 def _read(path):
     raw = path.read_bytes()
     return json.loads(raw), sha256(raw).hexdigest()
+
+
+def _verify_replays(attempt):
+    steps = {}
+    for step in attempt["steps"]:
+        name = step["name"]
+        if name in steps or step["status"] != "PASS":
+            raise ValueError(f"duplicate or failed step in successful attempt: {name}")
+        steps[name] = step
+
+    def output(name, expected_exit=0):
+        step = steps[name]
+        if type(step["exit_code"]) is not int or step["exit_code"] != expected_exit:
+            raise ValueError(f"unexpected exit code for {name}")
+        return step["stdout"].encode()
+
+    saved = check_demo(output("save_demo_evidence"), with_evidence=True)
+    for case in saved["cases"]:
+        verdict = case["verdict"]
+        check_demo_replay(output(f"replay_demo_{verdict.lower()}", EXIT_CODES[verdict]), case)
+    check_demo_with_replay(output("verify_demo_with_replay"))
 
 
 def _report(args, runner, system, machine, python):
@@ -39,8 +60,13 @@ def _report(args, runner, system, machine, python):
                 or install["attempts_requested"] != 1 or len(install["attempts"]) != 1
                 or type(install["passed"]) is not bool or install["attempts"][0]["passed"] is not install["passed"]):
             raise ValueError(f"{folder.name}: core report differs from its wheel or configuration")
-        if install["passed"] and install["by_step"]["verify_demo_with_replay"]["samples"] != 1:
-            raise ValueError(f"{folder.name}: successful core report is missing demo replay")
+        if install["passed"]:
+            try:
+                if install["by_step"]["verify_demo_with_replay"]["samples"] != 1:
+                    raise ValueError("expected one automatic demo replay")
+                _verify_replays(install["attempts"][0])
+            except (AttributeError, KeyError, TypeError, ValueError) as error:
+                raise ValueError(f"{folder.name}: invalid successful core replay: {error}") from error
         row["core"] = "PASS" if install["passed"] else "FAIL"
         row["python"] = runtime
     extras_path = folder / "extras-results.json"
