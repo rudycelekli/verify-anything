@@ -1,6 +1,7 @@
 name: Volunteer for independent testing
 description: Sign up for a first-use session or offer to review protected outcomes
 title: "[Study volunteer]: "
+labels: [onboarding-volunteer]
 body:
   - type: markdown
     attributes:
@@ -10,6 +11,7 @@ body:
 
         First-time sessions use the packaged demo on Linux or macOS with Python 3.11 or newer. Wait for an observed
         session before trying it. The observer will explain what is captured and ask for consent before timing starts.
+        If you need a supplied wheel for an offline session, tell the observer privately before you begin.
         Use only the demo's sample data, and stop whenever you need to.
 
         Independent reviewers should be separate from the verifier's implementation and the production of evaluated

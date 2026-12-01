@@ -1,6 +1,7 @@
 name: First-use feedback
 description: Tell us how installation, the packaged demo, or replay went
 title: "[First use]: "
+labels: [first-use-feedback]
 body:
   - type: markdown
     attributes:
