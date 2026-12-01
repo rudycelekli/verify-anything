@@ -73,7 +73,68 @@ def _check_corruption(root, accepted_id):
     return results
 
 
-def replay(root, expected_source, *, require_revocation=False):
+def _signing_key():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    return Ed25519PrivateKey.generate()
+
+
+def sign(root):
+    from cryptography.hazmat.primitives import serialization
+
+    demo = json.loads((root / "demo.json").read_bytes())
+    run_id = next(case["run_id"] for case in demo["cases"] if case["verdict"] == "ACCEPTED")
+    signed = root / "signed"
+    signed.mkdir()
+    key = _signing_key()
+    public = signed / "signer.pem"
+    public.write_bytes(key.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo,
+    ))
+    with TemporaryDirectory(prefix="verify-demo-signer-") as directory:
+        private = Path(directory) / "private.pem"
+        private.write_bytes(key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption(),
+        ))
+        private.chmod(0o600)
+        attestation = _cli(root, "attest", run_id, *EVIDENCE, "--private-key", private)
+        envelope = Path(directory) / "attestation.json"
+        envelope.write_text(json.dumps(attestation), encoding="utf-8")
+        _cli(root, "export-portable", run_id, *EVIDENCE, "--attestation", envelope,
+             "--public-key", public.resolve(), "--output", signed.resolve() / "run.va.zip")
+    (signed / "trust.json").write_text(json.dumps({
+        "run_id": run_id, "key_sha256": attestation["key_sha256"],
+    }) + "\n", encoding="utf-8")
+
+
+def _check_signature(root, accepted_case):
+    from cryptography.hazmat.primitives import serialization
+
+    signed = root / "signed"
+    trust = json.loads((signed / "trust.json").read_bytes())
+    run_id = accepted_case["run_id"]
+    if trust["run_id"] != run_id:
+        raise ValueError("signed handoff refers to a different accepted run")
+    args = ("replay-portable", run_id, "--bundle", signed.resolve() / "run.va.zip", "--offline", "--public-key")
+    observed = _cli(root, *args, signed.resolve() / "signer.pem")
+    expected = {"algorithm": "Ed25519", **trust, "revocation_policy": "unchecked"}
+    if (observed["authentication"] != expected or observed["verdict"] != "ACCEPTED"
+            or [check for check in observed["checks"] if check["mandatory"]] != accepted_case["mandatory_checks"]):
+        raise ValueError("portable replay changed its signer, policy, or result")
+    with TemporaryDirectory(prefix="verify-demo-wrong-signer-") as directory:
+        wrong = Path(directory) / "wrong.pem"
+        wrong.write_bytes(_signing_key().public_key().public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo,
+        ))
+        denied = _cli(root, *args, wrong, expected_exit=2)
+        if (denied.get("verdict") != "INCONCLUSIVE"
+                or denied["error"]["code"] != "PORTABLE_EVIDENCE_UNAVAILABLE"
+                or "public-key digest differs" not in denied["error"]["message"]):
+            raise ValueError("portable replay did not reject the wrong signer fingerprint")
+    return expected | {"verdict": observed["verdict"], "wrong_signer_exit_code": 2}
+
+
+def replay(root, expected_source, *, require_revocation=False, require_signature=False):
     demo = json.loads((root / "demo.json").read_bytes())
     cases = demo["cases"]
     if (demo.get("synthetic") is not True or demo.get("passed") is not True
@@ -109,6 +170,8 @@ def replay(root, expected_source, *, require_revocation=False):
         report["revoked_case"] = revocation
     elif require_revocation:
         raise ValueError("handoff is missing its revocation test")
+    if (root / "signed").is_dir() or require_signature:
+        report["signed_case"] = _check_signature(root, cases[0])
     return report
 
 
@@ -117,19 +180,25 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     producer = commands.add_parser("produce")
     producer.add_argument("handoff", type=Path)
+    signer = commands.add_parser("sign")
+    signer.add_argument("handoff", type=Path)
     receiver = commands.add_parser("replay")
     receiver.add_argument("handoff", type=Path)
     receiver.add_argument("--source-system", required=True, choices=("Linux", "Darwin"))
     receiver.add_argument("--require-revocation", action="store_true")
+    receiver.add_argument("--require-signature", action="store_true")
     args = parser.parse_args()
     try:
         if args.command == "produce":
             produce(args.handoff)
+        elif args.command == "sign":
+            sign(args.handoff)
         else:
-            report = replay(args.handoff, args.source_system, require_revocation=args.require_revocation)
+            report = replay(args.handoff, args.source_system, require_revocation=args.require_revocation,
+                            require_signature=args.require_signature)
             print(json.dumps(report, indent=2))
         return 0
-    except (KeyError, StopIteration, TypeError, ValueError, OSError, subprocess.SubprocessError) as exc:
+    except (ImportError, KeyError, StopIteration, TypeError, ValueError, OSError, subprocess.SubprocessError) as exc:
         print(f"demo handoff: {exc}", file=sys.stderr)
         return 1
 

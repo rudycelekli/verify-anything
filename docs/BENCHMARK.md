@@ -63,6 +63,8 @@ On main-branch pushes, the [CI workflow](../.github/workflows/ci.yml) uses the s
 
 The same workflow transfers synthetic demo evidence in both directions between Linux and macOS. Each receiver installs the pinned wheel in a fresh environment and checks all three verdicts, their exit codes, mandatory checks, snapshots, and replay source IDs. The complete store also carries a revocation for a separate accepted receipt. The receiver verifies that inspection exposes that event and replay returns exit 2 because the receipt was revoked. It also alters one byte in each of two disposable copies of accepted evidence, one in the manifest and one in a blob, and requires the corresponding digest mismatch. The `verify-anything-handoff-<os>-<commit>` artifact records the direction and wheel pin. These are automated checks of packaged demo evidence. The independent operator criterion remains separate.
 
+The handoff also includes one portable Ed25519 bundle. The receiver checks the expected run and signer fingerprint, confirms that offline replay reports revocation as unchecked, and rejects a different public key. CI uses disposable keys and carries the test public key with the other test artifacts. For real handoffs, pin the public key through a separate trusted channel. [Portable signed evidence](PORTABLE.md)
+
 ## Reproduce the run
 
 From the repository root with Python 3.11 or newer and the package installed:
