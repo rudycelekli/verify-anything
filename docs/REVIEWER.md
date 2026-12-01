@@ -112,7 +112,7 @@ python -m benchmarks.reviewer_reproduction --root "$review_root" \
 
 Before replay, the comparison verifies that both receipt indexes record the same panel hashes. A reviewer-held run needs both the mutation and valid-alternative plans to qualify for technical comparison. The report replays every receipt, rejects reused executions, and reports agreement separately from the frozen expected labels. Technical agreement passes when all verdicts match, all receipts replay consistently, and each run records one distinct environment. Same or mixed environments leave the check unevaluable. The operator IDs are declarations. The reviewer verifies operator independence and custody separately.
 
-The main CI workflow transfers a frozen three-case synthetic suite and its exact wheel between Linux and macOS in both directions. Each receiver evaluates the inputs afresh and uses the same reproduction command to replay both sets of receipts. The resulting `reviewer-reproduction-report.json` is retained with the other handoff reports. [Hosted workflow](../.github/workflows/ci.yml)
+The main CI workflow transfers 39 frozen synthetic cases, both preregistered panels, and the exact wheel between Linux and macOS in both directions. Each receiver evaluates the inputs afresh, replays both sets of receipts, and scores three mutants and 30 valid alternatives across software, data, and filesystem fixtures. The workflow retains `reviewer-reproduction-report.json` and `reviewer-panel-report.json` with the other handoff reports. [Hosted workflow](../.github/workflows/ci.yml)
 
 ### Score protected mutations
 

@@ -244,24 +244,22 @@ jobs:
           from shutil import copyfile
           import sys
 
-          from benchmarks.reviewer_manifest import freeze, write_document
-          from benchmarks.test_reviewer import stage_example
-          from verify_anything.common import read_json, sha256
+          from benchmarks.test_reviewer import stage_handoff_panels
+          from verify_anything.common import sha256
 
           review, dist = map(Path, sys.argv[1:])
           wheel, = dist.glob("*.whl")
           copyfile(wheel, review / wheel.name)
           wheel_sha = sha256(wheel.read_bytes())
-          stage_example(review)
-          draft = read_json((review / "draft.json").read_bytes())
-          write_document(review / "pinned-draft.json", draft | {
-              "wheel": {"path": wheel.name, "sha256": wheel_sha},
-          })
-          print(freeze(review, "pinned-draft.json", "manifest.json"))
+          print(stage_handoff_panels(review, {"path": wheel.name, "sha256": wheel_sha}))
           PY
           manifest_sha=$(shasum -a 256 < "$review/manifest.json" | cut -d ' ' -f 1)
+          mutation_sha=$(shasum -a 256 < "$review/mutation.json" | cut -d ' ' -f 1)
+          equivalence_sha=$(shasum -a 256 < "$review/equivalence.json" | cut -d ' ' -f 1)
           "$verifier" -m benchmarks.reviewer --root "$review" run \
             --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+            --mutation-plan mutation.json --mutation-plan-sha256 "$mutation_sha" \
+            --equivalence-plan equivalence.json --equivalence-plan-sha256 "$equivalence_sha" \
             --evidence primary-evidence --index primary.json
           tar -czf "$reports/reviewer-reproduction.tar.gz" -C "$review" .
           (
@@ -346,8 +344,13 @@ jobs:
           tar -xpzf "$sender/reviewer-reproduction.tar.gz" -C "$review"
           manifest_sha=$(shasum -a 256 < "$review/manifest.json" | cut -d ' ' -f 1)
           primary_sha=$(shasum -a 256 < "$review/primary.json" | cut -d ' ' -f 1)
+          mutation_sha=$(shasum -a 256 < "$review/mutation.json" | cut -d ' ' -f 1)
+          equivalence_sha=$(shasum -a 256 < "$review/equivalence.json" | cut -d ' ' -f 1)
+          panels=(--mutation-plan mutation.json --mutation-plan-sha256 "$mutation_sha"
+                  --equivalence-plan equivalence.json --equivalence-plan-sha256 "$equivalence_sha")
           "$consumer/bin/python" -m benchmarks.reviewer --root "$review" run \
             --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+            "${panels[@]}" \
             --evidence reproduced-evidence --index reproduced.json
           reproduced_sha=$(shasum -a 256 < "$review/reproduced.json" | cut -d ' ' -f 1)
           "$consumer/bin/python" -m benchmarks.reviewer_reproduction --root "$review" \
@@ -355,14 +358,26 @@ jobs:
             --primary synthetic-sender primary.json "$primary_sha" primary-evidence \
             --reproduction synthetic-receiver reproduced.json "$reproduced_sha" reproduced-evidence \
             --out reproduction.json
-          jq -e --arg wheel "$wheel_sha" --arg source "$SOURCE_SYSTEM" --arg receiver "$(uname -s)" '
+          jq -e --arg wheel "$wheel_sha" --arg source "$SOURCE_SYSTEM" --arg receiver "$(uname -s)" \
+            --arg mutation "$mutation_sha" --arg equivalence "$equivalence_sha" '
             .wheel_sha256 == $wheel and .classification == "synthetic-validation" and
-            .technical_reproduction == "PASS" and .matching_verdicts == 3 and
+            .technical_reproduction == "PASS" and .matching_verdicts == 39 and
+            .preregistered_panel_sha256 == {mutation: $mutation, equivalence: $equivalence} and
+            all(.observations[]; .expected == .primary_verdict and .expected == .reproduced_verdict) and
             ([.primary.environments[].system] == [$source]) and
             ([.reproduction.environments[].system] == [$receiver]) and
             .operator_independence_verified == false
           ' "$review/reproduction.json" >/dev/null
           cp "$review/reproduction.json" "$RUNNER_TEMP/reviewer-reproduction-report.json"
+          "$consumer/bin/python" -m benchmarks.reviewer --root "$review" score \
+            --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+            "${panels[@]}" --evidence reproduced-evidence \
+            --index reproduced.json --index-sha256 "$reproduced_sha" --out scored.json
+          jq -e '.thresholds_met and .release_qualified == false and
+            .mutations.total == 3 and .mutations.killed == 3 and
+            .equivalence.total == 30 and .equivalence.demonstrated == 30 and
+            .equivalence.families_demonstrated == 3' "$review/scored.json" >/dev/null
+          cp "$review/scored.json" "$RUNNER_TEMP/reviewer-panel-report.json"
           "$consumer/bin/python" -m benchmarks.demo_handoff replay "$sender/demo-handoff" \
             --source-system "$SOURCE_SYSTEM" --source-version "$version" --receiver-version "$version" \
             --require-revocation --require-signature \
@@ -395,6 +410,7 @@ jobs:
             ${{ runner.temp }}/upgrade-handoff-report.json
             ${{ runner.temp }}/rollback-handoff-report.json
             ${{ runner.temp }}/reviewer-reproduction-report.json
+            ${{ runner.temp }}/reviewer-panel-report.json
             ${{ runner.temp }}/replay-requirements.txt
           if-no-files-found: error
           retention-days: 30
