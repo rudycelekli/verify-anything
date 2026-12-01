@@ -109,7 +109,7 @@ os.execv(python, [str(python), *args])
     }
 
 
-def _download_control(directory, environment, *, altered=False):
+def _download_control(directory, environment, *, altered=False, asset_fixture=None, api_denied=False):
     pip_trace, environment = _pip_failure_environment(directory, environment)
     curl = which("curl", path=environment["PATH"])
     if curl is None:
@@ -123,8 +123,14 @@ import sys
 
 args = sys.argv[1:]
 Path(os.environ["VERIFY_ANYTHING_ASSET_TRACE"]).write_text(json.dumps(args), encoding="utf-8")
+destination = Path(args[args.index("--output") + 1])
 if os.environ["VERIFY_ANYTHING_ALTER_ASSET"] == "yes":
-    Path(args[args.index("--output") + 1]).write_bytes(b"synthetic wrong wheel bytes")
+    destination.write_bytes(b"synthetic wrong wheel bytes")
+elif os.environ["VERIFY_ANYTHING_DENY_ASSET"] == "yes":
+    print("curl: (56) The requested URL returned error: 403", file=sys.stderr)
+    raise SystemExit(56)
+elif os.environ["VERIFY_ANYTHING_ASSET_FIXTURE"]:
+    destination.write_bytes(Path(os.environ["VERIFY_ANYTHING_ASSET_FIXTURE"]).read_bytes())
 else:
     os.execv(os.environ["VERIFY_ANYTHING_REAL_CURL"], [os.environ["VERIFY_ANYTHING_REAL_CURL"], *args])
 ''', encoding="utf-8")
@@ -135,35 +141,43 @@ else:
         "VERIFY_ANYTHING_ASSET_TRACE": str(asset_trace),
         "VERIFY_ANYTHING_REAL_CURL": curl,
         "VERIFY_ANYTHING_ALTER_ASSET": "yes" if altered else "no",
+        "VERIFY_ANYTHING_DENY_ASSET": "yes" if api_denied else "no",
+        "VERIFY_ANYTHING_ASSET_FIXTURE": str(asset_fixture.resolve()) if asset_fixture is not None else "",
     }
 
 
-def _check_retry_pins(pip_trace, asset_trace, wheel):
+def _check_retry_pins(pip_trace, asset_trace, wheel, *, api_denied=False):
     attempts = [json.loads(line) for line in pip_trace.read_bytes().splitlines()]
     asset = json.loads(asset_trace.read_bytes())
     if not re.fullmatch(rf"https://api.github.com/repos/{re.escape(wheel.repository)}/releases/assets/[0-9]+", asset[-1]):
         raise ValueError("the retry must use the release asset endpoint for the approved repository")
     path = (asset_trace.parent / asset[asset.index("--output") + 1]).resolve()
+    source_url = wheel.url if api_denied else path.as_uri()
     if (path.name != wheel.name or len(attempts) != 2
             or f"{wheel.url}#sha256={wheel.digest}" not in attempts[0]
-            or f"{path.as_uri()}#sha256={wheel.digest}" not in attempts[1]):
+            or f"{source_url}#sha256={wheel.digest}" not in attempts[1]):
         raise ValueError("both documented install attempts must verify the approved wheel hash")
-    return path.as_uri(), asset[-1]
+    return source_url, asset[-1]
 
 
-def _check_transient_install_retry(directory, environment, wheel, install, replay):
+def _check_transient_install_retry(directory, environment, wheel, install, replay, *, asset_fixture=None, api_denied=False):
     directory.mkdir()
-    pip_trace, asset_trace, hooked = _download_control(directory, environment)
+    pip_trace, asset_trace, hooked = _download_control(directory, environment, asset_fixture=asset_fixture,
+                                                       api_denied=api_denied)
     result = subprocess.run(["sh", "-c", install], cwd=directory, env=hooked, capture_output=True,
                             check=True, timeout=120)
-    source_url, asset_url = _check_retry_pins(pip_trace, asset_trace, wheel)
+    source_url, asset_url = _check_retry_pins(pip_trace, asset_trace, wheel, api_denied=api_denied)
     if b"missing-ca.pem" not in result.stderr or result.stderr.count(b"Retrying once") != 1:
         raise ValueError("README must recover from the first failure with one pinned retry")
+    if api_denied and (b"returned error: 403" not in result.stderr
+                       or result.stderr.count(b"Retrying the original pinned URL once") != 1):
+        raise ValueError("README must recover from the refused asset request with the original pinned URL")
     accepted = _accepted_demo(result.stdout)
     output, _ = _run(replay, directory, environment)
     check_demo_replay(output, accepted)
     _check_installed_wheel(directory, environment, wheel, ".venv", source_url=source_url)
     return {"initial_failure_detected": True, "pip_attempts": 2, "accepted_replay": True,
+            "asset_response": "simulated-403" if api_denied else ("approved-fixture" if asset_fixture else "live"),
             "asset_api_url": asset_url, "run_id": accepted["run_id"]}
 
 
@@ -330,6 +344,11 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
         if check_retry:
             captured["transient_install_retry"] = _check_transient_install_retry(
                 directory / "transient-install-failure", environment, wheel, install_command, replay_command,
+                asset_fixture=offline_wheel,
+            )
+            captured["asset_api_denied_retry"] = _check_transient_install_retry(
+                directory / "denied-asset-download", environment, wheel, install_command, replay_command,
+                api_denied=True,
             )
             captured["install_retry"] = _check_install_retry(directory / "failed-install", environment, wheel,
                                                              install_command, replay_command)
