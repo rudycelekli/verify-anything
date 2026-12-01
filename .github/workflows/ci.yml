@@ -120,3 +120,78 @@ jobs:
           path: ${{ runner.temp }}/verify-anything-builds/dist-1/
           if-no-files-found: error
           retention-days: 14
+
+  benchmark:
+    name: Benchmark the verified wheel (${{ matrix.os }})
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: distribution
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - name: Check out benchmark sources
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+      - name: Download the verified distributions
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verify-anything-distributions-${{ github.sha }}
+          path: ${{ runner.temp }}/benchmark-dist
+      - name: Install the exact wheel offline
+        id: install
+        shell: bash
+        run: |
+          set -euo pipefail
+          dist="$RUNNER_TEMP/benchmark-dist"
+          reports="$RUNNER_TEMP/benchmark-reports"
+          mkdir -p "$reports"
+          version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          name="verify_anything-$version-py3-none-any.whl"
+          wheel_sha=$(awk -v name="$name" '$2 == name { print $1 }' "$dist/SHA256SUMS")
+          [[ "$wheel_sha" =~ ^[0-9a-f]{64}$ ]]
+          cp "$dist/SHA256SUMS" "$reports/"
+          printf '%s\n' "$GITHUB_SHA" > "$reports/source-revision.txt"
+          printf 'verify-anything==%s --hash=sha256:%s\n' "$version" "$wheel_sha" > "$RUNNER_TEMP/benchmark-requirements.txt"
+          python -m venv "$RUNNER_TEMP/benchmark-env"
+          "$RUNNER_TEMP/benchmark-env/bin/python" -m pip --isolated --disable-pip-version-check install \
+            --no-index --find-links "$dist" --no-deps --only-binary :all: --require-hashes \
+            -r "$RUNNER_TEMP/benchmark-requirements.txt"
+          {
+            printf 'WHEEL=%s\n' "$dist/$name"
+            printf 'WHEEL_SHA=%s\n' "$wheel_sha"
+            printf 'VERSION=%s\n' "$version"
+          } >> "$GITHUB_ENV"
+      - name: Run the development and evaluator matrices
+        run: |
+          reports="$RUNNER_TEMP/benchmark-reports"
+          "$RUNNER_TEMP/benchmark-env/bin/python" -m benchmarks.run \
+            --manifest "$reports/development-manifest.json" \
+            --audit-manifest "$reports/evaluator-manifest.json" --out "$reports/development-report.json"
+      - name: Run the paired workflow matrix
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          reports="$RUNNER_TEMP/benchmark-reports"
+          "$RUNNER_TEMP/benchmark-env/bin/python" -m benchmarks.workflow_run \
+            --manifest "$reports/workflow-manifest.json" --out "$reports/workflow-report.json"
+      - name: Run five clean-room onboarding attempts
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          "$RUNNER_TEMP/benchmark-env/bin/python" -m benchmarks.onboarding \
+            --wheel "$WHEEL" --wheel-sha256 "$WHEEL_SHA" --version "$VERSION" --runs 5 \
+            --out "$RUNNER_TEMP/benchmark-reports/onboarding-report.json"
+      - name: Retain benchmark reports and manifests
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-anything-benchmarks-${{ matrix.os }}-${{ github.sha }}
+          path: ${{ runner.temp }}/benchmark-reports/
+          if-no-files-found: error
+          retention-days: 30

@@ -2,6 +2,28 @@
 
 This benchmark measures whether the verifier reaches the declared verdict on reproducible local software, structured data, and filesystem outcomes. It evaluates the outcome snapshots directly. The corpus, contracts, expected labels, and reference oracles are visible development fixtures. Ten authored templates each yield ten parameterized contracts.
 
+## Exact-wheel results
+
+These runs used the same benchmark source and CPython 3.12.11 on arm64 Darwin 27.0.0. The [published GitHub alpha 0.1.0a7](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a7) wheel has SHA-256 `a4e24f30623313aad3434f2cd51e0f6d14a4ae19aa9a81157a7896d9e71cd10e`. The main-branch candidate is [source revision `1d9d510`](https://github.com/rudycelekli/verify-anything/commit/1d9d510), built by [CI run 46564347272](https://github.com/rudycelekli/verify-anything/actions/runs/46564347272). Its wheel SHA-256 is `35e4ad65ffe7642ae30d0b8457d518b6e2f9e560749a3da9dab97e731aefa743`. Record the hash when comparing wheels that report the same package version.
+
+| Measurement | Published alpha | Main-branch candidate |
+| --- | ---: | ---: |
+| Development verdicts matching labels | 300/300 | 300/300 |
+| Development invalid outcomes accepted | 0/110 | 0/110 |
+| Development unverifiable outcomes reported inconclusive | 60/60 | 60/60 |
+| Workflow verdicts matching labels | 36/36 | 36/36 |
+| Workflow invalid outcomes accepted | 0/18 | 0/18 |
+| Cases with correct verdicts in all ten repetitions | 30/30 | 30/30 |
+| Well-formed mixed invocations | 1,000/1,000 | 1,000/1,000 |
+| Evaluator interventions exposed by the synthetic witnesses | 5/5 | 5/5 |
+| Clean-room install, verify, and replay successes | 5/5 | 5/5 |
+| Median time to first demo outcome, including environment creation and install | 1.898 s | 1.961 s |
+| p95 verification overhead for 100 local checks, excluding check execution | 4.927 ms | 5.216 ms |
+
+The local runs reused the published [development corpus](#corpus) and [workflow corpus](#multi-artifact-workflow-regressions). Repeated executions measure repeatability and reliability. The fixtures and labels are visible, so protected accuracy and human onboarding remain open.
+
+On main-branch pushes, the [CI workflow](../.github/workflows/ci.yml) uses the same hash-pinned wheel on Linux and macOS. Each runner records the development, workflow, and clean-room results with the frozen manifests, wheel checksum, and source revision. Reports are available for 30 days as `verify-anything-benchmarks-<os>-<commit>` artifacts on the corresponding GitHub Actions run. Latency is measured on each runner and is diagnostic because runner capacity and host load can vary.
+
 ## Reproduce the run
 
 From the repository root with Python 3.11 or newer and the package installed:

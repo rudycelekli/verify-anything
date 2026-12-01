@@ -81,7 +81,7 @@ To try authenticated replay, install `.[signing]` and run `python examples/attes
 - [Architecture decisions](docs/ARCHITECTURE.md)
 - [Threat model and operating boundaries](docs/THREAT_MODEL.md)
 - [Upstream research](docs/UPSTREAM_RESEARCH.md)
-- [Development benchmark](docs/BENCHMARK.md)
+- [Exact-wheel benchmark results and methods](docs/BENCHMARK.md#exact-wheel-results)
 - [Docker candidate runner](docs/RUNNER.md)
 - [Signed evidence](docs/ATTESTATIONS.md)
 - [Private reviewer kit](docs/REVIEWER.md)

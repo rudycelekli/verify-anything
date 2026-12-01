@@ -41,3 +41,9 @@ The time to first CLI outcome begins before artifact staging and ends when the p
 The report records its host and interpreter versions, exact wheel digest and filename, raw step outcomes, and sample counts. Per-step latency summaries use successful observations, and failed attempts and their diagnostic outputs remain in the underlying rows. P50 is the median and p95 is the nearest rank. A five-run p95 is the largest time observed in those five runs.
 
 These measurements characterize repeatable automation and first-use package behavior. They use generated fixtures and one operator. Human setup effort, independent adoption, real data integrations, production deployment, and representative user timing remain unmeasured. The onboarding results do not qualify the adoption milestone.
+
+## Reliability targets
+
+Require five successful automated clean-room attempts on each hosted operating system for a main-branch benchmark pass. Each attempt must install the exact approved wheel, exercise all three verdicts, and replay all three receipts in a separate store. Track latency and keep failed runs available for diagnosis. [Exact-wheel results](BENCHMARK.md#exact-wheel-results)
+
+For the independent onboarding study, target at least 95% unassisted first success within five minutes on each supported operating system. Start the clock when a participant opens the quick start. Success means installing the documented package, producing an accepted result for the standalone example, and replaying its receipt. Record prerequisites, interpreter and OS, failures, interventions, and elapsed time for every attempt. Aim for at least 30 first-time participants per operating system and report per-platform uncertainty with the observed success rate. The study requires independent participants and has yet to run.
