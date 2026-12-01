@@ -1,10 +1,12 @@
 # Public release readiness
 
-The last qualified engineering baseline is private alpha `0.1.0a4`. Its source, distributions and test receipts are pinned below. The acceptance specification still calls for independent promotion and separate approval of public artifacts. This packet is a record for that decision. It carries no release approval.
+**Engineering alpha `0.1.0a8` is public on GitHub.** Start with the pinned quick start or the offline fallback. The public wheel has hosted install and replay evidence across 16 Linux and macOS configurations. [GitHub release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8) · [Quick start](../README.md#quick-start) · [Published wheel evidence](release-evidence/0.1.0a8.json)
+
+The `0.1.0a9` build at `4349ff6` is an unpublished candidate with its own artifact hashes and compatibility results. PyPI publication, independent onboarding, protected evaluation, MVP promotion, and research v1 qualification remain open. [Candidate evidence](release-evidence/0.1.0a9-4349ff6.json) · [Acceptance and release decisions](ACCEPTANCE.md)
 
 Verify Anything evaluates a reviewer-owned contract against observed local state and records an accepted, rejected, or inconclusive outcome. Its initial scope is local software outputs, structured data transformations, and filesystem changes. A signed result is evidence that a trusted key attested to specific manifest bytes. The contract, method of observation, and current reviewer policy determine what those bytes establish. [Architecture](ARCHITECTURE.md) · [Signed evidence](ATTESTATIONS.md) · [Threat model](THREAT_MODEL.md)
 
-## Qualified engineering baseline
+## Historical private alpha 4 baseline
 
 | Evidence | Recorded result | Scope |
 | --- | --- | --- |
