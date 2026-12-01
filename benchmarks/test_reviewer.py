@@ -25,7 +25,7 @@ from benchmarks.reviewer_lineage import audit
 from benchmarks.reviewer_manifest import freeze, load_frozen, now, private_root, write_document
 from benchmarks.reviewer_packet import assemble, replay_packet
 from benchmarks.reviewer_repeatability import repeat
-from benchmarks.reviewer_reproduction import compare as compare_reproduction
+from benchmarks.reviewer_reproduction import compare as compare_reproduction, inspect_run
 from benchmarks.run import canonical, write_tree
 
 
@@ -720,6 +720,10 @@ class ReviewerKitTests(unittest.TestCase):
                 packet = read_json((root / "missing-labels.json").read_bytes())
                 self.assertEqual(packet["missing_reports"], ["labels", "reproduction"])
                 other_index = run_cases(root, "manifest.json", frozen, "other-evidence", "other-index.json")
+                readiness = inspect_run(root, **options, run=("secondary", "other-index.json", other_index, "other-evidence"))
+                self.assertEqual(readiness["replay_disagreements"], 0)
+                self.assertFalse(readiness["required_panels_verified"])
+                self.assertFalse(readiness["ready_for_comparison"])
                 repro_pin, status = compare_reproduction(
                     root, **options, primary=("primary", "receipts.json", index, "evidence"),
                     reproduction=("secondary", "other-index.json", other_index, "other-evidence"),
@@ -867,6 +871,17 @@ class ReviewerKitTests(unittest.TestCase):
             options = dict(manifest_path="manifest.json", manifest_sha=frozen)
             original = ("primary", "receipts.json", index, "evidence")
             replica = ("replica", "other.json", other, "other-evidence")
+            first = inspect_run(root, **options, run=original)
+            second = inspect_run(root, **options, run=replica)
+            self.assertTrue(first["ready_for_comparison"] and second["ready_for_comparison"])
+            self.assertEqual((first["case_count"], second["replay_disagreements"]), (3, 0))
+            self.assertNotEqual(first["environment_sha256"], second["environment_sha256"])
+            self.assertFalse(second["operator_independence_verified"])
+            with (
+                patch.object(EvidenceStore, "read", side_effect=AssertionError("read began before checking the index")),
+                self.assertRaisesRegex(VerifyAnythingError, "receipt index digest mismatch"),
+            ):
+                inspect_run(root, **options, run=("replica", "other.json", "0" * 64, "other-evidence"))
             pin, status = compare_reproduction(root, **options, primary=original, reproduction=replica,
                                              output="reproduction.json")
             self.assertEqual(status, "PASS")
@@ -891,6 +906,9 @@ class ReviewerKitTests(unittest.TestCase):
                 return replay(store, address)
 
             with patch.object(EvidenceStore, "replay", replay_with_mismatch):
+                preview = inspect_run(root, **options, run=replica)
+                self.assertFalse(preview["ready_for_comparison"])
+                self.assertEqual(preview["replay_disagreements"], 3)
                 _, mismatch = compare_reproduction(root, **options, primary=original, reproduction=replica,
                                                    output="disagreement.json")
             self.assertEqual(mismatch, "FAIL")
@@ -930,6 +948,9 @@ class ReviewerKitTests(unittest.TestCase):
                     self.assertFalse((root / "invalid-rows.json").exists())
             changed_index = read_json((root / "other.json").read_bytes()) | {"panel_sha256": {"mutation": "a" * 64}}
             changed_pin = write_document(root / "changed-index.json", changed_index)
+            preview = inspect_run(root, **options, run=("replica", "changed-index.json", changed_pin, "other-evidence"))
+            self.assertFalse(preview["required_panels_verified"])
+            self.assertFalse(preview["ready_for_comparison"])
             with (
                 patch.object(EvidenceStore, "read", side_effect=AssertionError("replay began before panel validation")),
                 self.assertRaisesRegex(VerifyAnythingError, "different preregistered panels"),
@@ -950,6 +971,8 @@ class ReviewerKitTests(unittest.TestCase):
                 compare_reproduction(root, **options, primary=original, reproduction=replica,
                                      output="late-withdrawal.json")
             self.assertFalse((root / "late-withdrawal.json").exists())
+            with self.assertRaisesRegex(VerifyAnythingError, "evidence run has been revoked"):
+                inspect_run(root, **options, run=original)
             with self.assertRaisesRegex(VerifyAnythingError, "environment summary disagrees"):
                 edited = write_document(root / "edited-reproduction.json", report | {"distinct_environments": False})
                 assemble(root, **options, output="invalid-environments.json",

@@ -8,7 +8,7 @@ import sys
 from verify_anything import EvidenceStore, VerifyAnythingError
 from verify_anything.common import canonical_json, digest, fields, sha256, token
 
-from .reviewer import PANEL_GATES, _check_receipt, _load_index, _require_unrevoked_receipts
+from .reviewer import PANEL_GATES, _check_receipt, _load_index, _load_panels, _require_unrevoked_receipts
 from .reviewer_manifest import LABELS, load_frozen, private_path, private_root, require, write_document
 
 
@@ -32,6 +32,30 @@ def _observe_run(manifest, index, store):
         environments[original["environment_sha256"]] = original["environment"]
         rows.append({"evidence_sha256": address, "verdict": original["verdict"], "replay_disagreement": disagreement})
     return rows, environments, executions
+
+
+def inspect_run(root, *, manifest_path, manifest_sha, run, mutation=(None, None), equivalence=(None, None)):
+    operator, path, pin, evidence = run
+    require(token(operator), "invalid declared operator ID")
+    manifest = load_frozen(root, manifest_path, manifest_sha)
+    _, verified_panels = _load_panels(root, manifest, manifest_sha, mutation, equivalence)
+    index, recorded_panels = _load_index(root, path, pin, manifest_sha, manifest, panel_pins=verified_panels or None)
+    store = EvidenceStore(private_path(root, evidence))
+    rows, environments, _ = _observe_run(manifest, index, store)
+    replay_disagreements = sum(row["replay_disagreement"] is not None for row in rows)
+    panels_verified = recorded_panels == verified_panels and (
+        manifest["classification"] != "reviewer-held" or verified_panels.keys() == PANEL_GATES.keys()
+    )
+    _require_unrevoked_receipts(store, index.values())
+    return {
+        "schema_version": 1, "classification": manifest["classification"], "operator": operator,
+        "manifest_sha256": manifest_sha, "wheel_sha256": manifest.get("wheel", {}).get("sha256"),
+        "receipt_index_sha256": pin, "case_count": len(rows), "replay_disagreements": replay_disagreements,
+        "environment_sha256": sorted(environments), "recorded_panel_sha256": recorded_panels,
+        "verified_panel_sha256": verified_panels, "required_panels_verified": panels_verified,
+        "ready_for_comparison": panels_verified and len(environments) == 1 and replay_disagreements == 0,
+        "operator_independence_verified": False,
+    }
 
 
 def technical_status(classification, panel_pins, distinct_environments, all_agree):
@@ -162,14 +186,31 @@ def compare(root, *, manifest_path, manifest_sha, primary, reproduction, output)
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
-    for name in ("manifest", "manifest-sha256", "out"):
+    for name in ("manifest", "manifest-sha256"):
         parser.add_argument(f"--{name}", required=True)
-    for name in ("primary", "reproduction"):
-        parser.add_argument(f"--{name}", required=True, nargs=4, metavar=("OPERATOR", "INDEX", "SHA256", "EVIDENCE"))
+    parser.add_argument("--out", help="new report path for a two-run comparison")
+    for name in ("primary", "reproduction", "inspect-run"):
+        parser.add_argument(f"--{name}", nargs=4, metavar=("OPERATOR", "INDEX", "SHA256", "EVIDENCE"))
+    for plan in ("mutation", "equivalence"):
+        parser.add_argument(f"--{plan}", nargs=2, metavar=("PLAN", "SHA256"),
+                            help="verify a frozen panel during single-run inspection")
     args = parser.parse_args()
+    comparison = (args.primary, args.reproduction, args.out)
+    panels = (args.mutation, args.equivalence)
+    if args.inspect_run:
+        if any(comparison):
+            parser.error("--inspect-run cannot be combined with comparison arguments")
+    elif not all(comparison) or any(panels):
+        parser.error("provide --inspect-run or --primary, --reproduction, and --out")
     try:
-        pin, status = compare(private_root(args.root), manifest_path=args.manifest, manifest_sha=args.manifest_sha256,
-                              primary=args.primary, reproduction=args.reproduction, output=args.out)
+        root = private_root(args.root)
+        options = {"manifest_path": args.manifest, "manifest_sha": args.manifest_sha256}
+        if args.inspect_run:
+            report = inspect_run(root, **options, run=args.inspect_run, mutation=args.mutation or (None, None),
+                                 equivalence=args.equivalence or (None, None))
+            sys.stdout.buffer.write(canonical_json(report) + b"\n")
+            return 0 if report["ready_for_comparison"] else 1
+        pin, status = compare(root, **options, primary=args.primary, reproduction=args.reproduction, output=args.out)
         print(pin)
         return 0 if status == "PASS" else 1
     except (VerifyAnythingError, OSError) as error:

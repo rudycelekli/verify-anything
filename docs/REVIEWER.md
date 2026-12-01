@@ -139,6 +139,17 @@ For V-06, the scorer checks the original receipts for every accepted replay. The
 
 For V-16, have a second operator run the same frozen manifest and exact wheel in a separately recorded environment. Use the same preregistered inputs and panels. Keep their receipt index and evidence store separate from the primary run. Transfer both through the approved private channel and record the index hashes independently.
 
+Before transfer or after receiving a copy, inspect one completed run with the frozen wheel installed and the separately recorded hashes available. The check loads the frozen panel plans and replays every indexed receipt without writing study files. Use the same command for the primary run with its own operator, index, and evidence store.
+
+```sh
+python -m benchmarks.reviewer_reproduction --root "$review_root" \
+  --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+  --inspect-run second-operator second-receipts.json "$second_index_sha" second-evidence \
+  --mutation mutation.json "$mutation_sha" --equivalence equivalence.json "$equivalence_sha"
+```
+
+Exit 0 means the run replayed consistently in one recorded execution environment and the required panels matched. Exit 1 reports why a readable run is unready, including replay disagreements, mixed environments, or panels that remain unverified. Exit 2 indicates invalid evidence such as a mismatched digest or a withdrawn receipt. The summary includes counts and environment hashes. The two-run comparison checks agreement and execution identity reuse across the runs.
+
 ```sh
 python -m benchmarks.reviewer_reproduction --root "$review_root" \
   --manifest manifest.json --manifest-sha256 "$manifest_sha" \

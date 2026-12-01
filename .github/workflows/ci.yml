@@ -378,6 +378,23 @@ jobs:
             '{manifest_sha256:$manifest,wheel_sha256:$wheel,reviewer_kit_sha256:$kit,
               matched_source_reproduced:true,modified_source_refused_before_evidence:true}' \
             > "$RUNNER_TEMP/reviewer-kit-identity.json"
+          preflight_panels=(--mutation mutation.json "$mutation_sha" --equivalence equivalence.json "$equivalence_sha")
+          "$consumer/bin/python" -m benchmarks.reviewer_reproduction --root "$review" \
+            --manifest manifest.json --manifest-sha256 "$manifest_sha" "${preflight_panels[@]}" \
+            --inspect-run synthetic-sender primary.json "$primary_sha" primary-evidence \
+            > "$RUNNER_TEMP/reviewer-primary-replay-preflight.json"
+          "$consumer/bin/python" -m benchmarks.reviewer_reproduction --root "$review" \
+            --manifest manifest.json --manifest-sha256 "$manifest_sha" "${preflight_panels[@]}" \
+            --inspect-run synthetic-receiver reproduced.json "$reproduced_sha" reproduced-evidence \
+            > "$RUNNER_TEMP/reviewer-replica-replay-preflight.json"
+          jq -se --arg wheel "$wheel_sha" --arg manifest "$manifest_sha" \
+            --arg mutation "$mutation_sha" --arg equivalence "$equivalence_sha" '
+            length == 2 and all(.[]; .wheel_sha256 == $wheel and .manifest_sha256 == $manifest and
+              .case_count == 39 and .replay_disagreements == 0 and .ready_for_comparison and
+              .operator_independence_verified == false and
+              .verified_panel_sha256 == {mutation: $mutation, equivalence: $equivalence}) and
+              .[0].environment_sha256 != .[1].environment_sha256
+          ' "$RUNNER_TEMP/reviewer-primary-replay-preflight.json" "$RUNNER_TEMP/reviewer-replica-replay-preflight.json" >/dev/null
           "$consumer/bin/python" -m benchmarks.reviewer_reproduction --root "$review" \
             --manifest manifest.json --manifest-sha256 "$manifest_sha" \
             --primary synthetic-sender primary.json "$primary_sha" primary-evidence \
@@ -503,6 +520,8 @@ jobs:
             ${{ runner.temp }}/upgrade-handoff-report.json
             ${{ runner.temp }}/rollback-handoff-report.json
             ${{ runner.temp }}/reviewer-reproduction-report.json
+            ${{ runner.temp }}/reviewer-primary-replay-preflight.json
+            ${{ runner.temp }}/reviewer-replica-replay-preflight.json
             ${{ runner.temp }}/reviewer-kit-identity.json
             ${{ runner.temp }}/reviewer-repeatability-report.json
             ${{ runner.temp }}/reviewer-repeatability-proof.tar.gz
