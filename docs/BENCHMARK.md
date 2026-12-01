@@ -19,6 +19,14 @@ Five additional native macOS attempts exercised signed portable handoff. Each re
 
 Across the six public workflow groups, the verifier accepted 0 of 18 invalid outcomes and the authored task-visible tests accepted 11 of 18. The difference was −61.1 percentage points, with a descriptive paired group-bootstrap interval of −66.7 to −50.0 points. The verifier and the deterministic reference agreed on all 36 outcomes. The case authors also wrote the visible tests and reference. [Paired comparison method](REVIEWER.md#compare-independent-baselines)
 
+For exact release reproduction, use source revision [`b0e1ba2`](https://github.com/rudycelekli/verify-anything/commit/b0e1ba26c8e2064ce141186ad9004df875312048) and the published wheel. Compare the outputs from the [reproduction commands](#reproduce-the-run) and the [workflow matrix](#multi-artifact-workflow-regressions) with the hosted manifest fingerprints below. The two runner reports recorded these same hashes. Timings can vary by host.
+
+| Manifest | SHA-256 |
+| --- | --- |
+| Development | `efe969584bc010d98cba73a126552cd922878c8991fc5fc51b4594a0b8fc504f` |
+| Evaluator interventions | `ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff` |
+| Paired workflows | `5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72` |
+
 ### Alpha 0.1.0a7 baseline
 
 These runs used the same benchmark source and CPython 3.12.11 on arm64 Darwin 27.0.0. The [published GitHub alpha 0.1.0a7](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a7) wheel has SHA-256 `a4e24f30623313aad3434f2cd51e0f6d14a4ae19aa9a81157a7896d9e71cd10e`. The main-branch candidate is [source revision `1d9d510`](https://github.com/rudycelekli/verify-anything/commit/1d9d510), built by [CI run 46564347272](https://github.com/rudycelekli/verify-anything/actions/runs/46564347272). Its wheel SHA-256 is `35e4ad65ffe7642ae30d0b8457d518b6e2f9e560749a3da9dab97e731aefa743`. Record the hash when comparing wheels that report the same package version.
