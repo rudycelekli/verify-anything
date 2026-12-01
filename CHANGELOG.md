@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.1.0a8
 
 - The installed demo can save replayable evidence for all three example verdicts with `demo --evidence-dir`.
 - Added `json_pointer_equal` to verify a field or array item in a JSON artifact with the same strict comparison used for whole documents.
 - Reuse snapshot digests across result serialization and evidence storage while preserving existing manifest and replay formats.
+- Pin protected reviews to the exact installed wheel and score independent first-use studies against a preregistered roster.
+- Run the development, workflow, and clean-room benchmarks on the same verified wheel on Linux and macOS.
 
 ## 0.1.0a7
 
