@@ -1,0 +1,269 @@
+{
+  "build_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46687187191",
+  "compatibility": {
+    "configurations": [
+      {
+        "architecture": "arm64",
+        "artifact_id": 15510461999,
+        "install_replay_report_sha256": "0c83d45dedc20f32320b09917ef7dde4433e965ed52bbe9a126db2e45a7cd7af",
+        "interface_report_sha256": "2cac6f5eb78f1e82c7d8ea08965fbf3c21e382357af8cc0db899e4991f1b57a9",
+        "interface_tests_passed": 30,
+        "openssl": "OpenSSL 4.0.3 29 Sep 2026",
+        "python": "3.11.9",
+        "runner": "macos-15",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "arm64",
+        "artifact_id": 15508498572,
+        "install_replay_report_sha256": "216aeba6933074d7097f98b60422dadb7698fcdb9c8b5389d7a8b37d9178070c",
+        "interface_report_sha256": "7de035531bda9d7b0b9529cf3895f752cb22d26d611b10fb1323ce0b051a4aca",
+        "interface_tests_passed": 30,
+        "openssl": "OpenSSL 4.0.3 29 Sep 2026",
+        "python": "3.12.10",
+        "runner": "macos-15",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "arm64",
+        "artifact_id": 15509802210,
+        "install_replay_report_sha256": "1cfd1e3a5ee9d4d7e6adeff460ad3a5ff06da407ef8fa8a83009a44946e13d33",
+        "interface_report_sha256": "5d4ab83973c9d2bd13b42af42149fddf400a26aa24a17fed4518d65efa942c3c",
+        "interface_tests_passed": 30,
+        "openssl": "OpenSSL 4.0.3 29 Sep 2026",
+        "python": "3.13.17",
+        "runner": "macos-15",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "arm64",
+        "artifact_id": 15510937609,
+        "install_replay_report_sha256": "a49fd35892a582211ccbc0f8453fe137dd7f6714ac546328e9a90ff4b5131fba",
+        "interface_report_sha256": "5043bdc4eb65dbc06446196f140db868ce6bdd0db59b3eb07fd5bd981988ac58",
+        "interface_tests_passed": 30,
+        "openssl": "OpenSSL 4.0.3 29 Sep 2026",
+        "python": "3.14.10",
+        "runner": "macos-15",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "x86_64",
+        "artifact_id": 15508503944,
+        "cryptography": {
+          "build_seconds": 165,
+          "source_sha256": "7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5",
+          "toolchain": [
+            "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+            "cargo 1.98.0 (797e8a9bc 2026-08-05)",
+            "Apple clang version 17.0.0 (clang-1700.0.13.5)",
+            "Target: x86_64-apple-darwin24.6.0",
+            "Thread model: posix",
+            "InstalledDir: /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin",
+            "OpenSSL 3.6.3 9 Jun 2026 (Library: OpenSSL 3.6.3 9 Jun 2026)",
+            "Python 3.11.9"
+          ],
+          "wheel_filename": "cryptography-50.0.2-cp311-abi3-macosx_10_12_x86_64.whl",
+          "wheel_sha256": "26140252e07ec5de4254a20558d8b8760961b881deb3f725435e55865826cdf2"
+        },
+        "install_replay_report_sha256": "79baa19e4e0c1b51a0e40af9df92ac504b4bc441c766c1472bf99d09be3823b5",
+        "interface_report_sha256": "a06e635d5683d3759be22d6532025736f1c366aedfcfc38a8fbde35dfcac8489",
+        "interface_tests_passed": 30,
+        "openssl": "OpenSSL 3.6.3 9 Jun 2026",
+        "python": "3.11.9",
+        "runner": "macos-15-intel",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "x86_64",
+        "artifact_id": 15509817455,
+        "cryptography": {
+          "build_seconds": 151,
+          "source_sha256": "7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5",
+          "toolchain": [
+            "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+            "cargo 1.98.0 (797e8a9bc 2026-08-05)",
+            "Apple clang version 17.0.0 (clang-1700.0.13.5)",
+            "Target: x86_64-apple-darwin24.6.0",
+            "Thread model: posix",
+            "InstalledDir: /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin",
+            "OpenSSL 3.6.3 9 Jun 2026 (Library: OpenSSL 3.6.3 9 Jun 2026)",
+            "Python 3.12.10"
+          ],
+          "wheel_filename": "cryptography-50.0.2-cp312-abi3-macosx_10_12_x86_64.whl",
+          "wheel_sha256": "05afb665afcb830d6ca7c1ae1be4f6e12a714d465821370d2e899502ee766bd9"
+        },
+        "install_replay_report_sha256": "b5f2869dac7e486b81397b1f81a1104fe696d78e0697eff929faf315b72d94fc",
+        "interface_report_sha256": "dec0f3db72f8c1f646b4e9b001b7d84a758a724a749d0c5e6df3e4d1fce9ba7d",
+        "interface_tests_passed": 30,
+        "openssl": "OpenSSL 3.6.3 9 Jun 2026",
+        "python": "3.12.10",
+        "runner": "macos-15-intel",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "x86_64",
+        "artifact_id": 15509472594,
+        "cryptography": {
+          "build_seconds": 128,
+          "source_sha256": "7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5",
+          "toolchain": [
+            "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+            "cargo 1.98.0 (797e8a9bc 2026-08-05)",
+            "Apple clang version 17.0.0 (clang-1700.0.13.5)",
+            "Target: x86_64-apple-darwin24.6.0",
+            "Thread model: posix",
+            "InstalledDir: /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin",
+            "OpenSSL 3.6.3 9 Jun 2026 (Library: OpenSSL 3.6.3 9 Jun 2026)",
+            "Python 3.13.15"
+          ],
+          "wheel_filename": "cryptography-50.0.2-cp313-abi3-macosx_10_12_x86_64.whl",
+          "wheel_sha256": "db666ebdff23b5ea7e3229eacd65480480c2f63b27e55117a62e6838b9f3a4cf"
+        },
+        "install_replay_report_sha256": "b3e19330bd3c12f6979f17b55c02b365f93f248328d108e278a2778ea4e10fb8",
+        "interface_report_sha256": "aa74cd4ddab93a24731c9aea5226517ed0c71af3615c3a694cd28867dc42e593",
+        "interface_tests_passed": 30,
+        "openssl": "OpenSSL 3.6.3 9 Jun 2026",
+        "python": "3.13.15",
+        "runner": "macos-15-intel",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "x86_64",
+        "artifact_id": 15510167435,
+        "cryptography": {
+          "build_seconds": 140,
+          "source_sha256": "7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5",
+          "toolchain": [
+            "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+            "cargo 1.98.0 (797e8a9bc 2026-08-05)",
+            "Apple clang version 17.0.0 (clang-1700.0.13.5)",
+            "Target: x86_64-apple-darwin24.6.0",
+            "Thread model: posix",
+            "InstalledDir: /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin",
+            "OpenSSL 3.6.3 9 Jun 2026 (Library: OpenSSL 3.6.3 9 Jun 2026)",
+            "Python 3.14.7"
+          ],
+          "wheel_filename": "cryptography-50.0.2-cp314-abi3-macosx_10_12_x86_64.whl",
+          "wheel_sha256": "fd141b2e6fd042304d8660465801e91e2e837886da910968406294283a3e5c01"
+        },
+        "install_replay_report_sha256": "a19f1470fd63f26f96f658c593ab5fe1cc76ad60b6d1b2b199bc020dc260b0a8",
+        "interface_report_sha256": "d6188d910e0ddef97ba6bc9d15c6b9482120196fffabc3725896a43b002db4c9",
+        "interface_tests_passed": 30,
+        "openssl": "OpenSSL 3.6.3 9 Jun 2026",
+        "python": "3.14.7",
+        "runner": "macos-15-intel",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "x86_64",
+        "artifact_id": 15511247194,
+        "install_replay_report_sha256": "667431b0b5e4eefd52fa8c58aa8152f3deb92030603bb799e30b5a2570b0a3be",
+        "interface_report_sha256": "969372f5720e3408bfc8375e4eed8f2bfc953442595a822f3a7bfc35dd446720",
+        "interface_tests_passed": 30,
+        "openssl": "OpenSSL 4.0.3 29 Sep 2026",
+        "python": "3.11.18",
+        "runner": "ubuntu-24.04",
+        "system": "Linux"
+      },
+      {
+        "architecture": "x86_64",
+        "artifact_id": 15508988127,
+        "install_replay_report_sha256": "1bb3bbd3fa04282f39ce62379a4b42a24b419bcac29e7cdef257b0886e8977a9",
+        "interface_report_sha256": "3ebc52a965cd4a9391f1e3d1e1e04079e279c78eb29ddb6a7b2c5e6d0db86fe8",
+        "interface_tests_passed": 30,
+        "openssl": "OpenSSL 4.0.3 29 Sep 2026",
+        "python": "3.12.16",
+        "runner": "ubuntu-24.04",
+        "system": "Linux"
+      },
+      {
+        "architecture": "x86_64",
+        "artifact_id": 15508538592,
+        "install_replay_report_sha256": "09611fdc5e36ea3bbbc763746ed089c97aac46c7935124b38aab40f31209c2aa",
+        "interface_report_sha256": "83771612c77a5e4433c9efd35e1f33429dfb5b4d994ca7cd986a3445d2b31358",
+        "interface_tests_passed": 30,
+        "openssl": "OpenSSL 4.0.3 29 Sep 2026",
+        "python": "3.13.18",
+        "runner": "ubuntu-24.04",
+        "system": "Linux"
+      },
+      {
+        "architecture": "x86_64",
+        "artifact_id": 15510381943,
+        "install_replay_report_sha256": "13acdf74ef112e560bfab2a59822e2da8c2ee5b8cf6b5d750c249ec1bc63a5a5",
+        "interface_report_sha256": "123df1551c244784c1755da737bd7b98689160cc8e86d1df8d2d1cc62c98347d",
+        "interface_tests_passed": 30,
+        "openssl": "OpenSSL 4.0.3 29 Sep 2026",
+        "python": "3.14.10",
+        "runner": "ubuntu-24.04",
+        "system": "Linux"
+      },
+      {
+        "architecture": "aarch64",
+        "artifact_id": 15509222741,
+        "install_replay_report_sha256": "38902c323406d5e527e614b1acbc8402e7da5cd7da3b2f446f77b9ac0c29f925",
+        "interface_report_sha256": "b7b051b6d5cd0d5454623aead7b9f3eb372057b23024fed104a48b9a322022e0",
+        "interface_tests_passed": 30,
+        "openssl": "OpenSSL 4.0.3 29 Sep 2026",
+        "python": "3.11.18",
+        "runner": "ubuntu-24.04-arm",
+        "system": "Linux"
+      },
+      {
+        "architecture": "aarch64",
+        "artifact_id": 15508703375,
+        "install_replay_report_sha256": "d8d1950d59cef03e01edeced5cbae68460f7bf0e07962fcfafd760cf087456d2",
+        "interface_report_sha256": "e5a02d234a9a74af5710ff22bb0419eedd01877f45f08708b7aeabbd029c92b2",
+        "interface_tests_passed": 30,
+        "openssl": "OpenSSL 4.0.3 29 Sep 2026",
+        "python": "3.12.16",
+        "runner": "ubuntu-24.04-arm",
+        "system": "Linux"
+      },
+      {
+        "architecture": "aarch64",
+        "artifact_id": 15510451897,
+        "install_replay_report_sha256": "8d2892ebaa27230a3781765e140d8142a9633a8c55e8eeee884c9a0523c488f8",
+        "interface_report_sha256": "b289c3c2a8d15605c172d4f3cf5d89b271343cf8d60030e6816db626f1a6862f",
+        "interface_tests_passed": 30,
+        "openssl": "OpenSSL 4.0.3 29 Sep 2026",
+        "python": "3.13.18",
+        "runner": "ubuntu-24.04-arm",
+        "system": "Linux"
+      },
+      {
+        "architecture": "aarch64",
+        "artifact_id": 15508968085,
+        "install_replay_report_sha256": "cd7660b31f8dd7d450a1bb3f3e05144d9444204fb5c3ae544da9633f01def36f",
+        "interface_report_sha256": "08cd79b1cbcb4cb48e2489ec42be396d5a173fdff448fad8fbf64618126e3fd4",
+        "interface_tests_passed": 30,
+        "openssl": "OpenSSL 4.0.3 29 Sep 2026",
+        "python": "3.14.10",
+        "runner": "ubuntu-24.04-arm",
+        "system": "Linux"
+      }
+    ],
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46688328971",
+    "source_sha256": "d723348b8011df0527abc6caadb157b30568eacec7a13c484a10bfcb9dfdd8a1",
+    "version": "0.1.0a9",
+    "wheel_sha256": "3aa93d8a51d61f1dc327221770f3e7e46cbb5e3856276a20c3efb67e2cee3ce4",
+    "workflow_revision": "74eac59967472f77db0e05eabd5abc6ce02ff541"
+  },
+  "distributions": {
+    "verify_anything-0.1.0a9-py3-none-any.whl": "3aa93d8a51d61f1dc327221770f3e7e46cbb5e3856276a20c3efb67e2cee3ce4",
+    "verify_anything-0.1.0a9.tar.gz": "d723348b8011df0527abc6caadb157b30568eacec7a13c484a10bfcb9dfdd8a1"
+  },
+  "hosted_contract_gate_reports": {
+    "macos-15": {
+      "artifact_id": 15510556167,
+      "report_sha256": "de09960e3fd55ca1965cbc86b777d30af60b8d51c5055cd458f1ba31b23f9726"
+    },
+    "ubuntu-24.04": {
+      "artifact_id": 15509516259,
+      "report_sha256": "bf7c64514ec4f435ba6e26fa22c705e970fea4211642698b07e4b0c4395a67dd"
+    }
+  },
+  "schema_version": 1,
+  "source_revision": "74eac59967472f77db0e05eabd5abc6ce02ff541",
+  "version": "0.1.0a9"
+}

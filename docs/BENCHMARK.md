@@ -106,6 +106,10 @@ python -m benchmarks.plot_impact \
   --out docs/images/benchmark-impact.png
 ```
 
+### Alpha 0.1.0a9 candidate at `74eac59`
+
+The locally rebuilt wheel and source archive matched the hosted distributions byte for byte. The exact wheel passed clean install and demo replay on all 16 combinations of Python 3.11–3.14, Linux x86-64 and ARM64, and macOS Intel and ARM64. The same configurations passed 480 optional signing, portable replay, and MCP tests, with no skips. Each Intel run built the pinned `cryptography` source with its hosted Rust, Xcode, and Homebrew OpenSSL toolchain. Compilation took 128–165 seconds. The Intel result verifies this source-build path on the hosted runner. [Exact artifact and report hashes](release-evidence/0.1.0a9-74eac59.json) · [Compatibility run](https://github.com/rudycelekli/verify-anything/actions/runs/46688328971)
+
 ### Contract comparison at `9fc29ab`
 
 The installed candidate compared two CSV contracts against identical snapshots saved by the published alpha 8 wheel. With the original input directory moved away, changing one expected amount flipped the verdict from `ACCEPTED` to `REJECTED` and identified the changed check. Repeating the comparison returned identical output and left the original manifest and evidence store unchanged. The local candidate wheel and source archive matched the hosted build byte for byte. [Exact artifact and comparison evidence](release-evidence/0.1.0a9-9fc29ab.json) · [Hosted CI](https://github.com/rudycelekli/verify-anything/actions/runs/46681255851)
