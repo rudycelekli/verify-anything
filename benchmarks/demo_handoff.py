@@ -5,8 +5,10 @@ import json
 from pathlib import Path
 import platform
 import re
+from shutil import copytree
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 
 VERDICTS = ("ACCEPTED", "REJECTED", "INCONCLUSIVE")
@@ -48,6 +50,29 @@ def _check_revocation(root, event, expected_source):
     return {"run_id": run_id, "policy": "revoked", "verdict": denied["verdict"], "exit_code": 2}
 
 
+def _check_corruption(root, accepted_id):
+    original = root / "evidence" / accepted_id
+    blob = next(path for path in sorted((original / "blobs").iterdir()) if path.stat().st_size)
+    results = {}
+    for name, relative, diagnostic in (
+        ("blob", blob.relative_to(original), "evidence blob digest mismatch"),
+        ("manifest", Path("manifest.json"), "evidence manifest digest mismatch"),
+    ):
+        with TemporaryDirectory(prefix="verify-demo-corruption-") as directory:
+            scratch = Path(directory)
+            copy = scratch / "evidence" / accepted_id
+            copytree(original, copy)
+            changed = copy / relative
+            payload = changed.read_bytes()
+            changed.write_bytes(bytes([payload[0] ^ 1]) + payload[1:])
+            denied = _cli(scratch, "replay", accepted_id, *EVIDENCE, expected_exit=2)
+            if (denied.get("verdict") != "INCONCLUSIVE" or denied["error"]["code"] != "EVIDENCE_UNAVAILABLE"
+                    or diagnostic not in denied["error"]["message"]):
+                raise ValueError(f"corrupted {name} did not fail with its digest diagnostic")
+            results[name] = {"verdict": denied["verdict"], "exit_code": 2, "diagnostic": diagnostic}
+    return results
+
+
 def replay(root, expected_source, *, require_revocation=False):
     demo = json.loads((root / "demo.json").read_bytes())
     cases = demo["cases"]
@@ -75,7 +100,8 @@ def replay(root, expected_source, *, require_revocation=False):
                 or observed["snapshots"] != original["snapshots"]):
             raise ValueError(f"handoff replay changed {case['verdict']} evidence or provenance")
         results.append({"run_id": run_id, "verdict": case["verdict"], "exit_code": code})
-    report = {"source_system": expected_source, "receiver_system": receiver, "cases": results}
+    report = {"source_system": expected_source, "receiver_system": receiver, "cases": results,
+              "corruption_controls": _check_corruption(root, run_ids[0])}
     if "revocation" in demo:
         revocation = _check_revocation(root, demo["revocation"], expected_source)
         if revocation["run_id"] in run_ids:
