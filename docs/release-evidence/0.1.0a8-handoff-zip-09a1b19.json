@@ -1,0 +1,58 @@
+{
+  "independent_onboarding_measured": false,
+  "local_offline_scores_reproduced": 4,
+  "platforms": {
+    "macos-15": {
+      "artifact_id": 15542865411,
+      "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46749596989/job/143010743424",
+      "routes": {
+        "public-download": {
+          "archive_bytes": 12294,
+          "archive_sha256": "057b5941e77720b71bcbf55d392c8bb64f99ee9ffea3debc08689eae78ac406f",
+          "report_sha256": "d29ba8904f0647b13b64256f36c7c4dea72910a5f5313ca49979c8f163ed3cd2",
+          "reproduced_score_sha256": "6aee0d77e38bbee8e05dfe60ac295e5d89ea69ca536142542f2221ae79591fb6",
+          "retained_bundles": 1
+        },
+        "supplied-wheel": {
+          "archive_bytes": 12345,
+          "archive_sha256": "55f3cf4cdb10da685986e01397f67923c688e955959666f16dc67004823fe21e",
+          "report_sha256": "94eb4747334b4ee3a1ec8c03e12f18f615e45f598d7380c3960550fcfbfa1bc0",
+          "reproduced_score_sha256": "14361778e099b4d6536d7c40af466767f1a724c0904f92a872b76b6e292c67b3",
+          "retained_bundles": 1
+        }
+      }
+    },
+    "ubuntu-24.04": {
+      "artifact_id": 15541243444,
+      "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46749596989/job/143010723343",
+      "routes": {
+        "public-download": {
+          "archive_bytes": 12300,
+          "archive_sha256": "17cef25061056a3a9e8517680fb487a86915205187691feb2d40c128da0bd29d",
+          "report_sha256": "f4bdfa36ea4c664e0340e75ca6e7636411d8994ad687b708fbfdc5dcecfada08",
+          "reproduced_score_sha256": "927167aa80bf8114f01eb3d038186788a8875a161a54e02320e14c59bcf45dec",
+          "retained_bundles": 1
+        },
+        "supplied-wheel": {
+          "archive_bytes": 12311,
+          "archive_sha256": "0c12539dd159596306afb5db3d28dce17028f9e1251799a14527696d704c6da8",
+          "report_sha256": "64696cc34780b5fe8bcee9cd31fc4a69be921f29919b563255c7db219e9ed05f",
+          "reproduced_score_sha256": "0d95d3614e8ae72ab24ab85a62c68cbf092d550b4adb00a12ced382a9c52ed07",
+          "retained_bundles": 1
+        }
+      }
+    }
+  },
+  "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46749596989",
+  "schema_version": 1,
+  "scope": "Synthetic onboarding archive intake for both frozen delivery routes.",
+  "separate_direct_install_matrix": {
+    "first_attempt_passed": 15,
+    "first_failure": "GitHub returned repeated HTTP 500 responses on macOS ARM64 with Python 3.14.",
+    "first_failure_report_sha256": "8aad486da7156b4c1daa3db46ea8dd96f933571b941efe2428dd7a863f5ab8f5",
+    "latest_attempt_passed": 16,
+    "summary_sha256": "56cf03e3b4b2b036abd26ae26c3b91faaba80bdb71db9f9e6f418aa7c4fe01f4"
+  },
+  "source_revision": "09a1b19cc82eddc49b5dbfc5a7367ff0ea06b0cb",
+  "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+}

@@ -127,8 +127,7 @@ python -m benchmarks.onboarding_intake --root "$study_root" \
 If your private channel accepts attachments, package the same three items after timing has ended. Use a new ZIP filename in the participant's working directory and record its SHA-256 with the private handoff.
 
 ```sh
-umask 077
-.venv/bin/python -I -m zipfile -c handoff.zip install.json replay.json demo-evidence &&
+(umask 077 && .venv/bin/python -I -m zipfile -c handoff.zip install.json replay.json demo-evidence) &&
   .venv/bin/python -I -c 'import hashlib; from pathlib import Path; print(hashlib.sha256(Path("handoff.zip").read_bytes()).hexdigest())'
 ```
 
@@ -141,6 +140,8 @@ python -m benchmarks.onboarding_intake --root "$study_root" \
 ```
 
 The ZIP importer verifies the digest and checks member names and sizes before staging files privately. It accepts at most 64 entries and 1 MiB of ZIP bytes or unpacked data. It runs the same evidence checks as directory intake and returns the archive SHA-256 alongside the verified report hashes and receipt ID.
+
+Hosted Linux and macOS imported ZIPs for both delivery routes using the exact published alpha 8 wheel. All four synthetic scores reproduced offline from the retained proofs. In the separate direct-download matrix, 15 of 16 configurations passed initially. One macOS download received repeated HTTP 500 responses and passed on retry with the original wheel pin. [Handoff ZIP and score evidence](release-evidence/0.1.0a8-handoff-zip-09a1b19.json)
 
 The importer checks the pinned wheel, installation route, participant's interpreter and platform, and accepted demo replay. The demo must start at or after the roster freeze, or at or after the participant's own enrollment for a rolling roster. It saves both reports and only the evidence bundle referenced by the accepted replay. A repeated import of the same handoff returns the same hashes. An invalid handoff leaves the study's evidence unchanged. The importer rechecks the source revocation ledger just before publishing the copy. If a participant withdraws a receipt after import, record the request privately, revoke the corresponding receipt in the study's local evidence store, and rescore before relying on an earlier report. Keep the observer log, timing, consent, and intervention notes in the private study record.
 
