@@ -82,6 +82,25 @@ verify_anything_sha=fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173
 
 Run the same replay block above to verify the saved receipt offline.
 
+### Offline install with uv
+
+If you already have [uv](https://docs.astral.sh/uv/) and the alpha 8 wheel, use this offline setup. It checks the same wheel hash and uses the installed Python you select. Run the same replay block afterward. The observed first-use study follows its frozen participant instructions.
+
+```sh
+verify_anything_python="${VERIFY_ANYTHING_PYTHON:-python3}"
+verify_anything_env="${VERIFY_ANYTHING_DEMO_ENV:-.venv}"
+verify_anything_wheel=./verify_anything-0.1.0a8-py3-none-any.whl
+verify_anything_sha=fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24
+"$verify_anything_python" -I -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else "Select Python 3.11 or newer with VERIFY_ANYTHING_PYTHON.")' &&
+  verify_anything_file=$("$verify_anything_python" -I -c 'import hashlib, sys; from pathlib import Path; p = Path(sys.argv[1]).resolve(); sys.exit("Wheel SHA-256 mismatch") if hashlib.file_digest(p.open("rb"), "sha256").hexdigest() != sys.argv[2] else print(p.as_uri())' "$verify_anything_wheel" "$verify_anything_sha") &&
+  mkdir -- "$verify_anything_env" &&
+  uv --no-config --offline --no-cache --no-python-downloads venv --no-project --python "$verify_anything_python" "$verify_anything_env" &&
+  (printf 'verify-anything @ %s --hash=sha256:%s\n' "$verify_anything_file" "$verify_anything_sha" |
+    uv --no-config --offline --no-cache --no-python-downloads pip install --python "$verify_anything_env/bin/python" --no-index --no-deps --require-hashes -r /dev/stdin) &&
+  "$verify_anything_env/bin/python" -I -m verify_anything demo --evidence-dir "$verify_anything_env/demo-evidence" > "$verify_anything_env/demo.json" &&
+  cat "$verify_anything_env/demo.json"
+```
+
 ### From a checkout
 
 Install into a virtual environment and run the included fixtures.

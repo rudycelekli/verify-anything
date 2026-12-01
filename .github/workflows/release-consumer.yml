@@ -141,6 +141,16 @@ jobs:
             --study-wheel "$wheel" --supplied-wheel-study --check-module-isolation \
             --study-proof "$RUNNER_TEMP/release-results/supplied-wheel-handoff-proof" \
             --out "$RUNNER_TEMP/release-results/supplied-wheel-protocol.json"
+      - name: Compare offline installs through accepted replay
+        if: inputs.check_readme
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m benchmarks.offline_install_comparison --readme README.md \
+            --repository "$GITHUB_REPOSITORY" --version "${RELEASE_TAG#v}" \
+            --wheel "$RUNNER_TEMP/release-assets/verify_anything-${RELEASE_TAG#v}-py3-none-any.whl" \
+            --wheel-sha256 "$WHEEL_SHA" --pairs 8 \
+            --out "$RUNNER_TEMP/release-results/offline-install-comparison.json"
       - name: Compare the two alpha 8 quick starts
         if: inputs.compare_readme
         shell: bash
@@ -298,6 +308,12 @@ jobs:
               "$os/onboarding-report.json" >/dev/null
           done
           if [[ "$CHECK_README" == true ]]; then
+            jq -se --arg sha "$WHEEL_SHA" '
+              length == 2 and all(.[]; .wheel.sha256 == $sha and .pairs == 8 and .successful_replays == 16 and
+                .installed_payload_matches_wheel and .changed_wheel_rejected and .existing_environment_preserved) and
+              (.[0].readme_sha256 == .[1].readme_sha256) and
+              (map(.host.system) | sort == ["Darwin", "Linux"])
+            ' "$linux/offline-install-comparison.json" "$macos/offline-install-comparison.json" >/dev/null
             jq -se --arg sha "$WHEEL_SHA" '
               length == 2 and all(.[]; .passed and .existing_environment_preserved and .wheel.sha256 == $sha) and
               (.[0].readme_sha256 == .[1].readme_sha256) and
