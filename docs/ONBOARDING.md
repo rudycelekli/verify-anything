@@ -65,7 +65,11 @@ Use a private directory outside Git worktrees. Before any attempts, record the e
 }
 ```
 
-`observations.json` is an array. For every observed attempt, record `participant`, `status` (`completed`, `failed`, or `abandoned`), `elapsed_seconds`, `assisted`, `python`, `wheel_sha256`, and `run_id`. A completed row requires the three installation and replay values. For other rows, use `null` where these values were unavailable and include a short `failure_stage` such as `install` or `replay`. Record completion only after observing a matching accepted replay. Copy that participant's demo evidence store to `evidence/<participant>/` so the scorer can replay it independently. Keep prerequisites and intervention notes in the observer's log.
+`observations.json` is an array. For every observed attempt, record `participant`, `status` (`completed`, `failed`, or `abandoned`), `elapsed_seconds`, `assisted`, `python`, `wheel_sha256`, and `run_id`. For other rows, use `null` where those last three values were unavailable and include a short `failure_stage` such as `install` or `replay`.
+
+Use a fresh virtual environment with pip 23 or newer for each trial. Add `--report install.json` to the documented pip install command and have the observer confirm the install ran to completion. With the downloaded wheel, the resulting command is `python -m pip install --report install.json ./WHEEL_FILE`. Keep reports private because pip can record local file paths. Copy each observer's original report into `install-reports/<participant>.json` and enter its exact SHA-256 as `install_report_sha256` in the completed observation. [pip installation report format](https://pip.pypa.io/en/stable/reference/installation-report/)
+
+Record completion after observing a matching accepted replay and copy the demo evidence store to `evidence/<participant>/` for the scorer to replay. Keep prerequisites, delivery route, and intervention notes in the observer's log.
 
 With the pinned wheel installed, score from a checkout using the recorded plan hash and the frozen observations hash.
 
@@ -76,4 +80,4 @@ python -m benchmarks.onboarding_study --root "$study_root" \
   --out results.json
 ```
 
-The report keeps every rostered attempt in the platform denominator, including missing observations. It checks accepted replay evidence against the packaged demo contract, recorded interpreter and operating system. Results include a conditional exact 95% interval and per-platform outcome counts. The command exits 0 if both platform targets are met, 1 if either remains unmet, and 2 if the study files cannot be processed. A study owner still needs to establish participant independence, timing, observed assistance, and how installation identities were recorded.
+The report keeps every rostered attempt in the platform denominator, including missing observations and unverified installations. It checks the install report's package version and wheel SHA-256 against the candidate, and checks both the install report and accepted demo evidence against the recorded interpreter and operating system. Results include a conditional exact 95% interval and per-platform outcome counts. The command exits 0 if both platform targets are met, 1 if either remains unmet, and 2 if the study files cannot be processed. The study owner still establishes participant independence, actual installation and replay, elapsed time, and observed assistance.

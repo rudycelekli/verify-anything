@@ -6,7 +6,7 @@ from math import isfinite
 from pathlib import Path
 import sys
 
-from verify_anything import EvidenceStore, Verdict, VerifyAnythingError
+from verify_anything import EvidenceStore, Verdict, VerifyAnythingError, __version__
 from verify_anything.common import digest, fields, read_json, sha256, token
 from verify_anything.demo import _demo_contract
 
@@ -53,7 +53,7 @@ def _observations(raw, roster):
     observations, used_evidence = {}, set()
     for row in raw:
         fields(row, ("participant", "status", "elapsed_seconds", "assisted", "python", "wheel_sha256", "run_id"),
-               ("failure_stage",))
+               ("failure_stage", "install_report_sha256"))
         participant = row["participant"]
         require(token(participant) and participant in roster and participant not in observations,
                 "duplicate or unregistered observation participant")
@@ -64,6 +64,8 @@ def _observations(raw, roster):
         require(row["status"] in ("completed", "failed", "abandoned"), "invalid observation status")
         for key, valid in (("python", token), ("wheel_sha256", digest), ("run_id", digest)):
             require(row[key] is None or valid(row[key]), f"invalid observation {key}")
+        if "install_report_sha256" in row:
+            require(digest(row["install_report_sha256"]), "invalid installation report SHA-256")
         if row["status"] == "completed":
             require(all(row[key] is not None for key in ("python", "wheel_sha256", "run_id"))
                     and "failure_stage" not in row, "completed observation needs installation and replay identity")
@@ -76,13 +78,38 @@ def _observations(raw, roster):
     return observations
 
 
-def _outcome(root, platform, row, wheel_sha, contract_sha):
+def _installation_matches(root, platform, row, wheel_sha):
+    name = f"install-reports/{row['participant']}.json"
+    try:
+        report = _read_pinned(root, name, row["install_report_sha256"])
+        if report["version"] != "1" or type(report["install"]) is not list or len(report["install"]) != 1:
+            return False
+        package = report["install"][0]
+        environment = report["environment"]
+        return (
+            package["metadata"]["name"] == "verify-anything"
+            and package["metadata"]["version"] == __version__
+            and package["requested"] is True and package["is_yanked"] is False
+            and package["download_info"]["archive_info"]["hashes"]["sha256"] == wheel_sha
+            and environment["platform_system"] == PLATFORMS[platform]
+            and environment["python_full_version"] == row["python"]
+        )
+    except (KeyError, TypeError, VerifyAnythingError, OSError):
+        return False
+
+
+def _outcome(root, platform, row, wheel_sha, contract_sha, *, require_install_report):
     if row is None:
         return "missing"
     if row["status"] != "completed":
         return row["status"]
     if row["wheel_sha256"] != wheel_sha:
         return "wheel_mismatch"
+    if "install_report_sha256" in row:
+        if not _installation_matches(root, platform, row, wheel_sha):
+            return "install_unverified"
+    elif require_install_report:
+        return "install_unverified"
     run_id = row["run_id"]
     try:
         store = EvidenceStore(private_path(root, f"evidence/{row['participant']}"))
@@ -112,8 +139,11 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
     destination = private_path(root, out)
     contract_sha = _demo_contract().sha256
     wheel_sha = study["wheel"]["sha256"]
-    outcomes = {participant: _outcome(root, platform, rows.get(participant), wheel_sha, contract_sha)
-                for participant, platform in roster.items()}
+    outcomes = {
+        participant: _outcome(root, platform, rows.get(participant), wheel_sha, contract_sha,
+                              require_install_report=study["classification"] == "observer-recorded")
+        for participant, platform in roster.items()
+    }
     results = {}
     for platform in PLATFORMS:
         participants = [participant for participant, enrolled in roster.items() if enrolled == platform]

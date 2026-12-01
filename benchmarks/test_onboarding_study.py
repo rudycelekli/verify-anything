@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from verify_anything import EvidenceStore, VerifyAnythingError
+from verify_anything import EvidenceStore, VerifyAnythingError, __version__
 from verify_anything.common import read_json
 from verify_anything.demo import run_demo
 
@@ -29,9 +29,25 @@ class OnboardingStudyTests(unittest.TestCase):
         return {"participant": participant, "status": "completed", "assisted": False, "elapsed_seconds": 300,
                 "python": platform.python_version(), "wheel_sha256": self.wheel_sha, "run_id": run_id} | overrides
 
-    def report(self, roster, rows):
+    def installation(self, participant, environment=None):
+        directory = self.root / "install-reports"
+        directory.mkdir(exist_ok=True)
+        return write_document(directory / f"{participant}.json", {
+            "version": "1",
+            "install": [{
+                "metadata": {"name": "verify-anything", "version": __version__},
+                "requested": True,
+                "is_yanked": False,
+                "download_info": {"archive_info": {"hashes": {"sha256": self.wheel_sha}}},
+            }],
+            "environment": environment or {
+                "python_full_version": platform.python_version(), "platform_system": platform.system(),
+            },
+        })
+
+    def report(self, roster, rows, *, classification="synthetic-validation"):
         plan_sha = write_document(self.root / "plan.json", {
-            "schema_version": 1, "study_id": "synthetic", "classification": "synthetic-validation",
+            "schema_version": 1, "study_id": "synthetic", "classification": classification,
             "delivery_route": "supplied-wheel", "wheel": {"path": "test.whl", "sha256": self.wheel_sha},
             "roster": [{"participant": name, "platform": self.platform} for name in roster],
         })
@@ -58,6 +74,25 @@ class OnboardingStudyTests(unittest.TestCase):
         self.assertEqual(result["failure_stages"], {"install": 1})
         self.assertFalse(report["targets_met"])
         self.assertFalse(report["independence_verified"])
+
+    def test_observed_completions_require_pinned_installation_reports(self):
+        valid = self.installation("observed")
+        wrong_host = self.installation("wrong-host", {
+            "python_full_version": platform.python_version(),
+            "platform_system": "Darwin" if platform.system() == "Linux" else "Linux",
+        })
+        self.installation("changed")
+        rows = [
+            self.attempt("observed", install_report_sha256=valid),
+            self.attempt("missing-install"),
+            self.attempt("wrong-host", install_report_sha256=wrong_host),
+            self.attempt("changed", install_report_sha256="0" * 64),
+        ]
+        report = self.report([row["participant"] for row in rows], rows, classification="observer-recorded")
+        self.assertEqual(report["participant_outcomes"], {
+            "observed": "success", "missing-install": "install_unverified",
+            "wrong-host": "install_unverified", "changed": "install_unverified",
+        })
 
     def test_reused_evidence_is_rejected(self):
         first = self.attempt("p1")

@@ -1,8 +1,8 @@
 # Acceptance and release decisions
 
-**Decision as of November 30, 2026**
+**Decision as of December 1, 2026**
 
-Engineering alpha 0.1.0a6 qualifies the single-file signed evidence workflow, packaged demo, and clean-room onboarding benchmark introduced in alpha5. The GitHub source preview uses Apache-2.0. Specification approval, MVP promotion, research v1 qualification, and package-index publication remain pending.
+Engineering alpha 0.1.0a8 is public on GitHub under Apache-2.0. The exact released wheel passed hosted Linux and macOS development benchmarks and five automated clean-room install and replay attempts on each operating system. Independent onboarding, protected evaluation, specification approval, MVP promotion, research v1 qualification, and package-index publication remain pending. [Exact-wheel results](BENCHMARK.md#exact-wheel-results)
 
 This record maps the source acceptance specification to evidence collected in the implementation workspace. Outcomes from generated fixtures are development measurements. The corpus shares ten templates and its labels and checks are visible to producers. The acceptance thresholds remain proposals for the independent reviewer.
 
