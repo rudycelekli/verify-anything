@@ -361,7 +361,7 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
     delivery_bound = study["schema_version"] >= 2
     timing_bound = study["schema_version"] >= TIMED_STUDY_SCHEMA
     architecture_bound = study["schema_version"] >= ARCHITECTURE_STUDY_SCHEMA
-    eligible_for_targets = not observer_recorded or (frozen_at is not None and timing_bound)
+    eligible_for_targets = observer_recorded and frozen_at is not None and timing_bound
     rows = _observations(_read_pinned(root, observations, observations_sha), roster)
     destination = private_path(root, out)
     contract_sha = _demo_contract().sha256
@@ -379,10 +379,11 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
         failure_stages = Counter(rows[participant]["failure_stage"] for participant in participants
                                  if outcomes[participant] in ("failed", "abandoned"))
         total, successes = counts.total(), counts["success"]
+        numeric_target_met = total >= MINIMUM_ATTEMPTS and not counts["missing"] and 100 * successes >= 95 * total
         results[platform] = _summary(counts) | {
             "failure_stages": dict(failure_stages),
-            "target_met": (eligible_for_targets and total >= MINIMUM_ATTEMPTS
-                           and not counts["missing"] and 100 * successes >= 95 * total),
+            "numeric_target_met": numeric_target_met,
+            "target_met": eligible_for_targets and numeric_target_met,
         }
         if architecture_bound:
             results[platform]["by_architecture"] = {
@@ -400,6 +401,8 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
         "plan_sha256": plan_sha, "observations_sha256": observations_sha,
         "plan_frozen_at": study.get("frozen_at"), "protocol_sha256": study["protocol"]["sha256"] if frozen_at else None,
         "platforms": results, "participant_outcomes": outcomes,
+        "eligible_for_targets": eligible_for_targets,
+        "numeric_targets_met": all(row["numeric_target_met"] for row in results.values()),
         "targets_met": all(row["target_met"] for row in results.values()),
         "independence_verified": False,
     }

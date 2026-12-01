@@ -98,6 +98,31 @@ class OnboardingStudyTests(unittest.TestCase):
         self.assertFalse(report["targets_met"])
         self.assertFalse(report["independence_verified"])
 
+    def test_complete_synthetic_cohort_cannot_set_observed_targets_met(self):
+        roster = [
+            {"participant": f"{system.lower()}-{index:02}", "platform": label}
+            for label, system in (("Linux", "Linux"), ("macOS", "Darwin"))
+            for index in range(30)
+        ]
+        pin = write_document(self.root / "plan.json", {
+            "schema_version": 2, "study_id": "synthetic-rehearsal", "classification": "synthetic-validation",
+            "delivery_route": "supplied-wheel", "wheel": {"path": "test.whl", "sha256": self.wheel_sha},
+            "roster": roster,
+        })
+        rows = []
+        for member in roster:
+            system = "Linux" if member["platform"] == "Linux" else "Darwin"
+            with patch("verify_anything.engine.platform.system", return_value=system):
+                rows.append(self.attempt(member["participant"]))
+        report = self.report([row["participant"] for row in rows], rows, plan_sha=pin)
+        self.assertTrue(report["numeric_targets_met"])
+        self.assertFalse(report["eligible_for_targets"])
+        self.assertFalse(report["targets_met"])
+        for row in report["platforms"].values():
+            self.assertEqual(row["unassisted_on_time"], 30)
+            self.assertTrue(row["numeric_target_met"])
+            self.assertFalse(row["target_met"])
+
     def test_observed_completions_require_pinned_installation_reports(self):
         valid = self.installation("observed")
         wrong_host = self.installation("wrong-host", {
@@ -167,6 +192,7 @@ class OnboardingStudyTests(unittest.TestCase):
         row = self.attempt("legacy", install_report_sha256=self.installation("legacy"))
         report = self.report(["legacy"], [row], plan_sha=pin)
         self.assertEqual(report["participant_outcomes"], {"legacy": "success"})
+        self.assertFalse(report["eligible_for_targets"])
         self.assertFalse(report["delivery_route_binding_required"])
         with self.assertRaisesRegex(VerifyAnythingError, "schema version 4"):
             freeze_plan(self.root, draft="plan.json", protocol="protocol.md", out="frozen.json")
@@ -224,6 +250,7 @@ class OnboardingStudyTests(unittest.TestCase):
         result = self.replay_output(self.attempt("original", install_report_sha256=install))
         report = self.report(["original"], [result], plan_sha=pin)
         self.assertTrue(report["observer_window_required"])
+        self.assertTrue(report["eligible_for_targets"])
         self.assertFalse(report["architecture_binding_required"])
         self.assertEqual(report["participant_outcomes"], {"original": "success"})
         self.assertNotIn("by_architecture", report["platforms"][self.platform])
