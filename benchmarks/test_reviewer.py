@@ -830,6 +830,36 @@ else:
             with self.assertRaisesRegex(VerifyAnythingError, "precede freeze"):
                 score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "report.json")
 
+    def test_resumes_after_a_bundle_was_committed_without_rerunning_its_case(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            frozen = freeze(root, "draft.json", "manifest.json")
+            args = (root, "manifest.json", frozen, "evidence", "receipts.json")
+            write = EvidenceStore.write
+
+            def interrupted(store, result):
+                write(store, result)
+                raise KeyboardInterrupt()
+
+            with patch.object(EvidenceStore, "write", interrupted), self.assertRaises(KeyboardInterrupt):
+                run_cases(*args)
+            committed, = (path.name for path in (root / "evidence").iterdir() if not path.name.startswith("."))
+            self.assertFalse((root / "receipts.json").exists())
+            with self.assertRaisesRegex(VerifyAnythingError, "run identity differs"):
+                run_cases(*args[:-1], "other-index.json", resume=True)
+            with patch("benchmarks.reviewer.verify", wraps=verify) as observer:
+                index = run_cases(*args, resume=True)
+                self.assertEqual(observer.call_count, 2)
+                self.assertEqual(run_cases(*args, resume=True), index)
+                self.assertEqual(observer.call_count, 2)
+            references = read_json((root / "receipts.json").read_bytes())["cases"]
+            self.assertEqual(references[0], {"id": "positive", "evidence_sha256": committed})
+            self.assertTrue(score(*args, index, "report.json")["thresholds_met"])
+            EvidenceStore(root / "evidence").revoke(committed, "no longer authorized")
+            with self.assertRaisesRegex(VerifyAnythingError, "revoked"):
+                run_cases(*args, resume=True)
+
     def test_false_acceptance_and_unjustified_exact_gate_block_thresholds(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)

@@ -1,9 +1,12 @@
 """Freeze, observe and score a reviewer-held local evaluation without releasing its labels."""
 
 import argparse
-from datetime import datetime
+from datetime import datetime, timedelta
+from fcntl import LOCK_EX, LOCK_NB, flock
+import os
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 
 from verify_anything import Contract, EvidenceStore, verify
 from verify_anything.common import digest, fields, read_json, sha256, token
@@ -74,35 +77,107 @@ def _record_case(store, case, contract, paths):
     return store.write(result)
 
 
+def _publish_document(destination, document):
+    with TemporaryDirectory(prefix=".review-publish-", dir=destination.parent) as temporary:
+        staged = Path(temporary) / "document.json"
+        address = write_document(staged, document)
+        os.link(staged, destination)
+    directory = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+    return address
+
+
+def _case_input(contract_sha, snapshots):
+    return contract_sha, snapshots["before"], snapshots["after"]
+
+
+def _recover_receipts(store, manifest, started_at):
+    cases = {
+        _case_input(case["contract"]["sha256"], {phase: case[phase]["sha256"] for phase in ("before", "after")}): case
+        for case in manifest["cases"]
+    }
+    recovered, executions = {}, set()
+    for path in sorted(store.path.iterdir()):
+        if path.name in ("_revocations", ".review-run.json") or path.name.startswith((".staging-", ".review-publish-")):
+            continue
+        require(digest(path.name), "unexpected resource in reviewer evidence store")
+        bundle = store.read(path.name)
+        result = bundle["result"]
+        key = _case_input(result["contract"]["sha256"], result["snapshots"])
+        case = cases.get(key)
+        require(case is not None and case["id"] not in recovered, "unexpected or repeated frozen case receipt")
+        _check_receipt(bundle, case, manifest, started_at, executions)
+        store.replay(path.name)
+        recovered[case["id"]] = path.name
+    return recovered
+
+
 def run_cases(
     root: Path, manifest_path: str, manifest_sha: str, evidence_path: str, index_path: str, *,
-    mutation_plan=None, mutation_plan_sha=None, equivalence_plan=None, equivalence_plan_sha=None,
+    mutation_plan=None, mutation_plan_sha=None, equivalence_plan=None, equivalence_plan_sha=None, resume=False,
 ) -> str:
     manifest = load_frozen(root, manifest_path, manifest_sha)
     _, pins = _load_panels(root, manifest, manifest_sha, (mutation_plan, mutation_plan_sha),
                            (equivalence_plan, equivalence_plan_sha))
     destination = private_path(root, index_path)
     store_path = private_path(root, evidence_path)
-    require(not destination.exists(), "receipt index must use a new file")
+    require(resume or not destination.exists(), "receipt index must use a new file")
     require(not destination.is_relative_to(store_path), "receipt index must be separate from its evidence store")
     cases = _prepare_cases(root, manifest)
-    store_path.mkdir(mode=0o700)
-    store = EvidenceStore(store_path)
-    receipts = [{"id": case["id"], "evidence_sha256": _record_case(store, case, contract, paths)}
-                for case, contract, paths in cases]
     index = {
-        "schema_version": SCHEMA, "manifest_sha256": manifest_sha, "cases": receipts,
+        "schema_version": SCHEMA, "manifest_sha256": manifest_sha,
     }
     if "wheel" in manifest:
         index["wheel_sha256"] = manifest["wheel"]["sha256"]
     if pins:
         index["panel_sha256"] = pins
-    return write_document(destination, index)
+    identity = index | {"index": index_path, "runner_sha256": sha256(Path(__file__).read_bytes())}
+    if not resume:
+        store_path.mkdir(mode=0o700)
+    private_root(store_path)
+    lock = os.open(store_path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        try:
+            flock(lock, LOCK_EX | LOCK_NB)
+        except BlockingIOError:
+            require(False, "reviewer evidence store is already in use")
+        marker = private_path(store_path, ".review-run.json")
+        store = EvidenceStore(store_path)
+        if resume:
+            record = read_json(read_bytes(marker, single_link=False))
+            fields(record, ("identity", "started_at"))
+            require(record["identity"] == identity, "reviewer run identity differs from this evidence store")
+            require(type(record["started_at"]) is str, "invalid reviewer run start time")
+            started = datetime.fromisoformat(record["started_at"])
+            require(started.utcoffset() == timedelta(0), "invalid reviewer run start time")
+            require(started >= datetime.fromisoformat(manifest["frozen_at"]), "reviewer run precedes the frozen plan")
+            recovered = _recover_receipts(store, manifest, started)
+        else:
+            _publish_document(marker, {"identity": identity, "started_at": now()})
+            recovered = {}
+        if destination.exists():
+            require(resume and len(recovered) == len(cases), "published receipt index has incomplete evidence")
+        receipts = []
+        for case, contract, paths in cases:
+            identifier = case["id"]
+            address = recovered.get(identifier) or _record_case(store, case, contract, paths)
+            receipts.append({"id": identifier, "evidence_sha256": address})
+        index["cases"] = receipts
+        if destination.exists():
+            original = read_bytes(destination, single_link=False)
+            require(original == canonical(index), "published receipt index differs from recovered evidence")
+            return sha256(original)
+        return _publish_document(destination, index)
+    finally:
+        os.close(lock)
 
 
 def _load_index(root: Path, path: str, expected_sha: str, manifest_sha: str, manifest: dict, *, panel_pins=None) -> dict:
     require(bool(digest(expected_sha)), "expected receipt-index SHA-256 must be provided")
-    raw = read_bytes(private_path(root, path))
+    raw = read_bytes(private_path(root, path), single_link=False)
     require(sha256(raw) == expected_sha, "receipt index digest mismatch")
     index = read_json(raw)
     require(canonical(index) == raw, "receipt index uses an unexpected encoding")
@@ -133,32 +208,33 @@ def _load_index(root: Path, path: str, expected_sha: str, manifest_sha: str, man
     return result
 
 
+def _check_receipt(bundle, case, manifest, earliest, execution_ids):
+    original = bundle["result"]
+    _assert_receipt_binding(original, case)
+    declaration = bundle["contract"]
+    require(rules_sha256(declaration) == case["contract"]["rules_sha256"], "receipt rules digest differs")
+    if manifest["classification"] == "reviewer-held":
+        exclude_development(case, Contract.from_dict(declaration))
+    require(original["provenance"]["engine"] == manifest["engine_version"],
+            "receipt engine version differs from frozen manifest")
+    started = datetime.fromisoformat(original["started_at"])
+    finished = datetime.fromisoformat(original["finished_at"])
+    require(earliest <= started <= finished, "receipt timestamps precede freeze or run start or violate run ordering")
+    require(original["execution_id"] not in execution_ids, "duplicate execution identity")
+    execution_ids.add(original["execution_id"])
+    return original
+
+
 def _replay_rows(manifest: dict, index: dict, store: EvidenceStore) -> tuple[list[dict], dict]:
     rows, environments = [], {}
-    protected = manifest["classification"] == "reviewer-held"
     frozen_at = datetime.fromisoformat(manifest["frozen_at"])
     execution_ids: set[str] = set()
     for case in manifest["cases"]:
         address = index[case["id"]]
-        bundle = store.read(address)
-        original = bundle["result"]
-        _assert_receipt_binding(original, case)
-        declaration = bundle["contract"]
-        require(rules_sha256(declaration) == case["contract"]["rules_sha256"], "receipt rules digest differs")
-        if protected:
-            exclude_development(case, Contract.from_dict(declaration))
-        require(
-            original["provenance"]["engine"] == manifest["engine_version"],
-            "receipt engine version differs from frozen manifest",
-        )
-        started = datetime.fromisoformat(original["started_at"])
-        finished = datetime.fromisoformat(original["finished_at"])
-        require(frozen_at <= started <= finished, "receipt timestamps precede freeze or violate run ordering")
-        require(original["execution_id"] not in execution_ids, "duplicate execution identity")
+        original = _check_receipt(store.read(address), case, manifest, frozen_at, execution_ids)
         replayed = store.replay(address)  # Recomputes built-ins and consults the evidence revocation ledger.
         environment = original["environment"]
         verdict = replayed.verdict.value
-        execution_ids.add(original["execution_id"])
         environments[original["environment_sha256"]] = environment
         row = {
             "id": case["id"], "group": case["group"], "template": case["group"],
@@ -350,6 +426,8 @@ def main() -> int:
         if action == "score":
             command.add_argument("--index-sha256", required=True)
             command.add_argument("--out", required=True)
+        else:
+            command.add_argument("--resume", action="store_true", help="recover committed receipts from this run's store")
     args = parser.parse_args()
     try:
         root = private_root(args.root)
@@ -360,7 +438,7 @@ def main() -> int:
         panel_options = dict(mutation_plan=args.mutation_plan, mutation_plan_sha=args.mutation_plan_sha256,
                              equivalence_plan=args.equivalence_plan, equivalence_plan_sha=args.equivalence_plan_sha256)
         if args.action == "run":
-            print(f"receipt_index_sha256={run_cases(*common, **panel_options)}")
+            print(f"receipt_index_sha256={run_cases(*common, **panel_options, resume=args.resume)}")
             return 0
         outcome = score(*common, args.index_sha256, args.out, **panel_options)
         sys.stdout.write(canonical(outcome).decode())
