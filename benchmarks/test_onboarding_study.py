@@ -116,6 +116,10 @@ class OnboardingStudyTests(unittest.TestCase):
             (self.root / "replay-outputs/fixture.json").rename(source / "replay.json")
             (self.root / "evidence/fixture").rename(source / "demo-evidence")
             args = dict(plan="plan.json", plan_sha=plan, participant="fixture", source=source)
+            recovery = {key: value for key, value in args.items() if key != "source"}
+            with self.assertRaisesRegex(VerifyAnythingError, "no published handoff"):
+                intake(self.root, **recovery)
+            self.assertFalse((self.root / "intake").exists())
             report = (source / "install.json").read_bytes()
             mislabeled = read_json(report)
             mislabeled["install"][0]["download_info"]["archive_info"]["hashes"]["sha256"] = "b" * 64
@@ -130,7 +134,20 @@ class OnboardingStudyTests(unittest.TestCase):
                 with self.assertRaisesRegex(OSError, "interrupted handoff"):
                     intake(self.root, **args)
             self.assertFalse(saved.exists())
-            pins = intake(self.root, **args)
+            from benchmarks.onboarding_intake import sync_directory
+
+            def fail_after_publish(directory):
+                if directory == saved.parent and saved.is_dir():
+                    raise OSError("interrupted after publish")
+                sync_directory(directory)
+
+            with patch("benchmarks.onboarding_intake.sync_directory", side_effect=fail_after_publish):
+                with self.assertRaisesRegex(OSError, "interrupted after publish"):
+                    intake(self.root, **args)
+            self.assertTrue(saved.is_dir())
+            transferred = source.rename(self.root / "transfer-unavailable")
+            pins = intake(self.root, **recovery)
+            transferred.rename(source)
             self.assertEqual(intake(self.root, **args), pins)
             self.assertEqual([path.name for path in (saved / "evidence").iterdir()], [original["run_id"]])
             self.assertEqual((saved / "install.json").read_bytes(), report)

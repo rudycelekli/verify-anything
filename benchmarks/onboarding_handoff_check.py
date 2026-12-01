@@ -53,6 +53,7 @@ def exercise_intake(root, plan_sha, source, *, started_at, finished_at, elapsed_
     imported = intake(root, **options, participant="fixture", source=source)
     require(imported == intake(root, **options, participant="fixture", source=source),
             "handoff retry changed its hashes")
+    require(imported == intake(root, **options, participant="fixture"), "recovered handoff changed its hashes")
     bundles = sorted(path.name for path in (root / "intake/fixture/evidence").iterdir())
     require(bundles == [imported["run_id"]], "handoff retained more than its accepted bundle")
     write_document(root / "observer-log.json", [{
@@ -76,7 +77,7 @@ def exercise_intake(root, plan_sha, source, *, started_at, finished_at, elapsed_
         _retain(root, proof)
     return imported | {"score_sha256": result["report_sha256"], "completion_outcome": outcomes["fixture"],
                        "targets_met": result["targets_met"], "retained_bundles": len(bundles),
-                       "retry_hashes_match": True, "wrong_wheel_rejected": True,
+                       "retry_hashes_match": True, "recovery_hashes_match": True, "wrong_wheel_rejected": True,
                        **({"wrong_route_rejected": True} if wrong_route_url is not None else {})}
 
 
@@ -87,6 +88,7 @@ def _retain(root, destination):
     for name in ("plan.json", "protocol.md", "observer-log.json", "observations.json", "results.json",
                  plan["wheel"]["path"]):
         copyfile(root / name, destination / name)
+    (destination / "intake").mkdir(mode=0o700)
     copytree(root / "intake/fixture", destination / "intake/fixture")
 
 

@@ -36,20 +36,14 @@ def _stage_bundle(destination, run_id, document, replay):
     EvidenceStore(destination / "evidence").replay(run_id)
 
 
-def intake(root, *, plan, plan_sha, participant, source):
-    study, roster, frozen_at, enrolled, _ = _load_study(root, plan, plan_sha)
-    require(frozen_at is not None and token(participant) and participant in roster,
-            "handoff needs a participant on the frozen roster")
-    platform, architecture = roster[participant]
-    source = source.resolve(strict=True)
+def _validate_handoff(source, *, evidence_name, study, platform, architecture, participant, attempt_start):
     install = read_bytes(private_path(source, "install.json"))
     output = read_bytes(private_path(source, "replay.json"))
     python = read_json(install)["environment"]["python_full_version"]
     run_id = read_json(output)["provenance"]["source_run_id"]
     require(token(python) and digest(run_id), "invalid installation interpreter or replay identity")
-    store = EvidenceStore(private_path(source, "demo-evidence"))
+    store = EvidenceStore(private_path(source, evidence_name))
     document = store.read(run_id)
-    attempt_start = frozen_at if enrolled is None else enrolled[participant]
     require(_receipt_in_attempt_window(document["result"], attempt_start),
             "handoff demo started before enrollment or finished before it started")
     replay = store.replay(run_id)
@@ -58,39 +52,59 @@ def intake(root, *, plan, plan_sha, participant, source):
             "handoff needs the packaged demo's accepted replay")
     pins = {"install_report_sha256": sha256(install), "replay_output_sha256": sha256(output), "run_id": run_id}
     row = pins | {"participant": participant, "python": python}
+    require(_installation_matches(source, platform, architecture, row, study, path="install.json"),
+            "handoff pip report differs from the frozen wheel, platform or delivery route")
+    require(_verified_replay_window(source, platform, architecture, row, document["result"], replay,
+                                    path="replay.json") is not None,
+            "handoff replay output differs from the original receipt")
+    return pins, install, output, document, replay
+
+
+def intake(root, *, plan, plan_sha, participant, source=None):
+    study, roster, frozen_at, enrolled, _ = _load_study(root, plan, plan_sha)
+    require(frozen_at is not None and token(participant) and participant in roster,
+            "handoff needs a participant on the frozen roster")
+    platform, architecture = roster[participant]
+    attempt_start = frozen_at if enrolled is None else enrolled[participant]
 
     directory = private_path(root, "intake")
-    directory.mkdir(mode=0o700, exist_ok=True)
-    private_root(directory)
     destination = private_path(directory, participant)
+    recovering = source is None
+    if recovering:
+        require(destination.is_dir(), "no published handoff exists for this participant")
+        source = private_root(destination)
+    else:
+        source = source.resolve(strict=True)
+        directory.mkdir(mode=0o700, exist_ok=True)
+    private_root(directory)
     lock = os.open(private_path(directory, f".lock-{participant}"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     try:
         try:
             flock(lock, LOCK_EX | LOCK_NB)
         except BlockingIOError:
             require(False, "another handoff for this participant is being imported")
-        with TemporaryDirectory(prefix=".handoff-", dir=directory) as temporary:
-            staged = Path(temporary)
-            write_bytes(staged / "install.json", install)
-            write_bytes(staged / "replay.json", output)
-            require(_installation_matches(staged, platform, architecture, row, study, path="install.json"),
-                    "handoff pip report differs from the frozen wheel, platform or delivery route")
-            require(_verified_replay_window(staged, platform, architecture, row, document["result"], replay,
-                                            path="replay.json") is not None,
-                    "handoff replay output differs from the original receipt")
-            if destination.exists():
-                require(read_bytes(private_path(destination, "install.json")) == install
-                        and read_bytes(private_path(destination, "replay.json")) == output,
-                        "a different handoff is already imported for this participant")
-                EvidenceStore(private_path(destination, "evidence")).replay(run_id)
-            else:
-                require(not any(private_path(root, name).exists() for name in _participant_files(root, participant)),
-                        "participant already has manually filed evidence")
+        pins, install, output, document, replay = _validate_handoff(
+            source, evidence_name="evidence" if recovering else "demo-evidence", study=study, platform=platform,
+            architecture=architecture, participant=participant, attempt_start=attempt_start,
+        )
+        run_id = pins["run_id"]
+        if not recovering and destination.exists():
+            require(read_bytes(private_path(destination, "install.json")) == install
+                    and read_bytes(private_path(destination, "replay.json")) == output,
+                    "a different handoff is already imported for this participant")
+            EvidenceStore(private_path(destination, "evidence")).replay(run_id)
+        elif not recovering:
+            require(not any(private_path(root, name).exists() for name in _participant_files(root, participant)),
+                    "participant already has manually filed evidence")
+            with TemporaryDirectory(prefix=".handoff-", dir=directory) as temporary:
+                staged = Path(temporary)
+                write_bytes(staged / "install.json", install)
+                write_bytes(staged / "replay.json", output)
                 _stage_bundle(staged, run_id, document, replay)
                 sync_directory(staged)
                 os.rename(staged, destination)
-            sync_directory(directory)
-            sync_directory(root)
+        sync_directory(directory)
+        sync_directory(root)
         return pins
     finally:
         os.close(lock)
@@ -98,8 +112,10 @@ def intake(root, *, plan, plan_sha, participant, source):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("root", "source"):
-        parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--root", type=Path, required=True)
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--source", type=Path, help="import the participant's handoff directory")
+    action.add_argument("--recover", action="store_true", help="revalidate a previously published handoff")
     for name in ("plan", "plan-sha", "participant"):
         parser.add_argument(f"--{name}", required=True)
     args = parser.parse_args()
