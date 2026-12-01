@@ -29,6 +29,13 @@ sh examples/replay.sh
 
 A verified main-branch [CI run](https://github.com/rudycelekli/verify-anything/actions) also retains its exact wheel, source archive, and SHA-256 checksums. Install the downloaded wheel into a fresh virtual environment and run `verify-anything demo` to try the installed commands without a checkout.
 
+The current main-branch wheel can save the demo for replay. Run the first command, copy the `run_id` from the `ACCEPTED` case, and use it in the second command.
+
+```sh
+verify-anything demo --evidence-dir demo-evidence
+verify-anything replay RUN_ID --evidence-dir demo-evidence
+```
+
 Verify the provided CSV transformation and preserve the observations.
 
 ```sh

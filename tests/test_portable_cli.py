@@ -24,6 +24,46 @@ class DemoCliTests(unittest.TestCase):
             [row["verdict"] for row in demonstration["cases"]],
             ["ACCEPTED", "REJECTED", "INCONCLUSIVE"],
         )
+        self.assertTrue(all("run_id" not in row for row in demonstration["cases"]))
+
+    def test_installed_demo_can_save_and_replay_each_verdict(self):
+        with TemporaryDirectory() as temporary:
+            store = Path(temporary) / "demo-evidence"
+
+            def command(*args):
+                return subprocess.run(
+                    [sys.executable, "-m", "verify_anything", *args],
+                    capture_output=True, check=False, timeout=10,
+                )
+
+            demo = command("demo", "--evidence-dir", str(store))
+            self.assertEqual(demo.returncode, 0, demo.stderr)
+            cases = json.loads(demo.stdout)["cases"]
+            self.assertEqual(len({row["run_id"] for row in cases}), 3)
+            for code, verdict in enumerate(("ACCEPTED", "REJECTED", "INCONCLUSIVE")):
+                with self.subTest(verdict=verdict):
+                    row = cases[code]
+                    self.assertEqual(row["verdict"], verdict)
+                    replay = command("replay", row["run_id"], "--evidence-dir", str(store))
+                    self.assertEqual(replay.returncode, code, replay.stderr)
+                    copied = json.loads(replay.stdout)
+                    self.assertEqual(copied["verdict"], verdict)
+                    self.assertEqual(copied["provenance"]["source_run_id"], row["run_id"])
+                    self.assertEqual([check for check in copied["checks"] if check["mandatory"]],
+                                     row["mandatory_checks"])
+
+    def test_demo_reports_unavailable_store_as_inconclusive(self):
+        with TemporaryDirectory() as temporary:
+            store = Path(temporary) / "file"
+            store.touch()
+            result = subprocess.run(
+                [sys.executable, "-m", "verify_anything", "demo", "--evidence-dir", str(store)],
+                capture_output=True, check=False, timeout=10,
+            )
+            self.assertEqual(result.returncode, 2, result.stderr)
+            outcome = json.loads(result.stdout)
+            self.assertEqual(outcome["verdict"], "INCONCLUSIVE")
+            self.assertEqual(outcome["error"]["code"], "DEMO_UNAVAILABLE")
 
 
 @unittest.skipUnless(importlib.util.find_spec("cryptography"), "optional signing extra is absent")

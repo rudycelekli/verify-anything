@@ -28,6 +28,8 @@ The first CLI command is the wheel's packaged `verify-anything demo`. The benchm
 
 Each invocation captures raw synthetic stdout, stderr, exit codes, and elapsed time. The benchmark copies the three content-addressed evidence bundles into a receiver store and moves the original observation paths before replay. It checks contract identity, replay provenance, and verdict consistency on every receipt.
 
+Pass `--replay-demo` when the wheel supports `demo --evidence-dir`. This also saves the three bundled demo cases and replays each after the demo process exits. Each replay must preserve the verdict and mandatory checks and identify the original evidence run. The `demo_to_first_replay` metric covers saving the evidence and replaying the accepted case. It is measured after installation and the ordinary CLI checks.
+
 ## Optional signed portable handoff
 
 Add one `--signing-wheel SHA256 PATH` for each already-staged dependency wheel. Select compatible wheel files from the locked signing dependencies. Keep wheel acquisition and validation outside the timed qualification. The installer still uses exact staged paths and has no package index or dependency resolution.
@@ -46,4 +48,4 @@ These measurements characterize repeatable automation and first-use package beha
 
 Require five successful automated clean-room attempts on each hosted operating system for a main-branch benchmark pass. Each attempt must install the exact approved wheel, exercise all three verdicts, and replay all three receipts in a separate store. Track latency and keep failed runs available for diagnosis. [Exact-wheel results](BENCHMARK.md#exact-wheel-results)
 
-For the independent onboarding study, target at least 95% unassisted first success within five minutes on each supported operating system. Start the clock when a participant opens the quick start. Success means installing the documented package, producing an accepted result for the standalone example, and replaying its receipt. Record prerequisites, interpreter and OS, failures, interventions, and elapsed time for every attempt. Aim for at least 30 first-time participants per operating system and report per-platform uncertainty with the observed success rate. The study requires independent participants and has yet to run.
+For the independent onboarding study, target at least 95% unassisted first success within five minutes on each supported operating system. Start the clock when a participant opens the quick start. Success means installing the documented package, producing the packaged demo's accepted result with `demo --evidence-dir`, and replaying its receipt. Record prerequisites, interpreter and OS, failures, interventions, and elapsed time for every attempt. Aim for at least 30 first-time participants per operating system and report per-platform uncertainty with the observed success rate. The study requires independent participants and has yet to run.

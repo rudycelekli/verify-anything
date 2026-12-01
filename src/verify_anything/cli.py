@@ -35,7 +35,8 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("demo", help="Run three self-contained synthetic verification examples.")
+    demo = commands.add_parser("demo", help="Run three self-contained synthetic verification examples.")
+    demo.add_argument("--evidence-dir", type=Path, help="Save replayable evidence for each demo case.")
     validate = commands.add_parser("validate", help="Validate a verification contract.")
     validate.add_argument("contract", type=Path)
 
@@ -121,7 +122,8 @@ def main(argv: list[str] | None = None) -> int:
         from .demo import run_demo
 
         try:
-            demonstration = run_demo()
+            store = EvidenceStore(args.evidence_dir) if args.evidence_dir is not None else None
+            demonstration = run_demo(store=store)
         except (VerifyAnythingError, OSError) as error:
             return _error("DEMO_UNAVAILABLE", error, inconclusive=True)
         _emit(demonstration)

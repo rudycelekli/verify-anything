@@ -10,8 +10,8 @@ import unittest
 from unittest.mock import patch
 
 from benchmarks.onboarding import (
-    AttemptFailed, PinnedWheel, Trace, canonical, check_demo, check_installation, check_portable_replay, check_verdict,
-    child_environment, evaluate, make_fixtures, timing,
+    AttemptFailed, PinnedWheel, Trace, canonical, check_demo, check_demo_replay, check_installation,
+    check_portable_replay, check_verdict, child_environment, evaluate, make_fixtures, timing,
 )
 
 
@@ -67,7 +67,7 @@ class OnboardingTests(unittest.TestCase):
             source = Path(temporary) / "broken.whl"
             source.write_bytes(b"synthetic content")
             args = argparse.Namespace(wheel=source, wheel_sha256="0" * 64, version="0.1.0a5", runs=5,
-                                      python=Path(sys.executable), signing_wheel=[])
+                                      python=Path(sys.executable), signing_wheel=[], replay_demo=False)
             with patch("benchmarks.onboarding.exercise") as exercise:
                 report = evaluate(args)
             exercise.assert_not_called()
@@ -118,6 +118,27 @@ class OnboardingTests(unittest.TestCase):
         demo["cases"][2] = {"expected": "ACCEPTED", "verdict": "ACCEPTED"}
         with self.assertRaisesRegex(ValueError, "intended outcomes"):
             check_demo(canonical(demo))
+
+    def test_demo_evidence_benchmark_requires_distinct_ids_and_replayed_checks(self):
+        demo = {"synthetic": True, "passed": True, "cases": [
+            {"expected": verdict, "verdict": verdict, "run_id": digit * 64, "mandatory_checks": []}
+            for verdict, digit in zip(("ACCEPTED", "REJECTED", "INCONCLUSIVE"), "abc")
+        ]}
+        self.assertEqual(check_demo(canonical(demo), with_evidence=True), demo)
+        case = demo["cases"][0]
+        provenance = {"observer": "evidence-replay/v1", "source_run_id": case["run_id"]}
+        replay = {"verdict": "ACCEPTED", "provenance": provenance, "checks": []}
+        check_demo_replay(canonical(replay), case)
+        for altered in (
+            {"provenance": {**provenance, "source_run_id": "b" * 64}},
+            {"checks": [{"id": "extra", "mandatory": True}]},
+            {"verdict": "INCONCLUSIVE"},
+        ):
+            with self.subTest(altered=altered), self.assertRaisesRegex(ValueError, "changed its original"):
+                check_demo_replay(canonical(replay | altered), case)
+        demo["cases"][1]["run_id"] = case["run_id"]
+        with self.assertRaisesRegex(ValueError, "distinct evidence run IDs"):
+            check_demo(canonical(demo), with_evidence=True)
 
     def test_portable_receipt_requires_exact_algorithm_signer_run_and_scope(self):
         run_id, signer, identity = "a" * 64, "b" * 64, "c" * 64

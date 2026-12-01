@@ -6,9 +6,10 @@ from tempfile import TemporaryDirectory
 
 from .contract import Contract
 from .engine import Verdict, verify
+from .evidence import EvidenceStore
 
 
-def run_demo() -> dict:
+def run_demo(*, store: EvidenceStore | None = None) -> dict:
     """Run the normal verifier on three small synthetic directory transitions."""
     contract = Contract.from_dict({
         "schema_version": 1, "id": "demo-feature-flag", "version": "1", "family": "software", "risk": "low",
@@ -37,10 +38,13 @@ def run_demo() -> dict:
             if receipt_present:
                 (after / "receipt.txt").write_text("Synthetic demo evidence\n", encoding="utf-8")
             verification = verify(contract, before=before, after=after)
-            observed.append({
+            row = {
                 "case": description, "expected": expected.value, "verdict": verification.verdict.value,
                 "mandatory_checks": [
                     check.to_dict() for check in verification.checks if check.mandatory
                 ],
-            })
+            }
+            if store is not None:
+                row["run_id"] = store.write(verification)
+            observed.append(row)
     return {"synthetic": True, "passed": all(row["verdict"] == row["expected"] for row in observed), "cases": observed}

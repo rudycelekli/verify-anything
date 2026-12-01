@@ -185,7 +185,7 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           "$RUNNER_TEMP/benchmark-env/bin/python" -m benchmarks.onboarding \
-            --wheel "$WHEEL" --wheel-sha256 "$WHEEL_SHA" --version "$VERSION" --runs 5 \
+            --wheel "$WHEEL" --wheel-sha256 "$WHEEL_SHA" --version "$VERSION" --runs 5 --replay-demo \
             --out "$RUNNER_TEMP/benchmark-reports/onboarding-report.json"
       - name: Retain benchmark reports and manifests
         if: ${{ !cancelled() }}

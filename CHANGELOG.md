@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The installed demo can save replayable evidence for all three example verdicts with `demo --evidence-dir`.
 - Added `json_pointer_equal` to verify a field or array item in a JSON artifact with the same strict comparison used for whole documents.
 - Reuse snapshot digests across result serialization and evidence storage while preserving existing manifest and replay formats.
 

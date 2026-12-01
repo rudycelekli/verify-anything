@@ -204,7 +204,7 @@ def check_verdict(raw: bytes, value: str, identity: str, *, original: bool) -> d
     return document
 
 
-def check_demo(raw: bytes) -> None:
+def check_demo(raw: bytes, *, with_evidence: bool = False) -> dict:
     document = json.loads(raw)
     expected = list(EXIT_CODES)
     if (
@@ -213,6 +213,25 @@ def check_demo(raw: bytes) -> None:
         or [row["verdict"] for row in document["cases"]] != expected
     ):
         raise ValueError("packaged demo did not produce all three intended outcomes")
+    if with_evidence:
+        run_ids = [row.get("run_id") for row in document["cases"]]
+        if (
+            any(not isinstance(run_id, str) or not DIGEST.fullmatch(run_id) for run_id in run_ids)
+            or len(set(run_ids)) != 3
+        ):
+            raise ValueError("packaged demo did not produce three distinct evidence run IDs")
+    return document
+
+
+def check_demo_replay(raw: bytes, case: dict) -> None:
+    document = json.loads(raw)
+    provenance = document["provenance"]
+    if (
+        document["verdict"] != case["verdict"] or provenance["observer"] != "evidence-replay/v1"
+        or provenance["source_run_id"] != case["run_id"]
+        or [check for check in document["checks"] if check["mandatory"]] != case["mandatory_checks"]
+    ):
+        raise ValueError("packaged demo replay changed its original verdict, identity, or checks")
 
 
 def check_portable_replay(raw: bytes, run_id: str, signer: str, identity: str) -> None:
@@ -296,7 +315,8 @@ def check_wrong_key(raw: bytes) -> None:
 
 
 def exercise(
-    number: int, base_python: Path, wheel: PinnedWheel, version: str, signing: list[PinnedWheel],
+    number: int, base_python: Path, wheel: PinnedWheel, version: str, signing: list[PinnedWheel], *,
+    replay_demo: bool = False,
 ) -> dict:
     started = perf_counter_ns()
     result = {"attempt": number, "started_at": utc_now(), "steps": [], "passed": False}
@@ -349,6 +369,18 @@ def exercise(
                 trace.command(f"replay_{verdict.lower()}", [
                     cli, "replay", runs[verdict]["run_id"], "--evidence-dir", receiver,
                 ], expected_exit=code, inspect=lambda raw: check_verdict(raw, verdict, identity, original=False))
+            if replay_demo:
+                started_demo = perf_counter_ns()
+                demo_store = directory / "demo-evidence"
+                demo = trace.command("save_demo_evidence", [cli, "demo", "--evidence-dir", demo_store],
+                                     inspect=lambda raw: check_demo(raw, with_evidence=True))
+                for case in demo["cases"]:
+                    verdict = case["verdict"]
+                    trace.command(f"replay_demo_{verdict.lower()}", [
+                        cli, "replay", case["run_id"], "--evidence-dir", demo_store,
+                    ], expected_exit=EXIT_CODES[verdict], inspect=lambda raw: check_demo_replay(raw, case))
+                    if verdict == "ACCEPTED":
+                        result["demo_to_first_replay_ns"] = perf_counter_ns() - started_demo
             if signed_wheels:
                 signed_handoff(
                     trace, interpreter, base_python, cli, core_wheel,
@@ -397,7 +429,7 @@ def evaluate(args) -> dict:
     report["core_wheel"] = wheel.describe()
     report["signing_wheels"] = [item.describe() for item in signing]
     for number in range(1, args.runs + 1):
-        receipt = exercise(number, base_python, wheel, args.version, signing)
+        receipt = exercise(number, base_python, wheel, args.version, signing, replay_demo=args.replay_demo)
         report["attempts"].append(receipt)
         print(f"Attempt {number}/{args.runs}: {'PASS' if receipt['passed'] else 'FAIL'}", file=sys.stderr)
     attempts = report["attempts"]
@@ -409,6 +441,10 @@ def evaluate(args) -> dict:
     report["first_accepted"] = timing([
         item["time_to_first_accepted_ns"] for item in attempts if "time_to_first_accepted_ns" in item
     ])
+    if args.replay_demo:
+        report["demo_to_first_replay"] = timing([
+            item["demo_to_first_replay_ns"] for item in attempts if "demo_to_first_replay_ns" in item
+        ])
     report["suite_wall"] = timing([item["duration_ns"] for item in attempts])
     report["by_step"] = {
         name: timing([
@@ -435,6 +471,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path, required=True, help="new local JSON report path")
     parser.add_argument("--runs", type=positive_count, default=5)
     parser.add_argument("--python", type=Path, default=Path(sys._base_executable))
+    parser.add_argument("--replay-demo", action="store_true", help="verify and time the packaged demo evidence path")
     parser.add_argument("--signing-wheel", nargs=2, action="append", default=[], metavar=("SHA256", "PATH"),
                         help="repeat for each already-local signing dependency wheel")
     args = parser.parse_args()
