@@ -63,15 +63,14 @@ jobs:
             --name "verify-anything-distributions-$commit" --dir ci-artifacts
           (cd ci-artifacts && sha256sum -- "$wheel" "$source" | diff - SHA256SUMS)
           if [[ "$MODE" != verify-candidate ]]; then
-            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" = "$commit"
-            gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,tagName |
-              jq -e --arg tag "$RELEASE_TAG" '.isDraft == false and .isPrerelease and .tagName == $tag'
+            tag_commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)
+            gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,tagName,assets > github-release.json
             mkdir release-assets
             gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
               --pattern "$wheel" --pattern "$source" --pattern SHA256SUMS --dir release-assets
-            for file in "$wheel" "$source" SHA256SUMS; do
-              cmp "ci-artifacts/$file" "release-assets/$file"
-            done
+            python3 -m benchmarks.release_assets --metadata github-release.json --approved ci-artifacts \
+              --download release-assets --tag "$RELEASE_TAG" --commit "$commit" \
+              --tag-commit "$tag_commit" --out release-asset-audit.json
           fi
           if [[ -n "$QUALIFICATION_RUN" ]]; then
             [[ "$QUALIFICATION_RUN" =~ ^[0-9]+$ ]]
@@ -95,6 +94,7 @@ jobs:
           path: |
             verified-build.json
             ci-artifacts/SHA256SUMS
+            release-asset-audit.json
             qualification/candidate-summary.json
           if-no-files-found: error
           retention-days: 30

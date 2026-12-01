@@ -68,7 +68,17 @@ Keep the inventory, scan time, advisory reports, and tool version together. Conf
 
 Prepare a draft GitHub prerelease targeting the exact `main` commit that passed the release CI run. Attach the tested wheel, source distribution, and `SHA256SUMS` from that run. Keep the source commit, release tag, and CI run ID together in the release record. [GitHub CLI draft release options](https://cli.github.com/manual/gh_release_create)
 
-Before publishing, download the draft's three assets with an authenticated checkout. Compare each file directly with the corresponding CI artifact, verify that the draft targets the qualified source commit, and run the packaged demo against the downloaded wheel in a clean environment. Once publication is approved, verify the public tag resolves to that commit and exercise the public download workflow. [Release approval and verification](../docs/PUBLIC_RELEASE.md#open-release-gates) · [Public download workflow](workflows/release-consumer.yml)
+Before publishing, use an authenticated checkout with push access to read the draft. The auditor checks the draft's target commit, each required asset's uploaded status, size and digest, and byte equality with the CI artifacts. Run the packaged demo against the downloaded wheel in a clean environment. Once publication is approved, verify the public tag resolves to that commit and exercise the public download workflow. [GitHub draft access](https://docs.github.com/en/rest/releases/releases#list-releases) · [Release approval and verification](../docs/PUBLIC_RELEASE.md#open-release-gates)
+
+```sh
+gh run download "$ci_run" --name "verify-anything-distributions-$commit" --dir ci-artifacts &&
+gh release view "$tag" --json tagName,isDraft,isPrerelease,targetCommitish,assets > github-release.json &&
+gh release download "$tag" --pattern 'verify_anything-*' --pattern SHA256SUMS --dir release-assets &&
+python -m benchmarks.release_assets --metadata github-release.json --approved ci-artifacts \
+  --download release-assets --tag "$tag" --commit "$commit" --draft --out release-asset-audit.json
+```
+
+If a tag already exists for the draft, resolve it to a commit and pass it as `--tag-commit`. The hosted published-release preflight uses the same auditor with a resolved tag commit and keeps its output with the release-check evidence. [Public download workflow](workflows/release-consumer.yml)
 
 When install instructions improve after publication, link the release notes to the README revision exercised against the published wheel. Verify the rendered links on the public release page and check the original tag and asset digests. [Alpha 8 release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8) · [Installation evidence](../docs/release-evidence/0.1.0a8-offline-after-exhaustion-d3b8f63.json)
 
