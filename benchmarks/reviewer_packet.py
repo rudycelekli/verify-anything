@@ -7,6 +7,7 @@ import sys
 from verify_anything import VerifyAnythingError
 from verify_anything.common import digest, read_json, sha256
 
+from .reviewer import PANEL_GATES
 from .reviewer_manifest import load_frozen, private_path, private_root, read_bytes, require, write_document
 
 
@@ -47,6 +48,21 @@ def _status(role, report, case_count):
         require(digest(report.get("receipt_index_sha256")) and type(report.get("gates")) is dict,
                 "candidate report lacks a receipt index or gate results")
         result = report.get("thresholds_met")
+        gates = report["gates"]
+        require(gates and all(type(gate) is dict and gate.get("status") in ("PASS", "FAIL", "NOT_EVALUABLE")
+                              for gate in gates.values()), "candidate report contains invalid gate results")
+        states = {gate["status"] for gate in gates.values()}
+        require(result is (states == {"PASS"}), "candidate threshold summary disagrees with its gates")
+        if "FAIL" in states:
+            return "FAIL"
+        required = {name for specifications in PANEL_GATES.values() for name, _, _ in specifications}
+        if "NOT_EVALUABLE" in states:
+            return "NOT_EVALUABLE"
+        if report["classification"] == "reviewer-held":
+            pins = report.get("preregistered_panel_sha256", {})
+            if not (required <= gates.keys() and type(pins) is dict and pins.keys() == PANEL_GATES.keys()
+                    and all(digest(pin) for pin in pins.values())):
+                return "NOT_EVALUABLE"
     require(type(result) is bool, f"{role} report lacks its assessment result")
     return "PASS" if result else "FAIL"
 

@@ -251,13 +251,23 @@ class ReviewerKitTests(unittest.TestCase):
                 make_case(root, "survived", "REJECTED", b"required marker", proof=False) | {"group": "paired"},
                 make_case(root, "unpaired", "ACCEPTED", b"other required marker"),
             ])
-            manifest_sha, index_sha = run_example(root)
+            manifest_sha = freeze(root, "draft.json", "manifest.json")
             plan = {"schema_version": 1, "manifest_sha256": manifest_sha, "adjudicator": "test-reviewer",
                     "pairs": [{"mutant": name, "control": "control", "operator": "changed-output"}
                               for name in ("killed", "survived")]}
             path = "mutations.json"
             plan_sha = write_document(root / path, plan)
+            index_sha = run_cases(root, "manifest.json", manifest_sha, "evidence", "receipts.json",
+                                  mutation_plan=path, mutation_plan_sha=plan_sha)
+            index = read_json((root / "receipts.json").read_bytes())
+            self.assertEqual(index["panel_sha256"], {"mutation": plan_sha})
             options = ("manifest.json", manifest_sha, "evidence", "receipts.json", index_sha)
+            substituted = write_document(root / "substituted.json", plan | {"pairs": plan["pairs"][:1]})
+            with self.assertRaisesRegex(VerifyAnythingError, "recorded before execution"):
+                score(root, *options, "substituted-report.json", mutation_plan="substituted.json",
+                      mutation_plan_sha=substituted)
+            with self.assertRaisesRegex(VerifyAnythingError, "recorded before execution"):
+                score(root, *options, "omitted-panel.json")
             wrong = write_document(root / "wrong.json", plan | {
                 "pairs": [plan["pairs"][0] | {"control": "unpaired"}],
             })
@@ -273,6 +283,28 @@ class ReviewerKitTests(unittest.TestCase):
             self.assertEqual(report["gates"]["minimum_mutant_detection"]["value"], 0.5)
             self.assertEqual(report["gates"]["zero_critical_mutant_survivors"]["status"], "FAIL")
             self.assertEqual(report["gates"]["all_mutation_controls_accepted"]["status"], "PASS")
+
+    def test_protected_reports_cannot_pass_with_both_panels_missing(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            cases = stage_example(root)
+            draft = read_json((root / "draft.json").read_bytes())
+            write_document(root / "held.json", draft | {
+                "classification": "reviewer-held", "wheel": {"path": "example.whl", "sha256": "a" * 64},
+                "cases": cases,
+            })
+            with patch("benchmarks.reviewer_manifest.verify_installed_wheel"):
+                frozen = freeze(root, "held.json", "manifest.json")
+                index = run_cases(root, "manifest.json", frozen, "evidence", "receipts.json")
+                result = score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "report.json")
+                report = read_json((root / "report.json").read_bytes())
+                self.assertFalse(result["thresholds_met"])
+                self.assertEqual(report["gates"]["minimum_mutant_detection"]["status"], "NOT_EVALUABLE")
+                self.assertEqual(report["gates"]["minimum_demonstrated_alternatives"]["status"], "NOT_EVALUABLE")
+                assemble(root, manifest_path="manifest.json", manifest_sha=frozen, output="packet.json",
+                         reports=[("candidate", "report.json", result["report_sha256"])])
+                packet = read_json((root / "packet.json").read_bytes())
+                self.assertEqual(packet["reports"]["candidate"]["status"], "NOT_EVALUABLE")
 
     def test_repeatability_keeps_stable_wrong_verdict_separate_from_label_agreement(self):
         with TemporaryDirectory() as temporary:

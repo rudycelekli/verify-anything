@@ -18,6 +18,30 @@ from .run import canonical, complete_receipt, summary
 
 METHOD = "reviewer_replayed_verifier"
 BOOTSTRAP_REPLICATES = 1_000
+PANEL_GATES = {
+    "mutation": (
+        ("minimum_mutant_detection", ">=", 0.85),
+        ("zero_critical_mutant_survivors", "<=", 0),
+        ("all_mutation_controls_accepted", "<=", 0),
+    ),
+    "equivalence": (
+        ("minimum_demonstrated_alternatives", ">=", 30),
+        ("minimum_equivalence_families", ">=", len(FAMILIES)),
+    ),
+}
+
+
+def _load_panels(root, manifest, manifest_sha, mutation, equivalence):
+    panels, pins = {}, {}
+    for name, loader, (path, pin) in (
+        ("mutation", load_mutations, mutation),
+        ("equivalence", load_equivalence, equivalence),
+    ):
+        require((path is None) == (pin is None), f"a {name} plan and its SHA-256 are both required")
+        if path is not None:
+            panels[name] = loader(root, path, pin, manifest, manifest_sha)
+            pins[name] = pin
+    return panels, pins
 
 
 def _assert_receipt_binding(result: dict, case: dict) -> None:
@@ -51,9 +75,12 @@ def _record_case(store, case, contract, paths):
 
 
 def run_cases(
-    root: Path, manifest_path: str, manifest_sha: str, evidence_path: str, index_path: str,
+    root: Path, manifest_path: str, manifest_sha: str, evidence_path: str, index_path: str, *,
+    mutation_plan=None, mutation_plan_sha=None, equivalence_plan=None, equivalence_plan_sha=None,
 ) -> str:
     manifest = load_frozen(root, manifest_path, manifest_sha)
+    _, pins = _load_panels(root, manifest, manifest_sha, (mutation_plan, mutation_plan_sha),
+                           (equivalence_plan, equivalence_plan_sha))
     destination = private_path(root, index_path)
     store_path = private_path(root, evidence_path)
     require(not destination.exists(), "receipt index must use a new file")
@@ -68,20 +95,28 @@ def run_cases(
     }
     if "wheel" in manifest:
         index["wheel_sha256"] = manifest["wheel"]["sha256"]
+    if pins:
+        index["panel_sha256"] = pins
     return write_document(destination, index)
 
 
-def _load_index(root: Path, path: str, expected_sha: str, manifest_sha: str, manifest: dict) -> dict:
+def _load_index(root: Path, path: str, expected_sha: str, manifest_sha: str, manifest: dict, *, panel_pins=None) -> dict:
     require(bool(digest(expected_sha)), "expected receipt-index SHA-256 must be provided")
     raw = read_bytes(private_path(root, path))
     require(sha256(raw) == expected_sha, "receipt index digest mismatch")
     index = read_json(raw)
     require(canonical(index) == raw, "receipt index uses an unexpected encoding")
-    fields(index, ("schema_version", "manifest_sha256", "cases"), ("wheel_sha256",) if "wheel" in manifest else ())
+    optional = ("panel_sha256",) + (("wheel_sha256",) if "wheel" in manifest else ())
+    fields(index, ("schema_version", "manifest_sha256", "cases"), optional)
     require(type(index["schema_version"]) is int and index["schema_version"] == SCHEMA, "bad receipt schema")
     require(index["manifest_sha256"] == manifest_sha, "receipt index refers to a different manifest")
     require(index.get("wheel_sha256") == manifest.get("wheel", {}).get("sha256"),
             "receipt index wheel identity differs from frozen manifest")
+    recorded = index.get("panel_sha256", {})
+    fields(recorded, (), tuple(PANEL_GATES))
+    require(all(digest(pin) for pin in recorded.values()), "invalid evaluation panel pin")
+    if panel_pins is not None and (recorded or manifest["classification"] == "reviewer-held"):
+        require(panel_pins == recorded, "evaluation panels differ from those recorded before execution")
     require(type(index["cases"]) is list, "receipt index cases must be a list")
     result: dict[str, str] = {}
     used_evidence: set[str] = set()
@@ -204,18 +239,9 @@ def score(
     equivalence_plan=None, equivalence_plan_sha=None,
 ) -> dict:
     manifest = load_frozen(root, manifest_path, manifest_sha)
-    require((mutation_plan is None) == (mutation_plan_sha is None), "a mutation plan and its SHA-256 are both required")
-    plan = (
-        load_mutations(root, mutation_plan, mutation_plan_sha, manifest, manifest_sha)
-        if mutation_plan is not None else None
-    )
-    require((equivalence_plan is None) == (equivalence_plan_sha is None),
-            "an equivalence plan and its SHA-256 are both required")
-    pairs = (
-        load_equivalence(root, equivalence_plan, equivalence_plan_sha, manifest, manifest_sha)
-        if equivalence_plan is not None else None
-    )
-    index = _load_index(root, index_path, index_sha, manifest_sha, manifest)
+    panels, pins = _load_panels(root, manifest, manifest_sha, (mutation_plan, mutation_plan_sha),
+                                (equivalence_plan, equivalence_plan_sha))
+    index = _load_index(root, index_path, index_sha, manifest_sha, manifest, panel_pins=pins)
     output = private_path(root, report_path)
     require(not output.exists(), "review report must use a new file")
     store = EvidenceStore(private_path(root, evidence_path))
@@ -232,7 +258,13 @@ def score(
     gates["minimum_accepted_receipt_completeness"] = _gate(
         complete / len(accepted) if accepted else None, ">=", 1.0, observations=len(accepted),
     )
-    mutations = evaluate_mutations(plan, mutation_plan_sha, rows, METHOD) if plan else None
+    if manifest["classification"] == "reviewer-held":
+        for panel, specifications in PANEL_GATES.items():
+            if panel not in panels:
+                for name, comparison, threshold in specifications:
+                    gates[name] = _gate(None, comparison, threshold, observations=0,
+                                        detail=f"No {panel} panel was recorded before execution")
+    mutations = evaluate_mutations(panels["mutation"], mutation_plan_sha, rows, METHOD) if "mutation" in panels else None
     if mutations:
         total = mutations["total"]
         critical_total = mutations["critical_total"]
@@ -243,7 +275,10 @@ def score(
         gates["all_mutation_controls_accepted"] = _gate(
             len(mutations["control_failures"]), "<=", 0, observations=mutations["control_count"],
         )
-    equivalence = evaluate_equivalence(pairs, equivalence_plan_sha, rows, METHOD) if pairs else None
+    equivalence = (
+        evaluate_equivalence(panels["equivalence"], equivalence_plan_sha, rows, METHOD)
+        if "equivalence" in panels else None
+    )
     if equivalence:
         gates["minimum_demonstrated_alternatives"] = _gate(
             equivalence["demonstrated"], ">=", 30, observations=equivalence["total"],
@@ -279,6 +314,8 @@ def score(
         ],
         "observations": rows,
     }
+    if manifest["classification"] == "reviewer-held":
+        report["preregistered_panel_sha256"] = pins
     if "wheel" in manifest:
         report["wheel_sha256"] = manifest["wheel"]["sha256"]
     if mutations:
@@ -304,13 +341,13 @@ def main() -> int:
         command.add_argument("--manifest-sha256", required=True)
         command.add_argument("--evidence", required=True)
         command.add_argument("--index", required=True)
+        command.add_argument("--mutation-plan")
+        command.add_argument("--mutation-plan-sha256")
+        command.add_argument("--equivalence-plan")
+        command.add_argument("--equivalence-plan-sha256")
         if action == "score":
             command.add_argument("--index-sha256", required=True)
             command.add_argument("--out", required=True)
-            command.add_argument("--mutation-plan")
-            command.add_argument("--mutation-plan-sha256")
-            command.add_argument("--equivalence-plan")
-            command.add_argument("--equivalence-plan-sha256")
     args = parser.parse_args()
     try:
         root = private_root(args.root)
@@ -318,12 +355,12 @@ def main() -> int:
             print(f"manifest_sha256={freeze(root, args.draft, args.out)}")
             return 0
         common = (root, args.manifest, args.manifest_sha256, args.evidence, args.index)
+        panel_options = dict(mutation_plan=args.mutation_plan, mutation_plan_sha=args.mutation_plan_sha256,
+                             equivalence_plan=args.equivalence_plan, equivalence_plan_sha=args.equivalence_plan_sha256)
         if args.action == "run":
-            print(f"receipt_index_sha256={run_cases(*common)}")
+            print(f"receipt_index_sha256={run_cases(*common, **panel_options)}")
             return 0
-        outcome = score(*common, args.index_sha256, args.out, mutation_plan=args.mutation_plan,
-                        mutation_plan_sha=args.mutation_plan_sha256, equivalence_plan=args.equivalence_plan,
-                        equivalence_plan_sha=args.equivalence_plan_sha256)
+        outcome = score(*common, args.index_sha256, args.out, **panel_options)
         sys.stdout.write(canonical(outcome).decode())
         return 0 if outcome["thresholds_met"] else 1
     except (OSError, ValueError) as exc:
