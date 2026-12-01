@@ -1,0 +1,58 @@
+{
+  "anonymous_downloads_matched_ci": true,
+  "assets": {
+    "SHA256SUMS": {
+      "sha256": "cddc8516a2ec47fe7e4810447946d08eccb218dd97ec34edf52dacb18716371f",
+      "size_bytes": 204
+    },
+    "verify_anything-0.1.0a9-py3-none-any.whl": {
+      "sha256": "dc1d0907f1d67ac78358ac676737e16568448ac7e266d14defb1b13cd397d961",
+      "size_bytes": 56207
+    },
+    "verify_anything-0.1.0a9.tar.gz": {
+      "sha256": "463b467722adee0928d099394ec8e8fd9ba19a296b615a54ba361fa11d43d9aa",
+      "size_bytes": 750482
+    }
+  },
+  "hosted_public_consumer": {
+    "first_attempt_passed": 16,
+    "jobs_passed": 19,
+    "platforms": {
+      "macos-15": {
+        "artifact_id": 15543286984,
+        "clean_installs_and_automatic_replays": 5,
+        "report_sha256": "341361b585817c862af5351935bad1f3b5eede60845da6a20b4c7a80070e15c6"
+      },
+      "ubuntu-24.04": {
+        "artifact_id": 15543580011,
+        "clean_installs_and_automatic_replays": 5,
+        "report_sha256": "dd630462b553079d6f21228a488f2320eadcfec38b50aae4ef28d765846b4f68"
+      }
+    },
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46751475352",
+    "summary_sha256": "c45136841fa8b923dc580ebbd2a5726d773599923cefc838e7b45c9e18dca8ac"
+  },
+  "independent_onboarding_measured": false,
+  "local_public_consumer": {
+    "direct_install_report_sha256": "9740628b934a7621953bf1d15ff88e1841e2ac77c30a453e243a347c7cc6f33e",
+    "release_notes_demo_report_sha256": "7dd2045f441731e075f9c082456d59865467ac4b69261e48a33f7b5542ee158f",
+    "release_notes_sha256": "51538fb92689452c26b84f9bdd5f1666f8454378d1cb13b898ccf8d1d1737205",
+    "unsupported_python_rejected_before_env_creation": true
+  },
+  "protected_evaluation_performed": false,
+  "publication_preflight": {
+    "asset_report_sha256": "49a8d21c3cba1992f40e51c6b60bed21ee0a381a76443598409d9da3ad179700",
+    "jobs": {
+      "Verify the public PyPI install": "skipped",
+      "prepare": "success",
+      "publish": "skipped"
+    },
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46751480861"
+  },
+  "published_at": "2026-12-01T21:40:28Z",
+  "release": "https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a9",
+  "schema_version": 1,
+  "source_ci_run": 46745155347,
+  "source_revision": "6af980d093f10ba8388b011d1854e322f90d7f07",
+  "tag": "v0.1.0a9"
+}
