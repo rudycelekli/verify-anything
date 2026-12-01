@@ -363,7 +363,7 @@ python -m benchmarks.reviewer_decision --root "$review_root" --manifest manifest
   --review review.json --review-sha256 "$review_sha" --out decision-record.json
 ```
 
-The command reloads the pinned reports and plans and rebuilds the packet summary. Acceptance requires a complete reviewer-held packet using `mvp` or `research-v1`, no unresolved reports, and all five checks affirmed. A recorded acceptance returns 0, a recorded rejection or deferral returns 1, and invalid input returns 2. This record binds the declared decision to the evaluated wheel and reports. Reviewer identity, independence and release authorization still require separate verification.
+The command reloads the pinned reports and plans and rebuilds the packet summary. Acceptance requires a complete reviewer-held packet using `mvp` or `research-v1`, no unresolved reports, and all five checks affirmed. It checks that blind label reviewers, the reproduction operator, and panel adjudicators each use identifiers distinct from the declared producer and implementation owner. The check ignores case. A recorded acceptance returns 0, a recorded rejection or deferral returns 1, and invalid input returns 2. This record binds the declared decision to the evaluated wheel and reports. Verify the identity and independence of the people behind those identifiers and obtain release authorization separately.
 
 ## Synthetic validation
 

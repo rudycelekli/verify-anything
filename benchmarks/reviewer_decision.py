@@ -9,7 +9,7 @@ from verify_anything.common import digest, fields, read_json, sha256, token
 from .reviewer_manifest import (
     CUSTOM_PROFILE, now, parse_utc, private_path, private_root, read_bytes, require, write_document,
 )
-from .reviewer_packet import LABEL_REPORT, replay_packet
+from .reviewer_packet import LABEL_REPORT, REPRODUCTION_REPORT, replay_packet
 
 
 CHECKS = (
@@ -24,6 +24,23 @@ def _read_pinned(root, path, pin, description):
     document = read_json(payload)
     require(type(document) is dict, f"{description} must be an object")
     return document
+
+
+def _check_protected_roles(root, entries, score, excluded):
+    if LABEL_REPORT in entries:
+        entry = entries[LABEL_REPORT]
+        labels = _read_pinned(root, entry["path"], entry["sha256"], "label report")
+        labelers = {labeler.casefold() for labeler in labels["reviewer_ledger_sha256"]}
+        require(labelers.isdisjoint(excluded), "label reviewer conflicts with the declared producer or implementation owner")
+    if REPRODUCTION_REPORT in entries:
+        entry = entries[REPRODUCTION_REPORT]
+        reproduction = _read_pinned(root, entry["path"], entry["sha256"], "reproduction report")
+        require(reproduction["reproduction"]["operator"].casefold() not in excluded,
+                "reproduction operator conflicts with the declared producer or implementation owner")
+    for key, role in (("mutations", "mutation"), ("equivalence", "equivalence")):
+        if key in score:
+            require(score[key]["adjudicator"].casefold() not in excluded,
+                    f"{role} adjudicator conflicts with the declared producer or implementation owner")
 
 
 def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path, review_sha):
@@ -48,6 +65,7 @@ def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path
     entries = rebuilt["reports"]
 
     earliest = parse_utc(manifest["frozen_at"])
+    score = {}
     if "candidate" in entries:
         candidate = entries["candidate"]
         score = _read_pinned(root, candidate["path"], candidate["sha256"], "candidate report")
@@ -58,12 +76,8 @@ def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path
     accepted = decision == "ACCEPT"
     if accepted:
         require("reviewer_kit_sha256" in manifest, "protected acceptance requires a frozen reviewer kit SHA-256")
-        if rebuilt["classification"] == "reviewer-held" and LABEL_REPORT in entries:
-            label_entry = entries[LABEL_REPORT]
-            labels = _read_pinned(root, label_entry["path"], label_entry["sha256"], "label report")
-            labelers = {labeler.casefold() for labeler in labels["reviewer_ledger_sha256"]}
-            require(labelers.isdisjoint((producer.casefold(), owner.casefold())),
-                    "label reviewer conflicts with the declared producer or implementation owner")
+        if rebuilt["classification"] == "reviewer-held":
+            _check_protected_roles(root, entries, score, {producer.casefold(), owner.casefold()})
         require(
             rebuilt["classification"] == "reviewer-held" and rebuilt["acceptance_profile"] != CUSTOM_PROFILE
             and rebuilt["review_packet_complete"] and not rebuilt["unresolved_reports"] and all(checks.values()),

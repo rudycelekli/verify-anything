@@ -17,7 +17,7 @@ from benchmarks.operator_packet import run_method, seal_report, stage_packet, ve
 from benchmarks.protected_comparison import BASELINES, compare, prepare_plan
 from benchmarks.reviewer import run_cases, score
 from benchmarks.reviewer_cost import cost_statistics, score_cost
-from benchmarks.reviewer_decision import CHECKS as REVIEW_CHECKS, record as record_review
+from benchmarks.reviewer_decision import CHECKS as REVIEW_CHECKS, _check_protected_roles, record as record_review
 from benchmarks.reviewer_handoff_cases import handoff_panels
 from benchmarks.reviewer_labels import audit as audit_labels
 from benchmarks.reviewer_labels import build_audit as build_label_audit
@@ -105,6 +105,16 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_protected_role_check_rejects_declared_panel_adjudicator_conflicts(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            excluded = {"producer", "owner"}
+            score = {"mutations": {"adjudicator": "outside"}, "equivalence": {"adjudicator": "outside"}}
+            _check_protected_roles(root, {}, score, excluded)
+            for key, role, conflict in (("mutations", "mutation", "PRODUCER"), ("equivalence", "equivalence", "OWNER")):
+                with self.subTest(role=role), self.assertRaisesRegex(VerifyAnythingError, f"{role} adjudicator conflicts"):
+                    _check_protected_roles(root, {}, score | {key: {"adjudicator": conflict}}, excluded)
+
     def test_preflight_surfaces_unattainable_upper_bound_before_execution(self):
         from benchmarks.reviewer_preflight import build_preflight
 
@@ -669,6 +679,14 @@ class ReviewerKitTests(unittest.TestCase):
                         with self.assertRaisesRegex(VerifyAnythingError, "label reviewer conflicts"):
                             record_review(root, **arguments, review_path=f"accept-{field}.json",
                                           review_sha=conflict_accept, output="bad-review.json")
+                for role in ("producer", "implementation_owner"):
+                    with self.subTest(reproduction_conflict=role):
+                        pin = write_document(root / f"accept-reproduction-{role}.json",
+                                             decision | {"decision": "ACCEPT", role: "SECONDARY"})
+                        with self.assertRaisesRegex(VerifyAnythingError, "reproduction operator conflicts"):
+                            record_review(root, **arguments, review_path=f"accept-reproduction-{role}.json",
+                                          review_sha=pin, output="bad-review.json")
+                        self.assertFalse((root / "bad-review.json").exists())
                 conflict_defer = write_document(root / "defer-conflict.json", decision | {"producer": "ONE"})
                 _, accepted = record_review(root, **arguments, review_path="defer-conflict.json",
                                             review_sha=conflict_defer, output="deferred-conflict.json")
