@@ -8,7 +8,9 @@ from verify_anything import VerifyAnythingError
 from verify_anything.common import digest, read_json, sha256
 
 from .reviewer import PANEL_GATES
-from .reviewer_manifest import load_frozen, private_path, private_root, read_bytes, require, write_document
+from .reviewer_manifest import (
+    ACCEPTANCE_PROFILES, CUSTOM_PROFILE, load_frozen, private_path, private_root, read_bytes, require, write_document,
+)
 
 
 REPORTS = ("lineage", "candidate", "comparison", "repeatability", "cost")
@@ -24,12 +26,15 @@ def _load_report(root, path, pin, manifest, manifest_sha, role):
             and report.get("wheel_sha256") == manifest.get("wheel", {}).get("sha256")
             and report.get("classification") == manifest["classification"],
             f"{role} report refers to different frozen evidence")
+    if role == "candidate":
+        require(report.get("acceptance_profile", CUSTOM_PROFILE) == manifest.get("acceptance_profile", CUSTOM_PROFILE),
+                "candidate report refers to a different acceptance profile")
     return report
 
 
-def _status(role, report, case_count):
+def _status(role, report, manifest):
     if role in ("candidate", "comparison"):
-        require(type(report.get("case_count")) is int and report["case_count"] == case_count,
+        require(type(report.get("case_count")) is int and report["case_count"] == len(manifest["cases"]),
                 f"{role} report case count differs from the frozen suite")
     if role == "comparison":
         require(digest(report.get("reviewer_report_sha256")) and type(report.get("paired")) is dict,
@@ -51,6 +56,11 @@ def _status(role, report, case_count):
         gates = report["gates"]
         require(gates and all(type(gate) is dict and gate.get("status") in ("PASS", "FAIL", "NOT_EVALUABLE")
                               for gate in gates.values()), "candidate report contains invalid gate results")
+        profile = manifest.get("acceptance_profile", CUSTOM_PROFILE)
+        for name, (comparison, _) in ACCEPTANCE_PROFILES[profile].items():
+            gate = gates.get(name, {})
+            require(gate.get("threshold") == manifest["thresholds"][name] and gate.get("comparison") == comparison,
+                    f"candidate gate {name} differs from the frozen thresholds")
         states = {gate["status"] for gate in gates.values()}
         require(result is (states == {"PASS"}), "candidate threshold summary disagrees with its gates")
         if "FAIL" in states:
@@ -60,7 +70,8 @@ def _status(role, report, case_count):
             return "NOT_EVALUABLE"
         if report["classification"] == "reviewer-held":
             pins = report.get("preregistered_panel_sha256", {})
-            if not (required <= gates.keys() and type(pins) is dict and pins.keys() == PANEL_GATES.keys()
+            if not (report.get("acceptance_profile", CUSTOM_PROFILE) != CUSTOM_PROFILE
+                    and required <= gates.keys() and type(pins) is dict and pins.keys() == PANEL_GATES.keys()
                     and all(digest(pin) for pin in pins.values())):
                 return "NOT_EVALUABLE"
     require(type(result) is bool, f"{role} report lacks its assessment result")
@@ -73,7 +84,7 @@ def assemble(root, *, manifest_path, manifest_sha, reports, output):
     for role, path, pin in reports:
         require(role in REPORTS and role not in loaded, "unknown or repeated evaluation report role")
         report = _load_report(root, path, pin, manifest, manifest_sha, role)
-        entries[role] = {"path": path, "sha256": pin, "status": _status(role, report, len(manifest["cases"]))}
+        entries[role] = {"path": path, "sha256": pin, "status": _status(role, report, manifest)}
         loaded[role] = report
     if "candidate" in loaded:
         if "cost" in loaded:
@@ -85,6 +96,7 @@ def assemble(root, *, manifest_path, manifest_sha, reports, output):
     missing = [role for role in REPORTS if role not in entries]
     document = {
         "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
+        "acceptance_profile": manifest.get("acceptance_profile", CUSTOM_PROFILE),
         "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "reports": entries, "missing_reports": missing,
         "review_packet_complete": not missing, "release_qualified": False,
     }

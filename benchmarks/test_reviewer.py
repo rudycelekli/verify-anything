@@ -95,6 +95,47 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_named_profiles_reject_looser_thresholds_and_survive_replay(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            draft = read_json((root / "draft.json").read_bytes())
+            weak = draft | {"acceptance_profile": "mvp",
+                            "thresholds": thresholds() | {"minimum_conclusive_coverage": 0.84}}
+            write_document(root / "weak.json", weak)
+            with self.assertRaisesRegex(VerifyAnythingError, "mvp requires minimum_conclusive_coverage"):
+                freeze(root, "weak.json", "invalid.json")
+            research = thresholds(upper=0.02) | {
+                "maximum_false_acceptance": 0.01, "minimum_known_invalid": 300, "minimum_known_valid": 300,
+            }
+            for name, setting in (("minimum_known_invalid", 299), ("maximum_false_acceptance_upper95", None)):
+                with self.subTest(gate=name):
+                    path = f"{name}.json"
+                    write_document(root / path, draft | {"acceptance_profile": "research-v1",
+                                                        "thresholds": research | {name: setting}})
+                    with self.assertRaisesRegex(VerifyAnythingError, f"research-v1 requires {name}"):
+                        freeze(root, path, "invalid.json")
+            write_document(root / "research.json", draft | {"acceptance_profile": "research-v1", "thresholds": research})
+            frozen = freeze(root, "research.json", "manifest.json")
+            index = run_cases(root, "manifest.json", frozen, "evidence", "receipts.json")
+            result = score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "report.json")
+            self.assertFalse(result["thresholds_met"])
+            report = read_json((root / "report.json").read_bytes())
+            self.assertEqual(report["acceptance_profile"], "research-v1")
+            self.assertEqual(report["gates"]["minimum_known_invalid"]["status"], "FAIL")
+            self.assertEqual(report["gates"]["maximum_false_acceptance_upper95"]["status"], "NOT_EVALUABLE")
+            options = dict(manifest_path="manifest.json", manifest_sha=frozen)
+            assemble(root, **options, output="packet.json", reports=[("candidate", "report.json", result["report_sha256"])])
+            packet = read_json((root / "packet.json").read_bytes())
+            self.assertEqual(packet["acceptance_profile"], "research-v1")
+            relabeled = write_document(root / "relabeled.json", report | {"acceptance_profile": "mvp"})
+            with self.assertRaisesRegex(VerifyAnythingError, "different acceptance profile"):
+                assemble(root, **options, output="invalid.json", reports=[("candidate", "relabeled.json", relabeled)])
+            report["gates"]["maximum_false_acceptance"]["threshold"] = 0.7
+            drifted = write_document(root / "drifted.json", report)
+            with self.assertRaisesRegex(VerifyAnythingError, "differs from the frozen thresholds"):
+                assemble(root, **options, output="invalid.json", reports=[("candidate", "drifted.json", drifted)])
+
     def test_review_packet_reports_missing_sections_and_rejects_mixed_receipt_indexes(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)

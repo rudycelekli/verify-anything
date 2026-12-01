@@ -38,6 +38,24 @@ COUNT_GATES = (
     "minimum_known_invalid", "minimum_known_valid", "minimum_unverifiable", "minimum_critical_invalid",
 )
 UPPER_GATE = "maximum_false_acceptance_upper95"
+CUSTOM_PROFILE = "custom"
+MVP_LIMITS = {
+    "maximum_false_acceptance": ("<=", 0.02),
+    "maximum_false_rejection": ("<=", 0.10),
+    "minimum_conclusive_coverage": (">=", 0.85),
+    "minimum_valid_acceptance_recall": (">=", 0.85),
+    "minimum_unverifiable_abstention": (">=", 0.95),
+}
+ACCEPTANCE_PROFILES = {
+    "mvp": MVP_LIMITS,
+    "research-v1": MVP_LIMITS | {
+        "maximum_false_acceptance": ("<=", 0.01),
+        UPPER_GATE: ("<=", 0.02),
+        "minimum_known_invalid": (">=", 300),
+        "minimum_known_valid": (">=", 300),
+    },
+    CUSTOM_PROFILE: {},
+}
 MANIFEST_FIELDS = (
     "schema_version", *IDENTIFIERS, "classification", "independence", "thresholds", "cases",
 )
@@ -117,7 +135,7 @@ def write_document(path: Path, document: dict) -> str:
     return sha256(data)
 
 
-def _thresholds(value) -> None:
+def _thresholds(value, profile) -> None:
     fields(value, (*RATE_GATES, *COUNT_GATES, UPPER_GATE))
     for name in (*RATE_GATES, UPPER_GATE):
         threshold = value[name]
@@ -126,6 +144,10 @@ def _thresholds(value) -> None:
         require(type(threshold) in (int, float) and 0 <= threshold <= 1, f"invalid threshold {name}")
     for name in COUNT_GATES:
         require(type(value[name]) is int and value[name] > 0, f"invalid threshold {name}")
+    for name, (comparison, limit) in ACCEPTANCE_PROFILES[profile].items():
+        configured = value[name]
+        require(configured is not None and (configured <= limit if comparison == "<=" else configured >= limit),
+                f"{profile} requires {name} {comparison} {limit}")
 
 
 def verify_installed_wheel(root: Path, pin: dict) -> None:
@@ -187,7 +209,8 @@ def _path_name(case: dict, reference: str, *, frozen: bool) -> str:
 
 
 def _validate(raw: dict, *, frozen: bool) -> None:
-    fields(raw, (*MANIFEST_FIELDS, "engine_version", "frozen_at") if frozen else MANIFEST_FIELDS, ("wheel",))
+    fields(raw, (*MANIFEST_FIELDS, "engine_version", "frozen_at") if frozen else MANIFEST_FIELDS,
+           ("wheel", "acceptance_profile"))
     require(type(raw["schema_version"]) is int and raw["schema_version"] == SCHEMA, "unsupported review schema")
     require(all(token(raw[name]) for name in IDENTIFIERS), "invalid suite or reviewer identity")
     require(raw["classification"] in CLASSES, "invalid review classification")
@@ -198,7 +221,9 @@ def _validate(raw: dict, *, frozen: bool) -> None:
         fields(pin, ("path", "sha256"))
         require(relative_path(pin["path"]).endswith(".whl") and digest(pin["sha256"]), "invalid review wheel pin")
     require(raw["independence"] in ("clustered", "independent-cases"), "invalid independence declaration")
-    _thresholds(raw["thresholds"])
+    profile = raw.get("acceptance_profile", CUSTOM_PROFILE)
+    require(type(profile) is str and profile in ACCEPTANCE_PROFILES, "unsupported acceptance profile")
+    _thresholds(raw["thresholds"], profile)
     if frozen:
         require(raw["engine_version"] == __version__, "review manifest engine version differs from runtime")
         timestamp = raw["frozen_at"]

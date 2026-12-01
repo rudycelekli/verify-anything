@@ -10,7 +10,7 @@ from verify_anything.common import digest, fields, read_json, sha256, token
 
 from .reviewer_equivalence import evaluate_equivalence, load_equivalence
 from .reviewer_manifest import (
-    FAMILIES, SCHEMA, UPPER_GATE, bind_case, exclude_development, freeze, load_frozen, now,
+    CUSTOM_PROFILE, FAMILIES, SCHEMA, UPPER_GATE, bind_case, exclude_development, freeze, load_frozen, now,
     private_path, private_root, read_bytes, require, rules_sha256, write_document,
 )
 from .reviewer_mutations import evaluate_mutations, load_mutations
@@ -290,6 +290,7 @@ def score(
         "schema_version": SCHEMA, "manifest_sha256": manifest_sha, "receipt_index_sha256": index_sha,
         "suite_id": manifest["suite_id"], "suite_version": manifest["suite_version"],
         "classification": manifest["classification"], "reviewer": manifest["reviewer"],
+        "acceptance_profile": manifest.get("acceptance_profile", CUSTOM_PROFILE),
         "engine_version": manifest["engine_version"], "frozen_at": manifest["frozen_at"], "scored_at": now(),
         "evidence_environments": environments, "case_count": len(rows),
         "aggregate": matrix, "gates": gates,
