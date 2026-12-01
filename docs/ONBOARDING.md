@@ -163,6 +163,13 @@ Log the new hash separately before the sessions begin. Preserve every prior plan
 
 The enrollment command publishes the current plan path and hash in `.enrollment-<initial-plan-sha256>/head.json`. For a study created before this record existed, start the first update from the latest separately logged plan. If another observer updates first, reuse your additions with the new path and hash. After an interruption, rerun with the same parent, additions file and output path to recover a complete plan the prior command wrote. Use a new output path if the old file differs or is incomplete. The command preserves the original plan files.
 
+Before a session, verify the plan from the separate observer log and check remaining slots. This read-only command verifies the installed wheel, frozen protocol, and any rolling enrollment history. It emits platform and architecture counts without participant IDs. Exit 1 means the inspected plan differs from the locally published head. Confirm the reported head against the separate observer log before using it. Exit 2 indicates invalid evidence. An empty roster or a new plan without a published head can still pass inspection.
+
+```sh
+python -m benchmarks.onboarding_study --root "$study_root" \
+  --inspect-plan --plan plan.json --plan-sha "$plan_sha"
+```
+
 ### Record the review decision
 
 Have a reviewer inspect the private enrollment and consent records, the frozen plan, observer log, and original evidence. The reviewer writes a private `review.json` with `schema_version: 1`, the exact `report_sha256`, distinct pseudonymous `reviewer` and `observer` identifiers, a UTC `decided_at` timestamp, and a `decision` of `ACCEPT`, `REJECT`, or `DEFER`. The `checks` object records four explicit booleans named `first_use_and_consent`, `preregistration_and_custody`, `timing_and_assistance`, and `reviewer_independent`. Keep the reasoning and identities in the authorized private study record. Log the review hash separately.

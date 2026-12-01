@@ -15,7 +15,7 @@ from verify_anything.demo import run_demo
 
 from benchmarks.onboarding_intake import intake
 from benchmarks.onboarding_review import CHECKS, record
-from benchmarks.onboarding_study import capture_observations, extend_plan, freeze_plan, score
+from benchmarks.onboarding_study import capture_observations, extend_plan, freeze_plan, inspect_plan, score
 from benchmarks.release_studies import write_status
 from benchmarks.reviewer_manifest import write_document
 
@@ -235,6 +235,10 @@ class OnboardingStudyTests(unittest.TestCase):
             initial = freeze_plan(self.root, draft="draft.json", protocol="protocol.md", out="plan-0.json")
             options = dict(plan="plan-0.json", plan_sha=initial, additions="first.json", out="plan-1.json")
             state = self.root / f".enrollment-{initial}"
+            empty = inspect_plan(self.root, plan="plan-0.json", plan_sha=initial)
+            self.assertIsNone(empty["published_head"])
+            self.assertEqual(empty["enrollment"][self.platform]["remaining"], 30)
+            self.assertFalse(state.exists())
             with self.assertRaisesRegex(VerifyAnythingError, "outside enrollment state directories"):
                 extend_plan(self.root, **(options | {"out": f"{state.name}/head.json"}))
             self.assertFalse(state.exists())
@@ -251,6 +255,14 @@ class OnboardingStudyTests(unittest.TestCase):
             final = extend_plan(self.root, plan="plan-1.json", plan_sha=pin, additions="second.json", out="plan-2.json")
             head = read_json((state / "head.json").read_bytes())
             self.assertEqual(head, {"path": "plan-2.json", "sha256": final})
+            stale = inspect_plan(self.root, plan="plan-1.json", plan_sha=pin)
+            self.assertFalse(stale["matches_published_head"])
+            self.assertEqual(stale["published_head"], head)
+            current = inspect_plan(self.root, plan="plan-2.json", plan_sha=final)
+            self.assertTrue(current["matches_published_head"])
+            self.assertEqual(current["enrollment"][self.platform]["by_architecture"][self.architecture], 2)
+            self.assertEqual(current["enrollment"][self.platform]["remaining"], 28)
+            self.assertNotIn("roster", current)
             self.assertEqual([row["participant"] for row in read_json((self.root / "plan-2.json").read_bytes())["roster"]],
                              ["first", "second"])
 

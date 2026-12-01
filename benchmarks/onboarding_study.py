@@ -172,6 +172,15 @@ def _same_extension(path, expected, parent_frozen):
     return sha256(payload)
 
 
+def _read_enrollment_head(head):
+    if not head.exists():
+        return None
+    current = read_json(read_bytes(head))
+    fields(current, ("path", "sha256"))
+    require(digest(current["sha256"]) and type(current["path"]) is str, "invalid enrollment head")
+    return current
+
+
 def extend_plan(root, *, plan, plan_sha, additions, out):
     study, _, frozen_at, _, genesis_sha = _load_study(root, plan, plan_sha)
     require(genesis_sha is not None and frozen_at is not None,
@@ -194,10 +203,8 @@ def extend_plan(root, *, plan, plan_sha, additions, out):
         except BlockingIOError:
             require(False, "another enrollment update is in progress")
         head = private_path(state, "head.json")
-        if head.exists():
-            current = read_json(read_bytes(head))
-            fields(current, ("path", "sha256"))
-            require(digest(current["sha256"]) and type(current["path"]) is str, "invalid enrollment head")
+        current = _read_enrollment_head(head)
+        if current is not None:
             if current != previous:
                 require(current["path"] == out, f"enrollment parent is stale. Use {current['path']} as the next parent")
                 recovered = _same_extension(destination, extension, frozen_at)
@@ -472,6 +479,39 @@ def _load_study(root, plan, plan_sha):
     return study, roster, frozen_at, enrolled, genesis_sha
 
 
+def inspect_plan(root, *, plan, plan_sha):
+    study, roster, frozen_at, _, genesis_sha = _load_study(root, plan, plan_sha)
+    require(frozen_at is not None, "plan inspection requires a frozen study")
+    current = None
+    if genesis_sha is not None:
+        head = private_path(root, f".enrollment-{genesis_sha}/head.json")
+        current = _read_enrollment_head(head)
+        if current is not None and current != {"path": plan, "sha256": plan_sha}:
+            _, _, _, _, current_genesis = _load_study(root, current["path"], current["sha256"])
+            require(current_genesis == genesis_sha, "enrollment head belongs to a different study history")
+    platforms = {}
+    targets = study.get("enrollment_targets", {})
+    counts = Counter(roster.values())
+    for platform in PLATFORMS:
+        total = sum(count for (label, _), count in counts.items() if label == platform)
+        target = targets.get(platform)
+        platforms[platform] = {
+            "enrolled": total, "target": target, "remaining": target - total if target is not None else None,
+            "by_architecture": {arch: counts[(platform, arch)] for arch in ARCHITECTURES}
+            if study["schema_version"] >= ARCHITECTURE_STUDY_SCHEMA else None,
+        }
+    return {
+        "schema_version": 1, "plan_schema_version": study["schema_version"], "study_id": study["study_id"],
+        "classification": study["classification"], "delivery_route": study["delivery_route"],
+        "plan_sha256": plan_sha, "wheel_sha256": study["wheel"]["sha256"],
+        "protocol_sha256": study["protocol"]["sha256"], "frozen_at": study["frozen_at"],
+        "published_head": current, "matches_published_head": (
+            current == {"path": plan, "sha256": plan_sha} if current is not None else None
+        ),
+        "enrollment": platforms,
+    }
+
+
 def _summary(counts):
     total, successes = counts.total(), counts["success"]
     interval = binomial_diagnostic(successes, total)
@@ -579,17 +619,23 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
-    parser.add_argument("--out", required=True)
+    parser.add_argument("--out")
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--freeze-draft", help="validate a draft roster and record the protocol and UTC freeze time")
     actions.add_argument("--capture-observations", help="bind a draft observation log to the captured pip and replay files")
     actions.add_argument("--enroll", help="append an array of consented participants to a frozen rolling plan")
+    actions.add_argument("--inspect-plan", action="store_true", help="verify plan pins and display enrollment counts")
     parser.add_argument("--protocol", help="private file with the participant instructions and observer protocol")
     for name in ("plan", "plan-sha", "observations", "observations-sha"):
         parser.add_argument(f"--{name}")
     args = parser.parse_args()
     scoring = (args.plan, args.plan_sha, args.observations, args.observations_sha)
-    if args.freeze_draft:
+    if args.inspect_plan:
+        if not all(scoring[:2]) or any(scoring[2:]) or args.protocol or args.out:
+            parser.error("--inspect-plan requires only --root, --plan and --plan-sha")
+    elif not args.out:
+        parser.error("--out is required when writing a study file")
+    elif args.freeze_draft:
         if not args.protocol or any(scoring):
             parser.error("--freeze-draft requires --protocol and cannot be used with scoring flags")
     elif args.capture_observations or args.enroll:
@@ -599,6 +645,10 @@ def main() -> int:
         parser.error("scoring requires --plan, --plan-sha, --observations, and --observations-sha")
     try:
         root = private_root(args.root)
+        if args.inspect_plan:
+            report = inspect_plan(root, plan=args.plan, plan_sha=args.plan_sha)
+            sys.stdout.buffer.write(canonical_json(report) + b"\n")
+            return 1 if report["matches_published_head"] is False else 0
         if args.freeze_draft:
             print(freeze_plan(root, draft=args.freeze_draft, protocol=args.protocol, out=args.out))
             return 0
