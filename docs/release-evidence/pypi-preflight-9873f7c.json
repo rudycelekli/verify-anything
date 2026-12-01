@@ -1,0 +1,39 @@
+{
+  "different_build_control": {
+    "ci_run": 46698954765,
+    "publication": "skipped",
+    "qualification_run": 46697918886,
+    "reason": "compatibility summary belongs to a different build, artifact, or harness",
+    "result": "rejected",
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46699767320"
+  },
+  "schema_version": 1,
+  "verify_candidate": {
+    "artifact_archive_sha256": "8032fcf451cb0d24f8a3d31e913a5c90c40fa2d30d4808652f55507025ffa334",
+    "artifact_id": 15515875792,
+    "core_passed": 16,
+    "extras_passed": 12,
+    "extras_unavailable": 4,
+    "publication": "skipped",
+    "qualification_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46697918886",
+    "qualification_summary_sha256": "76237d377c5db63fab6040a9e19e34b993e7d3e9cd7a35cdd1ac1bba347130db",
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46699768395",
+    "source_revision": "c89973c9f800bbd6ffe74926a400734012dcdfbb",
+    "verified_files_sha256": {
+      "verify_anything-0.1.0a9-py3-none-any.whl": "7a03a5d6b1a3117a5752fb6ce8d39120811dd3441136fe8033daef1ab25231fe",
+      "verify_anything-0.1.0a9.tar.gz": "7fff7bc19b3c2da624f3be1f5b686bf49c613fd7fc924130bc562c8d878654e6"
+    }
+  },
+  "verify_release": {
+    "artifact_archive_sha256": "fe8185d9379874a925c218d2fc7c8bc0298ccc43f357e5e6923c25f8dca545fe",
+    "artifact_id": 15514464987,
+    "publication": "skipped",
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46699782052",
+    "source_revision": "b0e1ba26c8e2064ce141186ad9004df875312048",
+    "verified_files_sha256": {
+      "verify_anything-0.1.0a8-py3-none-any.whl": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+      "verify_anything-0.1.0a8.tar.gz": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb"
+    }
+  },
+  "workflow_revision": "9873f7cff868c7d89fdd11efe9b48f8169b83438"
+}
