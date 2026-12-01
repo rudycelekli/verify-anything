@@ -4,6 +4,8 @@ The reviewer kit freezes labeled cases and quantitative thresholds, binds exact 
 
 ## Reviewer custody
 
+Independent reviewers can register interest through the public volunteer form. Agree on scope and a private handoff channel before sharing case details. [Volunteer sign-up](https://github.com/rudycelekli/verify-anything/issues/new?template=study_volunteer.yml)
+
 Use a reviewer-owned working directory with mode `0700` outside Git worktrees for a `reviewer-held` suite. Keep case labels, frozen manifests, receipt indexes, reports, and the evidence store in that directory. Evidence bundles contain raw snapshots. The producer should receive only the task and inputs they are authorized to see. Keep protected labels, scoring thresholds, and oracle implementation in the reviewer's custody according to the evaluation plan.
 
 Preregister the candidate selection and grouping rules, label adjudication, planned comparisons, acceptance thresholds, and verifier artifact fingerprint before the evaluation. Give independent reviewers separate access to the protected cases and labels. Record adjudication, ambiguous labels, exclusions, and any corrections in the private review record. Freeze again under a new suite version when the case set, labels, thresholds, engine version, or inputs change. Preserve prior manifests, evidence, and failures.

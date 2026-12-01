@@ -50,6 +50,10 @@ Require five successful automated clean-room attempts on each hosted operating s
 
 For the independent onboarding study, target at least 95% unassisted first success within five minutes on each supported operating system. Start the clock when a participant opens the quick start. Success means installing the documented package, producing the packaged demo's accepted result with `demo --evidence-dir`, and replaying its receipt. Record prerequisites, interpreter and OS, failures, interventions, and elapsed time for every attempt. Aim for at least 30 first-time participants per operating system and report per-platform uncertainty with the observed success rate. The study requires independent participants and has yet to run.
 
+### Enroll volunteers
+
+First-time Linux and macOS users can volunteer before opening the quick start. The public sign-up collects the volunteer role and platform. An observer confirms eligibility and consent before adding a pseudonymous participant to the private roster. Keep pip reports, receipts, and the roster in the private study directory. If someone has already tried the demo, their feedback can help identify setup problems, but their prior attempt stays outside the observed cohort. [Volunteer sign-up](https://github.com/rudycelekli/verify-anything/issues/new?template=study_volunteer.yml) · [First-use feedback](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml)
+
 ### Score a preregistered cohort
 
 Use a private directory outside Git worktrees. Verify that each participant is a first-time user. Write the exact wheel hash and a pseudonymous roster in `draft.json`. Use a separate plan for each delivery route so success installing a supplied wheel does not get pooled with success downloading the public package.

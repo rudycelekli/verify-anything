@@ -1,0 +1,32 @@
+name: Volunteer for independent testing
+description: Sign up for a first-use session or offer to review protected outcomes
+title: "[Study volunteer]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is a public sign-up. Share only your volunteer role and operating system.
+        Keep contact details, installation reports, raw receipts, and protected cases private.
+
+        If you are volunteering as a first-time user, wait for an observed session before trying the demo.
+        If you have already tried it, use the [first-use feedback form](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml).
+  - type: dropdown
+    id: role
+    attributes:
+      label: How would you like to help?
+      options:
+        - First-time user
+        - Independent reviewer of protected outcomes
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Available platform
+      options:
+        - Linux
+        - macOS
+        - Both Linux and macOS
+        - Reviewing only
+    validations:
+      required: true
