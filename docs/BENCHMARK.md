@@ -67,6 +67,12 @@ All 32 automated trials reached an accepted replay. Automatic run ID selection a
 | Evaluator interventions | `ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff` |
 | Paired workflows | `5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72` |
 
+### Alpha 0.1.0a9 candidate at `37bbead`
+
+The candidate's observed JSON integer limit held across Python limits of 640, 4,300 and disabled. In paired synthetic controls, the candidate accepted the document containing a 4,300-digit integer, rejected the document with a 4,301-digit integer, and replayed both receipts across settings. Alpha 8 changed its verdicts across the same settings. The local wheel and source archive matched the GitHub build byte for byte. [Exact artifact and report hashes](release-evidence/0.1.0a9-37bbead.json)
+
+The exact candidate passed 16 core install and replay configurations and five clean install and replay attempts on each benchmark host. Median and p95 from saving demo evidence to the first accepted replay were 171 and 251 ms on Linux x86-64 and 193 and 213 ms on macOS ARM64. These timings describe five automated attempts per host. [Core compatibility run](https://github.com/rudycelekli/verify-anything/actions/runs/46674646936) · [Build and benchmark run](https://github.com/rudycelekli/verify-anything/actions/runs/46674197002)
+
 ### Alpha 0.1.0a9 candidate at `fa12cdc`
 
 Changing the caller's decimal traps caused public alpha 8 to reject a whole-document check and accept a JSON Pointer check on the same synthetic file. The candidate returned `INCONCLUSIVE` with `numeric_work_limit` for both checks and replayed the original default-context receipts under the changed settings. The wheel and source archive rebuilt byte for byte on Apple silicon. [Exact artifact and report hashes](release-evidence/0.1.0a9-fa12cdc.json)
