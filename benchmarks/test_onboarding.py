@@ -27,6 +27,10 @@ class OnboardingTests(unittest.TestCase):
             file.write_text(
                 'timestamp https://github.com:443 "GET /public-wheel HTTP/1.1" 302 0\n'
                 'timestamp https://release-assets.githubusercontent.com:443 "GET /path?token=fixture-secret HTTP/1.1" 200 214\n'
+                'timestamp https://release-assets.githubusercontent.com:443 "GET /path?token=fixture-secret HTTP/1.1" 618 None\n'
+                'timestamp Downloading https://github.com/wheel?token=fixture-secret (430 bytes)\n'
+                'timestamp Downloading https://github.com/wheel (48 kB)\n'
+                'timestamp Downloading https://example.org/private (99 bytes)\n'
                 'timestamp https://example.org:443 "GET /private HTTP/1.1" 200 15\n'
                 f'2026-12-01T10:32:04,755 Expected sha256 {expected}\n2026-12-01T10:32:04,755 Got {observed}\n'
             )
@@ -34,7 +38,9 @@ class OnboardingTests(unittest.TestCase):
             self.assertEqual(report["http_gets"], [
                 {"host": "github.com", "status": 302, "content_length": 0},
                 {"host": "release-assets.githubusercontent.com", "status": 200, "content_length": 214},
+                {"host": "release-assets.githubusercontent.com", "status": 618, "content_length": None},
             ])
+            self.assertEqual(report["reported_download_bytes"], [430])
             self.assertEqual(report["hash_mismatch"], {"expected_sha256": expected, "observed_sha256": observed})
             for secret in (b"fixture-secret", b"/path", b"example.org"):
                 self.assertNotIn(secret, canonical(report))

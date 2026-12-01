@@ -21,9 +21,13 @@ PACKAGE = "verify-anything"
 DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 MAX_WHEEL_BYTES = 128 * 1024 * 1024
 MAX_PIP_LOG_BYTES = 1024 * 1024
+PIP_DOWNLOAD_HOST = r"github\.com|(?:[a-z0-9-]+\.)+githubusercontent\.com"
 PIP_HTTP_GET = re.compile(
-    r'https://(github\.com|(?:[a-z0-9-]+\.)+githubusercontent\.com)(?::443)? '
-    r'"GET [^"\r\n]* HTTP/\d(?:\.\d)?" ([1-5]\d{2}) (None|\d{1,12})$'
+    rf'(?<!\S)https://({PIP_DOWNLOAD_HOST})(?::443)? '
+    r'"GET [^"\r\n]* HTTP/\d(?:\.\d)?" ([1-9][0-9]{2}) (None|[0-9]{1,12})[ \t]*$'
+)
+PIP_DOWNLOAD_BYTES = re.compile(
+    rf"(?<!\S)Downloading https://(?:{PIP_DOWNLOAD_HOST})(?::443)?/\S+ \(([0-9]{{1,12}}) bytes?\)[ \t]*$"
 )
 PIP_HASH_MISMATCH = re.compile(
     r"Expected sha256[ \t]+([0-9a-f]{64})[ \t]*\r?\n"
@@ -151,20 +155,24 @@ def pip_download_trace(log, wheel_digest):
         with log.open("rb") as handle:
             payload = handle.read(MAX_PIP_LOG_BYTES + 1)
     except OSError:
-        return {"trace_available": False, "http_gets": [], "hash_mismatch": None}
+        return {"trace_available": False, "http_gets": [], "reported_download_bytes": [], "hash_mismatch": None}
     text = decoded(payload[:MAX_PIP_LOG_BYTES])
     responses = []
+    sizes = []
     for line in text.splitlines():
         entry = PIP_HTTP_GET.search(line)
         if entry:
             host, status, length = entry.groups()
             responses.append({"host": host, "status": int(status), "content_length": None if length == "None" else int(length)})
+        size = PIP_DOWNLOAD_BYTES.search(line)
+        if size:
+            sizes.append(int(size[1]))
     mismatch = PIP_HASH_MISMATCH.search(text)
     comparison = None
     if mismatch and mismatch[1] == wheel_digest and mismatch[2] != wheel_digest:
         comparison = {"expected_sha256": mismatch[1], "observed_sha256": mismatch[2]}
     return {"trace_available": True, "log_limit_exceeded": len(payload) > MAX_PIP_LOG_BYTES,
-            "http_gets": responses[-16:], "hash_mismatch": comparison}
+            "http_gets": responses[-16:], "reported_download_bytes": sizes[-16:], "hash_mismatch": comparison}
 
 
 @dataclass
