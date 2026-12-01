@@ -15,7 +15,7 @@ from .reviewer_manifest import parse_utc, private_root, require, write_document
 from .run import canonical
 
 
-def prepare(root, wheel, wheel_path, protocol):
+def prepare(root, wheel, wheel_path, protocol, *, supplied_wheel=False):
     root.mkdir(mode=0o700)
     copyfile(wheel_path, root / wheel.name)
     (root / "protocol.md").write_bytes(protocol)
@@ -23,8 +23,10 @@ def prepare(root, wheel, wheel_path, protocol):
     architecture = _architecture(platform.machine())
     write_document(root / "draft.json", {
         "schema_version": 5, "study_id": "synthetic-public-handoff", "classification": "synthetic-validation",
-        "delivery_route": "public-download",
-        "wheel": {"path": wheel.name, "sha256": wheel.digest, "public_source": {"url": wheel.url, "is_direct": True}},
+        "delivery_route": "supplied-wheel" if supplied_wheel else "public-download",
+        "wheel": {"path": wheel.name, "sha256": wheel.digest} | (
+            {} if supplied_wheel else {"public_source": {"url": wheel.url, "is_direct": True}}
+        ),
         "enrollment_targets": {"Linux": 30, "macOS": 30},
         "roster": [{"participant": participant, "platform": system, "architecture": architecture}
                    for participant in ("fixture", "wrong-wheel-control")],
@@ -32,7 +34,21 @@ def prepare(root, wheel, wheel_path, protocol):
     return freeze_plan(root, draft="draft.json", protocol="protocol.md", out="plan.json")
 
 
-def exercise_intake(root, plan_sha, source, *, started_at, finished_at, elapsed_seconds, proof=None):
+def _reject_handoff(root, options, source, label, install_report):
+    edited = root / label
+    copytree(source / "demo-evidence", edited / "demo-evidence")
+    copyfile(source / "replay.json", edited / "replay.json")
+    write_document(edited / "install.json", install_report)
+    try:
+        intake(root, **options, participant="wrong-wheel-control", source=edited)
+    except VerifyAnythingError as error:
+        require("pip report differs from the frozen wheel" in str(error), "handoff rejection failed unexpectedly")
+    else:
+        require(False, "intake accepted the invalid handoff")
+    require(not (root / "intake/wrong-wheel-control").exists(), "invalid handoff left published evidence")
+
+
+def exercise_intake(root, plan_sha, source, *, started_at, finished_at, elapsed_seconds, proof=None, wrong_route_url=None):
     options = {"plan": "plan.json", "plan_sha": plan_sha}
     imported = intake(root, **options, participant="fixture", source=source)
     require(imported == intake(root, **options, participant="fixture", source=source),
@@ -49,24 +65,19 @@ def exercise_intake(root, plan_sha, source, *, started_at, finished_at, elapsed_
     require(outcomes == {"fixture": "success", "wrong-wheel-control": "missing"} and not result["targets_met"],
             "imported handoff did not score as one ineligible synthetic completion")
 
-    edited = root / "wrong-wheel-handoff"
-    copytree(source / "demo-evidence", edited / "demo-evidence")
-    copyfile(source / "replay.json", edited / "replay.json")
     report = read_json((source / "install.json").read_bytes())
     report["install"][0]["download_info"]["archive_info"]["hashes"]["sha256"] = "0" * 64
-    write_document(edited / "install.json", report)
-    try:
-        intake(root, **options, participant="wrong-wheel-control", source=edited)
-    except VerifyAnythingError as error:
-        require("pip report differs from the frozen wheel" in str(error), "wrong-wheel intake failed unexpectedly")
-    else:
-        require(False, "intake accepted the wrong wheel")
-    require(not (root / "intake/wrong-wheel-control").exists(), "wrong-wheel handoff left published evidence")
+    _reject_handoff(root, options, source, "wrong-wheel-handoff", report)
+    if wrong_route_url is not None:
+        report = read_json((source / "install.json").read_bytes())
+        report["install"][0]["download_info"]["url"] = wrong_route_url
+        _reject_handoff(root, options, source, "wrong-route-handoff", report)
     if proof is not None:
         _retain(root, proof)
     return imported | {"score_sha256": result["report_sha256"], "completion_outcome": outcomes["fixture"],
                        "targets_met": result["targets_met"], "retained_bundles": len(bundles),
-                       "retry_hashes_match": True, "wrong_wheel_rejected": True}
+                       "retry_hashes_match": True, "wrong_wheel_rejected": True,
+                       **({"wrong_route_rejected": True} if wrong_route_url is not None else {})}
 
 
 def _retain(root, destination):
