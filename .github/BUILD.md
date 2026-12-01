@@ -38,6 +38,26 @@ gh workflow run candidate-consumer.yml --ref main \
 
 The workflow checks the selected CI run, source commit, and wheel digest. It installs those same wheel bytes in fresh environments on Linux and macOS, on ARM and Intel, with Python 3.11 through 3.14. Each job checks the standard replay commands and the single-command demo replay introduced in `0.1.0a9`. The retained receipts record the candidate and harness commits. After publication, use the separate public-release workflow to test delivery from the public download route. [Candidate workflow](workflows/candidate-consumer.yml) · [Public download workflow](workflows/release-consumer.yml)
 
+## Audit the dependency versions in a candidate
+
+Use the CI artifact named `verify-anything-audit-inputs-<commit>` or generate the same inputs from the approved distributions.
+
+```sh
+python .github/scripts/audit_inputs.py --wheel "$wheel" --wheel-sha256 "$wheel_sha" \
+  --source "$source" --source-sha256 "$source_sha" --out audit-inputs
+```
+
+The inventory compares wheel dependency metadata with the project declarations in the source archive and binds the lockfile and build-constraint hashes to the two distributions. The lockfile input lists the optional runtime dependencies across its platform markers. The separate build input comes from the hash-pinned build constraints.
+
+```sh
+uvx --from pip-audit==2.10.1 pip-audit --strict --no-deps --disable-pip \
+  --vulnerability-service pypi --format json -r audit-inputs/runtime.txt -o runtime-advisories.json
+uvx --from pip-audit==2.10.1 pip-audit --strict --no-deps --disable-pip \
+  --vulnerability-service pypi --format json -r audit-inputs/build.txt -o build-advisories.json
+```
+
+Keep the inventory, scan time, advisory reports, and tool version together. Confirm each expected package and version appears without a skip reason. Use `--format cyclonedx-json` to emit a component inventory for each scope. The advisory check is point-in-time and covers the pinned third-party Python packages. It leaves first-party code, bundled system libraries, and runtime exploitability to their respective reviews. [pip-audit documentation](https://github.com/pypa/pip-audit)
+
 ## Publish a GitHub alpha to PyPI
 
 Create a public GitHub prerelease for the exact `main` commit that passed the release CI run. Attach the tested wheel, source distribution, and `SHA256SUMS` from that run. Keep the source commit, release tag, and CI run ID together in the release record.

@@ -116,6 +116,13 @@ jobs:
             cd "$build_root/dist-1"
             sha256sum -- *.whl *.tar.gz > SHA256SUMS
           )
+          dist="$build_root/dist-1"
+          wheel=$(printf '%s\n' "$dist/"*.whl)
+          source=$(printf '%s\n' "$dist/"*.tar.gz)
+          wheel_sha=$(awk -v name="${wheel##*/}" '$2 == name { print $1 }' "$dist/SHA256SUMS")
+          source_sha=$(awk -v name="${source##*/}" '$2 == name { print $1 }' "$dist/SHA256SUMS")
+          python .github/scripts/audit_inputs.py --wheel "$wheel" --wheel-sha256 "$wheel_sha" \
+            --source "$source" --source-sha256 "$source_sha" --out "$build_root/audit-inputs"
       - name: Retain verified distributions
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -124,6 +131,14 @@ jobs:
           path: ${{ runner.temp }}/verify-anything-builds/dist-1/
           if-no-files-found: error
           retention-days: 14
+      - name: Retain exact distribution dependency inventory
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-anything-audit-inputs-${{ github.sha }}
+          path: ${{ runner.temp }}/verify-anything-builds/audit-inputs/
+          if-no-files-found: error
+          retention-days: 30
 
   benchmark:
     name: Benchmark the verified wheel (${{ matrix.os }})
