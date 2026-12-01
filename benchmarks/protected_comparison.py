@@ -231,19 +231,29 @@ def _summaries(rows, *, schema_version):
     }
 
 
+def coverage_requirements(cases, policy):
+    totals = Counter(case["expected"] for case in cases)
+    totals["overall"] = len(cases)
+    return {
+        method: {
+            group: {"minimum_percent": floor, "cases": totals[group], "minimum_verdicts": (floor * totals[group] + 99) // 100}
+            for group, floor in limits.items()
+        }
+        for method, limits in policy.items()
+    }
+
+
 def _coverage_results(rows, policy):
     report = {}
-    totals = Counter(row["expected"] for row in rows)
-    totals["overall"] = len(rows)
-    for method, limits in policy.items():
+    for method, limits in coverage_requirements(rows, policy).items():
         returned = Counter(row["expected"] for row in rows if row["methods"][method]["verdict"] != "ERROR")
         returned["overall"] = returned.total()
         report[method] = {}
-        for group, minimum in limits.items():
-            count, total = returned[group], totals[group]
+        for group, demand in limits.items():
+            count = returned[group]
             report[method][group] = {
-                "minimum_percent": minimum, "verdicts_returned": count, "cases": total,
-                "status": "PASS" if 100 * count >= minimum * total else "FAIL",
+                "minimum_percent": demand["minimum_percent"], "verdicts_returned": count, "cases": demand["cases"],
+                "status": "PASS" if count >= demand["minimum_verdicts"] else "FAIL",
             }
     return report
 

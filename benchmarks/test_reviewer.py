@@ -13,7 +13,7 @@ from verify_anything.common import read_json, sha256
 from benchmarks.corpus import generate_cases
 from benchmarks.evaluator_audit import interventions
 from benchmarks.json_pointer_relations import fixture_files, fixtures as pointer_fixtures
-from benchmarks.operator_packet import run_method, seal_report, stage_packet, verify_packet
+from benchmarks.operator_packet import run_method, seal_report, stage_packet, verify_method, verify_packet
 from benchmarks.protected_comparison import BASELINES, compare, prepare_plan
 from benchmarks.reviewer import run_cases, score
 from benchmarks.reviewer_cost import cost_statistics, score_cost
@@ -105,6 +105,39 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_operator_preflight_checks_exact_method_bytes_without_executing_them(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            manifest_sha = freeze(root, "draft.json", "manifest.json")
+            manifest = load_frozen(root, "manifest.json", manifest_sha)
+            work = root / "operator"
+            work.mkdir(mode=0o700)
+            implementation = work / "baseline.py"
+            protocol = work / "protocol.json"
+            protocol_pin = write_document(protocol, {"schema_version": 1, "timeout_seconds": 15})
+            options = {"method": "task_tests", "implementation": implementation.name, "protocol": protocol.name}
+
+            def stage(source, name):
+                implementation.write_bytes(source)
+                pins = {"implementation_sha256": sha256(source), "protocol_sha256": protocol_pin}
+                write_document(root / f"{name}-methods.json", {method: pins for method in BASELINES})
+                plan_path = f"{name}-plan.json"
+                plan_sha = prepare_plan(root, manifest, manifest_sha, f"{name}-methods.json", plan_path)
+                stage_packet(root, manifest, manifest_sha, plan_path, plan_sha, name)
+                return plan_sha
+
+            pin = stage(b'raise RuntimeError("must not execute during preflight")\n', "valid")
+            report = verify_method(root / "valid", work, plan_sha=pin, local_python=True, **options)
+            self.assertEqual((report["verified_cases"], report["timeout_seconds"]), (3, 15))
+            implementation.write_bytes(b"changed")
+            with self.assertRaisesRegex(VerifyAnythingError, "baseline implementation differs"):
+                verify_method(root / "valid", work, plan_sha=pin, **options)
+            invalid_pin = stage(b"def invalid syntax", "invalid")
+            with self.assertRaisesRegex(ValueError, "syntax error on line 1"):
+                verify_method(root / "invalid", work, plan_sha=invalid_pin, local_python=True, **options)
+            self.assertEqual({path.name for path in work.iterdir()}, {"baseline.py", "protocol.json"})
+
     def test_preregistered_baseline_coverage_detects_missing_invalid_case_verdicts(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)
@@ -123,6 +156,14 @@ class ReviewerKitTests(unittest.TestCase):
                 write_document(root / "coverage.json", {"model_judge": {"overall": 66, "REJECTED": 100}})
                 plan_sha = prepare_plan(root, manifest, manifest_sha, "methods.json", "plan.json", coverage="coverage.json")
                 plan = read_json((root / "plan.json").read_bytes())
+                from benchmarks.reviewer_preflight import build_preflight
+
+                preflight = build_preflight(root, manifest_path="manifest.json", manifest_sha=manifest_sha,
+                                             refs={"comparison": ("plan.json", plan_sha)})
+                self.assertEqual(preflight["baseline_coverage_requirements"]["model_judge"], {
+                    "overall": {"minimum_percent": 66, "cases": 3, "minimum_verdicts": 2},
+                    "REJECTED": {"minimum_percent": 100, "cases": 1, "minimum_verdicts": 1},
+                })
                 labels = {case["contract"]["sha256"]: case["expected"] for case in manifest["cases"]}
                 baselines = []
                 for name in BASELINES:

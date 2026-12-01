@@ -99,6 +99,8 @@ python -m benchmarks.reviewer_preflight --root "$review_root" \
 
 Exit 0 means the supplied design passed the technical checks. Exit 1 prints aggregate counts and outstanding design requirements, including missing plans. Exit 2 means the kit could not validate an input. The command creates no receipts and runs no baselines. The reviewer still establishes sampling, provenance, independence, label quality, and the authority to proceed.
 
+When the comparison plan specifies baseline coverage floors, the private report includes the number of cases and the minimum returned verdict count for each floor. The preflight and scorer use the same rounding rule.
+
 Hosted Linux and macOS validated all six plans for the same 39-case synthetic design with the alpha 9 candidate. Both also flagged an omitted comparison plan and an alternatives panel with one case from one family before creating evidence. [Pinned preflight reports and controls](release-evidence/0.1.0a9-reviewer-preflight-7739973.json)
 
 ### Execute the frozen study
@@ -243,6 +245,17 @@ Exit 0 means every reviewer agreed with the frozen label on every case. Exit 1 p
 ```sh
 python -m benchmarks.operator_packet verify --packet "$operator_packet" --plan-sha256 "$plan_sha"
 ```
+
+Operators can verify the staged inputs and their preregistered implementation and protocol in one read-only check before starting a run or submitting observations.
+
+```sh
+python -m benchmarks.operator_packet verify-method \
+  --packet "$operator_packet" --plan-sha256 "$plan_sha" \
+  --work-root "$operator_work" --method task_tests \
+  --implementation baseline.py --protocol protocol.json --local-python
+```
+
+Use `--local-python` for the built-in Python runner. It checks the script syntax and the timeout configuration without executing the script. For a separately executed method, use the same command without that flag and supply the pinned implementation and protocol documents.
 
 Each operator records a result for every case, including failed executions. An independently usable packet follows the artifact-evaluation practice of documenting how to exercise the inputs and reproduce the measurements. [ACM SIGSIM artifact evaluation](https://sigsim.acm.org/conf/pads/2025/blog/artifact-evaluation/)
 

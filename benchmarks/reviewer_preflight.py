@@ -5,7 +5,7 @@ from collections import Counter
 from pathlib import Path
 import sys
 
-from .protected_comparison import _plan_cases, _read
+from .protected_comparison import _plan_cases, _read, coverage_requirements
 from .reviewer import PANEL_GATE_SPECS, _prepare_cases, invalid_independence
 from .reviewer_cost import load_cost_inputs
 from .reviewer_equivalence import load_equivalence
@@ -69,8 +69,11 @@ def build_preflight(root, *, manifest_path, manifest_sha, refs, accounting_basis
             blockers.append("too_few_valid_alternatives_planned")
         if len(families) < PANEL_GATE_SPECS["minimum_equivalence_families"][1]:
             blockers.append("too_few_equivalence_families_planned")
+    coverage = {}
     if "comparison" in refs:
-        _plan_cases(_read(root, *refs["comparison"]), manifest, manifest_sha)
+        plan = _read(root, *refs["comparison"])
+        _plan_cases(plan, manifest, manifest_sha)
+        coverage = coverage_requirements(cases, plan.get("minimum_verdict_coverage", {}))
     if "repeatability" in refs:
         panel = _load_panel(root, *refs["repeatability"], manifest, manifest_sha)
         if len(panel["cases"]) < PANEL_SIZE:
@@ -83,6 +86,7 @@ def build_preflight(root, *, manifest_path, manifest_sha, refs, accounting_basis
         "reviewer_kit_sha256": manifest.get("reviewer_kit_sha256"), "case_count": len(cases),
         "frozen_label_counts": counts, "best_case_false_acceptance_upper95_if_independent": best_bound,
         "validated_plan_sha256": {role: pin for role, (_, pin) in refs.items()},
+        **({"baseline_coverage_requirements": coverage} if coverage else {}),
         "blockers": blockers, "preflight_passed": not blockers, "release_qualified": False,
     }
 

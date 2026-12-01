@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from time import monotonic, perf_counter_ns
 
 from verify_anything import Contract
-from verify_anything.common import digest, fields, read_json, sha256
+from verify_anything.common import canonical_json, digest, fields, read_json, sha256
 from verify_anything.contract import MAX_CONTRACT_BYTES, snapshot_limits
 from verify_anything.snapshot import capture
 
@@ -86,6 +86,28 @@ def _pinned_method(work, plan, method, implementation, protocol):
     require(sha256(source) == pins["implementation_sha256"], "baseline implementation differs from its preregistered pin")
     require(sha256(instructions) == pins["protocol_sha256"], "baseline protocol differs from its preregistered pin")
     return pins, source, instructions
+
+
+def _local_timeout(instructions):
+    settings = read_json(instructions)
+    fields(settings, ("schema_version", "timeout_seconds"))
+    require(type(settings["schema_version"]) is int and settings["schema_version"] == 1, "invalid baseline protocol version")
+    timeout = settings["timeout_seconds"]
+    require(type(timeout) is int and 1 <= timeout <= 300, "baseline timeout must be between 1 and 300 seconds")
+    return timeout
+
+
+def verify_method(packet, work, *, plan_sha, method, implementation, protocol, local_python=False):
+    plan, cases = _checked_packet(packet, plan_sha)
+    pins, source, instructions = _pinned_method(work, plan, method, implementation, protocol)
+    report = {"method": method, "plan_sha256": plan_sha, "verified_cases": len(cases), **pins}
+    if local_python:
+        report["timeout_seconds"] = _local_timeout(instructions)
+        try:
+            compile(source, implementation, "exec")
+        except SyntaxError as error:
+            raise ValueError(f"baseline Python implementation has a syntax error on line {error.lineno}") from error
+    return report
 
 
 def _sealed(destination, plan_sha, method, pins, cases, rows):
@@ -177,11 +199,7 @@ def run_method(packet, work, *, plan_sha, method, implementation, protocol, outp
     destination = _report_destination(packet, work, output)
     plan, cases = _checked_packet(packet, plan_sha)
     pins, source, instructions = _pinned_method(work, plan, method, implementation, protocol)
-    settings = read_json(instructions)
-    fields(settings, ("schema_version", "timeout_seconds"))
-    require(type(settings["schema_version"]) is int and settings["schema_version"] == 1, "invalid baseline protocol version")
-    timeout = settings["timeout_seconds"]
-    require(type(timeout) is int and 1 <= timeout <= 300, "baseline timeout must be between 1 and 300 seconds")
+    timeout = _local_timeout(instructions)
     progress = nullcontext()
     if checkpoint_dir is not None:
         directory = private_path(work, checkpoint_dir)
@@ -255,13 +273,17 @@ def main():
     verify = commands.add_parser("verify")
     verify.add_argument("--packet", required=True, type=Path)
     verify.add_argument("--plan-sha256", required=True)
-    for action in ("seal", "run"):
+    for action in ("verify-method", "seal", "run"):
         command = commands.add_parser(action)
         command.add_argument("--packet", required=True, type=Path)
         command.add_argument("--work-root", required=True, type=Path)
         command.add_argument("--method", required=True, choices=BASELINES)
-        for name in ("plan-sha256", "implementation", "protocol", "out"):
+        for name in ("plan-sha256", "implementation", "protocol"):
             command.add_argument(f"--{name}", required=True)
+        if action == "verify-method":
+            command.add_argument("--local-python", action="store_true", help="also check the Python syntax and local runner protocol")
+            continue
+        command.add_argument("--out", required=True)
         if action == "seal":
             command.add_argument("--observations", required=True)
         else:
@@ -276,8 +298,13 @@ def main():
             count = verify_packet(private_root(args.packet), args.plan_sha256)
         else:
             options = dict(plan_sha=args.plan_sha256, method=args.method, implementation=args.implementation,
-                           protocol=args.protocol, output=args.out)
+                           protocol=args.protocol)
             packet, work = private_root(args.packet), private_root(args.work_root)
+            if args.command == "verify-method":
+                report = verify_method(packet, work, local_python=args.local_python, **options)
+                sys.stdout.buffer.write(canonical_json(report) + b"\n")
+                return 0
+            options["output"] = args.out
             if args.command == "run":
                 address = run_method(packet, work, checkpoint_dir=args.checkpoint_dir, **options)
             else:
