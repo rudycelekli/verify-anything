@@ -75,8 +75,10 @@ Use `--expect-transitions policy.json` when a proposed contract is supposed to c
 ```
 
 ```sh
-verify-anything compare-contract RUN_ID_1 RUN_ID_2 --contract proposal.json --evidence-dir ./evidence --expect-transitions policy.json
+verify-anything compare-contract --contract proposal.json --evidence-dir ./evidence --expect-transitions policy.json
 ```
+
+The command reads the complete receipt set from the policy in the declared order. If you also pass run IDs on the command line, they must select the same set.
 
 Exit 0 means every expected change occurred and every other verdict was preserved. Exit 1 means a change was unexpected, an expected change did not occur, or an original verdict differed from its declaration. Exit 2 means evidence was unavailable and there was no confirmed mismatch. Exit 3 means the policy is invalid or its contract or receipt set differs from the command. The report includes the canonical policy digest and the expected and actual verdicts for each mismatch. In Python, pass the same document as `expected_transitions=policy` to `EvidenceStore.compare_contracts`.
 

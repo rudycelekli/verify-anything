@@ -704,6 +704,22 @@ class EvidenceTests(unittest.TestCase):
                 self.assertEqual(report["gate"]["transitions_declared"], len(declared))
                 self.assertEqual(report["runs_unavailable"], int(missing in ids))
 
+        policy_path.write_text(json.dumps(original_policy))
+        explicit = subprocess.run([*invocation, changed, unchanged], capture_output=True, check=False, timeout=10)
+        implicit = subprocess.run(invocation, capture_output=True, check=False, timeout=10)
+        self.assertEqual((explicit.returncode, implicit.returncode), (0, 0), implicit.stderr)
+        self.assertEqual(implicit.stdout, explicit.stdout)
+
+        for cohort in ([], [changed, changed], [1], ["not-a-run-id"]):
+            with self.subTest(cohort=cohort):
+                policy_path.write_text(json.dumps(original_policy | {"run_ids": cohort}))
+                process = subprocess.run(invocation, capture_output=True, check=False, timeout=10)
+                self.assertEqual(process.returncode, 3, process.stderr)
+                self.assertEqual(json.loads(process.stdout)["error"]["code"], "INVALID_TRANSITION_POLICY")
+
+        no_cohort = subprocess.run(invocation[:-2], capture_output=True, check=False, timeout=10)
+        self.assertEqual(no_cohort.returncode, 3, no_cohort.stderr)
+
         for policy, ids, message in (
             (original_policy, [changed], "exactly the requested run IDs"),
             (original_policy | {"proposed_contract_sha256": "0" * 64}, [changed, unchanged], "proposed contract"),

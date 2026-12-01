@@ -33,6 +33,14 @@ def load_policy(path):
     return policy
 
 
+def policy_run_ids(policy):
+    cohort = policy.get("run_ids")
+    if (type(cohort) is not list or not cohort or not all(digest(run_id) for run_id in cohort)
+            or len(set(cohort)) != len(cohort)):
+        raise ComparisonPolicyError("transition policy run_ids must contain one or more distinct run IDs")
+    return cohort
+
+
 def prepare_policy(policy, identifiers, proposed):
     try:
         policy_sha256 = sha256(canonical_json(policy))
@@ -42,9 +50,7 @@ def prepare_policy(policy, identifiers, proposed):
         if policy["proposed_contract_sha256"] != proposed.sha256:
             raise VerifyAnythingError("transition policy pin does not match the proposed contract")
         allowed = set(identifiers)
-        cohort = policy["run_ids"]
-        if (type(cohort) is not list or not all(digest(run_id) for run_id in cohort)
-                or len(cohort) != len(allowed) or set(cohort) != allowed):
+        if set(policy_run_ids(policy)) != allowed:
             raise VerifyAnythingError("transition policy must pin exactly the requested run IDs")
         pairs = policy["transitions"]
         if type(pairs) is not dict:

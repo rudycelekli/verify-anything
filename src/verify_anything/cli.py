@@ -9,7 +9,7 @@ from typing import Any
 
 from . import Contract, DockerCandidate, EvidenceStore, VerifyAnythingError, __version__, verify, verify_candidate
 from .common import digest, encode_json
-from .comparison_policy import ComparisonPolicyError, load_policy
+from .comparison_policy import ComparisonPolicyError, load_policy, policy_run_ids
 
 
 _EXIT_CODES = {"ACCEPTED": 0, "REJECTED": 1, "INCONCLUSIVE": 2}
@@ -70,8 +70,9 @@ def _parser() -> argparse.ArgumentParser:
     policy.add_argument("--preserve-verdicts", action="store_true",
                         help="Require every requested receipt to retain its original verdict.")
     policy.add_argument("--expect-transitions", type=Path,
-                        help="Require exactly the receipt changes declared in a JSON policy.")
-    compare.add_argument("run_ids", nargs="+", type=_run_id, metavar="RUN_ID")
+                        help="Require exactly the receipt changes declared in a JSON policy. Reads its run IDs by default.")
+    compare.add_argument("run_ids", nargs="*", type=_run_id, metavar="RUN_ID",
+                         help="Saved run IDs. Optional with --expect-transitions.")
     revoke = commands.add_parser("revoke", help="Append an operator revocation for a stored run.")
     revoke.add_argument("--reason", required=True)
     attest = commands.add_parser("attest", help="Sign the exact identity of a replayed evidence run.")
@@ -222,6 +223,8 @@ def main(argv: list[str] | None = None) -> int:
         return _EXIT_CODES[result.verdict]
 
     if args.command == "compare-contract":
+        if not args.run_ids and args.expect_transitions is None:
+            parser.error("compare-contract requires at least one run ID or --expect-transitions")
         if len(set(args.run_ids)) != len(args.run_ids):
             parser.error("compare-contract requires distinct run IDs")
         try:
@@ -232,9 +235,11 @@ def main(argv: list[str] | None = None) -> int:
         try:
             store = EvidenceStore(args.evidence_dir)
             expected = load_policy(args.expect_transitions) if args.expect_transitions is not None else None
-            if args.preserve_verdicts or expected is not None:
-                comparison = store.compare_contracts(args.run_ids, proposed, preserve_verdicts=args.preserve_verdicts,
-                                                     expected_transitions=expected)
+            if expected is not None:
+                run_ids = args.run_ids or policy_run_ids(expected)
+                comparison = store.compare_contracts(run_ids, proposed, expected_transitions=expected)
+            elif args.preserve_verdicts:
+                comparison = store.compare_contracts(args.run_ids, proposed, preserve_verdicts=True)
             elif len(args.run_ids) == 1:
                 comparison = store.compare_contract(args.run_ids[0], proposed)
                 verdict = comparison["proposed"]["verdict"]

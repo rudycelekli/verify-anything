@@ -5,7 +5,7 @@
 - Compare a proposed contract with the original decision using the same saved evidence snapshots.
 - Preview a contract change across multiple saved runs, with verdict transitions and unavailable runs listed separately.
 - Gate contract changes in CI with `compare-contract --preserve-verdicts`.
-- Declare intentional verdict changes in CI with a policy that pins the proposed contract and every receipt in the comparison.
+- Declare intentional verdict changes in CI with a policy that pins the proposed contract and supplies the complete receipt set.
 - Added `demo --evidence-dir DIRECTORY --replay` to save and check replay of all three demo verdicts in one command.
 - Report common evidence storage failures, including occupied paths, permission errors, and full or read-only filesystems.
 - Report contract numbers outside the supported numeric range as invalid contract input through the CLI and SDK.
