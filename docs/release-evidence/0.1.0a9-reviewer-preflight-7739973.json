@@ -1,0 +1,98 @@
+{
+  "classification": "synthetic-validation",
+  "hosted_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46727777908",
+  "independent_operator_verified": false,
+  "platforms": {
+    "macos-15": {
+      "artifact_id": 15531841312,
+      "controls": {
+        "evidence_created_before_preflight": false,
+        "manifest_sha256": "7807efbe5410f3ad8b46dabdbc5376f858e2f8efa9e9d6bacfd8fd18205d4907",
+        "missing_comparison": [
+          "missing_comparison"
+        ],
+        "underpowered_equivalence": [
+          "too_few_valid_alternatives_planned",
+          "too_few_equivalence_families_planned"
+        ]
+      },
+      "controls_sha256": "f21b75d7e496ad2fafff70fb8dbad3d8c77b0c402d465111b890ae660fab4ccf",
+      "report": {
+        "acceptance_profile": "custom",
+        "best_case_false_acceptance_upper95_if_independent": null,
+        "blockers": [],
+        "case_count": 39,
+        "classification": "synthetic-validation",
+        "frozen_label_counts": {
+          "minimum_critical_invalid": 3,
+          "minimum_known_invalid": 3,
+          "minimum_known_valid": 33,
+          "minimum_unverifiable": 3
+        },
+        "manifest_sha256": "7807efbe5410f3ad8b46dabdbc5376f858e2f8efa9e9d6bacfd8fd18205d4907",
+        "preflight_passed": true,
+        "release_qualified": false,
+        "reviewer_kit_sha256": "2c157a9d747e125bf70b71894cede535f926521614485931886b1de8fb467237",
+        "schema_version": 1,
+        "validated_plan_sha256": {
+          "comparison": "8d03c1f0f5050626c56f4177245d82b9a0553baa00c7d3d62640067bc6d543fb",
+          "cost": "abf53e4bfefe9fb1934435b682dd27ca2f5eaa4fbb10733fd0c852fcabbb19eb",
+          "equivalence": "09a06b78c543301d1af5794f553d81d18656af3558bb1c3e4e7513102d113cdf",
+          "lineage": "bd0e461d1521b174be048cc0fbee13b570353f1f8400fab412c3a567242e796f",
+          "mutation": "ccdcb28a82d413d6e8c76fb8fe6fcde8293ad31d379a416a20a30bf3bb13bf95",
+          "repeatability": "3d624b437e9dfdc5008825419353fee976dffc43e7e2be637abde6a5d98b8011"
+        },
+        "wheel_sha256": "0b30e9699cfedd1e78b22ae34b873924e4a25b3ff51180c8d00ee8963f804531"
+      },
+      "report_sha256": "66a21ede4e6d4ee1cd9ee2a39cedf650beafa35197a449759d91420091474c8b"
+    },
+    "ubuntu-24.04": {
+      "artifact_id": 15532665730,
+      "controls": {
+        "evidence_created_before_preflight": false,
+        "manifest_sha256": "b951d4e5275fce7441f2e1c65e4796f0a78b9a153a46a18ec2f950fb5996e782",
+        "missing_comparison": [
+          "missing_comparison"
+        ],
+        "underpowered_equivalence": [
+          "too_few_valid_alternatives_planned",
+          "too_few_equivalence_families_planned"
+        ]
+      },
+      "controls_sha256": "bffc17e6b5b9d9e0d5f88f3a9082349d3da2265c118890557fda418b6797b416",
+      "report": {
+        "acceptance_profile": "custom",
+        "best_case_false_acceptance_upper95_if_independent": null,
+        "blockers": [],
+        "case_count": 39,
+        "classification": "synthetic-validation",
+        "frozen_label_counts": {
+          "minimum_critical_invalid": 3,
+          "minimum_known_invalid": 3,
+          "minimum_known_valid": 33,
+          "minimum_unverifiable": 3
+        },
+        "manifest_sha256": "b951d4e5275fce7441f2e1c65e4796f0a78b9a153a46a18ec2f950fb5996e782",
+        "preflight_passed": true,
+        "release_qualified": false,
+        "reviewer_kit_sha256": "2c157a9d747e125bf70b71894cede535f926521614485931886b1de8fb467237",
+        "schema_version": 1,
+        "validated_plan_sha256": {
+          "comparison": "cde6c358758849ad7c1d74ee3b0c3aa61dc98f91ac8da482f638a82dec55b991",
+          "cost": "a2978c6c05fff901702962ecdf11084324d78446b89603b9c52f95e7e5f68244",
+          "equivalence": "0eeb9e0ec0b12f8c3615781d50fc2e46d232bed1b5794314f8d3fa6b17af0297",
+          "lineage": "013e0812065083d37fb53390165fe5db5611f3c0e7aa3a6293f8bb6f1d061637",
+          "mutation": "318005392a190f3fba9b48aaebd3e940c411c9e6d3b55243ba94381c675c2e32",
+          "repeatability": "dfc2656b57b3784ea758023ba41661e1212926ac4778a06def56ca3f1b633574"
+        },
+        "wheel_sha256": "0b30e9699cfedd1e78b22ae34b873924e4a25b3ff51180c8d00ee8963f804531"
+      },
+      "report_sha256": "9c8bc764c5551a1e6fb58d9dec4358a9e69a24c988b4c781217fc60ae7abc63c"
+    }
+  },
+  "reviewer_kit_sha256": "2c157a9d747e125bf70b71894cede535f926521614485931886b1de8fb467237",
+  "schema_version": 1,
+  "source_revision": "773997388e1449fe1add5174270cd80530a12356",
+  "source_sha256": "942578c0e0552c1cf474aaa3fab0f42ab86de75c90c66d268a8355958eb67c3c",
+  "wheel_sha256": "0b30e9699cfedd1e78b22ae34b873924e4a25b3ff51180c8d00ee8963f804531"
+}

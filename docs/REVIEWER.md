@@ -99,6 +99,8 @@ python -m benchmarks.reviewer_preflight --root "$review_root" \
 
 Exit 0 means the supplied design passed the technical checks. Exit 1 prints aggregate counts and outstanding design requirements, including missing plans. Exit 2 means the kit could not validate an input. The command creates no receipts and runs no baselines. The reviewer still establishes sampling, provenance, independence, label quality, and the authority to proceed.
 
+Hosted Linux and macOS validated all six plans for the same 39-case synthetic design with the alpha 9 candidate. Both also flagged an omitted comparison plan and an alternatives panel with one case from one family before creating evidence. [Pinned preflight reports and controls](release-evidence/0.1.0a9-reviewer-preflight-7739973.json)
+
 ### Execute the frozen study
 
 Operate from the repository root with the approved wheel installed. The source-checkout option `PYTHONPATH=src` is available for unpinned synthetic validation. All command paths other than the private root are relative to that root. The manifest and evidence remain separate from candidate trees. Output files use exclusive creation.
