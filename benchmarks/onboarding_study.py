@@ -656,9 +656,9 @@ def evaluate(root, *, plan, plan_sha, observations, observations_sha, scored_at,
                     "verified_timing_by_outcome": _timing_summary(selected),
                 }
             results[platform]["by_architecture"] = by_architecture
+    _require_current_receipts(receipts)
     if require_current_head:
-        _require_current_receipts(receipts)
-    _require_current_head(root, genesis_sha, plan, plan_sha)
+        _require_current_head(root, genesis_sha, plan, plan_sha)
     return {
         "schema_version": 1, "study_id": study["study_id"], "classification": study["classification"],
         "delivery_route": study["delivery_route"], "wheel_sha256": wheel_sha,
