@@ -39,7 +39,8 @@ def thresholds(*, upper=None) -> dict:
 
 
 def make_case(root: Path, name: str, expected: str, final: bytes, *, proof=True, family="software",
-              risk="critical", declaration=None, before=None, after=None, directories=()) -> dict:
+              risk="critical", declaration=None, before=None, after=None, directories=(),
+              marker="required marker") -> dict:
     folder = root / "inputs" / name
     folder.mkdir(parents=True)
     if declaration is None:
@@ -49,7 +50,7 @@ def make_case(root: Path, name: str, expected: str, final: bytes, *, proof=True,
             "evidence": {"required_paths": ["proof.txt"]},
             "checks": [{
                 "id": "marker", "type": "text_contains", "mandatory": True,
-                "params": {"path": "result.txt", "text": "required marker"},
+                "params": {"path": "result.txt", "text": marker},
             }],
         }
     write_document(folder / "contract.json", declaration)
@@ -79,13 +80,17 @@ def make_draft(root: Path, cases: list, *, classification="synthetic-validation"
 
 
 def stage_example(root: Path, *, false_accept=False, classification="synthetic-validation",
-                  independence="clustered", design=None) -> list:
+                  independence="clustered", design=None, namespace=None) -> list:
+    prefix = f"{namespace}-" if namespace else ""
+    marker = f"required {namespace} marker" if namespace else "required marker"
+    valid = f"value with {marker}".encode()
     cases = [
-        make_case(root, "positive", "ACCEPTED", b"value with required marker", family="software", risk="low"),
-        make_case(root, "negative", "REJECTED", b"required marker" if false_accept else b"incorrect value",
-                  family="filesystem", risk="critical"),
-        make_case(root, "unknown", "INCONCLUSIVE", b"value with required marker", proof=False, family="data",
-                  risk="medium"),
+        make_case(root, prefix + "positive", "ACCEPTED", valid, family="software", risk="low", marker=marker),
+        make_case(root, prefix + "negative", "REJECTED", marker.encode() if false_accept else b"incorrect value",
+                  family="filesystem", risk="critical", marker=marker,
+                  before={"result.txt": marker.encode()} if namespace else None),
+        make_case(root, prefix + "unknown", "INCONCLUSIVE", valid, proof=False, family="data",
+                  risk="medium", marker=marker),
     ]
     make_draft(root, cases, classification=classification, independence=independence, design=design)
     return cases
@@ -392,7 +397,7 @@ class ReviewerKitTests(unittest.TestCase):
     def test_protected_reports_cannot_pass_with_both_panels_missing(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)
-            cases = stage_example(root)
+            cases = stage_example(root, namespace="missing-panel")
             draft = read_json((root / "draft.json").read_bytes())
             write_document(root / "held.json", draft | {
                 "classification": "reviewer-held", "wheel": {"path": "example.whl", "sha256": "a" * 64},
@@ -414,7 +419,7 @@ class ReviewerKitTests(unittest.TestCase):
     def test_protected_packet_requires_blind_labels_and_exposes_baseline_without_verdicts(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)
-            stage_example(root)
+            stage_example(root, namespace="blind-label")
             draft = read_json((root / "draft.json").read_bytes()) | {
                 "classification": "reviewer-held", "wheel": {"path": "example.whl", "sha256": "a" * 64},
             }
@@ -1088,6 +1093,25 @@ else:
                             with self.assertRaisesRegex(VerifyAnythingError, "known public development"):
                                 freeze(root, "draft.json", "manifest.json")
                             self.assertFalse((root / "manifest.json").exists())
+
+    def test_retired_public_handoff_stays_out_of_holdouts(self):
+        for index in range(3):
+            with self.subTest(index=index), TemporaryDirectory() as temporary:
+                root = private_root(temporary)
+                case = stage_example(root)[index]
+                path = root / case["contract"]
+                declaration = read_json(path.read_bytes())
+                path.write_bytes(canonical(declaration | {"id": "renamed-legacy-handoff", "version": "2"}))
+                draft = read_json((root / "draft.json").read_bytes()) | {
+                    "classification": "reviewer-held",
+                    "wheel": {"path": "test.whl", "sha256": "0" * 64},
+                    "cases": [case | {"id": "legacy-reuse", "group": "legacy-reuse"}],
+                }
+                write_document(root / "held.json", draft)
+                with (patch("benchmarks.reviewer_manifest.verify_installed_wheel"),
+                      self.assertRaisesRegex(VerifyAnythingError, "known public development")):
+                    freeze(root, "held.json", "manifest.json")
+                self.assertFalse((root / "manifest.json").exists())
 
     def test_checkers_and_reference_paths_are_bounded(self):
         with TemporaryDirectory() as temporary:

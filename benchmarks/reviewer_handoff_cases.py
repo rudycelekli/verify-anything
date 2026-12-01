@@ -7,6 +7,20 @@ from .corpus import Files
 from .run import canonical
 
 
+# Archived three-case CI handoff at commit 601cc0e (run 46627849005).
+# Only the original contract IDs are specific to that fixture. The case IDs
+# "positive", "negative" and "unknown" are generic reviewer labels.
+LEGACY_BEFORE = "9c503834679c42fbee41331a2ba474dd75493875797be95fe4e43a0e5edf0d66"
+LEGACY_FIXTURES = (
+    ("synthetic-review-positive", "b129e39840e6d90813407b5090191f7c2201515bf25ec9467d53488df840dff9",
+     "326d22fbdf84988ecbd7ac4fc3c79e8ae17d8520f7ede7ec335b6a72aabd14b2"),
+    ("synthetic-review-negative", "476e1fd16331483c5d25c7f7ee7ebf2b5b3c390d950f3932d8b8c3b389836a2e",
+     "021ccbf3ecd2a5af8559f0a8dce047c0653e9f35cb6fde5ddab40b2a917c3f8f"),
+    ("synthetic-review-unknown", "d8b1bdc1722a65f312d4d0fed1abc5a4896976ece7f0665540430f9aff65b701",
+     "f351d40933f73c15819bbabb86c42da184ae9abdb3c3d2bc103cd81cc019e6b9"),
+)
+
+
 @dataclass(frozen=True)
 class HandoffCase:
     id: str

@@ -20,7 +20,7 @@ from verify_anything.snapshot import Entry, Snapshot, capture
 from .corpus import generate_cases
 from .evaluator_audit import interventions
 from .json_pointer_relations import fixture_files, fixtures as pointer_fixtures
-from .reviewer_handoff_cases import handoff_panels
+from .reviewer_handoff_cases import LEGACY_BEFORE, LEGACY_FIXTURES, handoff_panels
 from .run import canonical
 from .workflow_run import parent_directories
 from .workflows import workflows
@@ -305,6 +305,10 @@ def development_sources() -> tuple[set[str], set[str], set[tuple[str, str]]]:
         ids.update((case.id, case.contract["id"]))
         rules.add(rules_sha256(case.contract))
         snapshots.add((_generated_snapshot(case.before, ()), _generated_snapshot(case.after, ())))
+    for contract_id, rule, after in LEGACY_FIXTURES:
+        ids.add(contract_id)
+        rules.add(rule)
+        snapshots.add((LEGACY_BEFORE, after))
     for workflow in workflows():
         ids.add(workflow.id)
         rules.add(rules_sha256(workflow.contract()))
