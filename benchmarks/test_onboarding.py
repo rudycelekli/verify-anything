@@ -1,8 +1,10 @@
 """Offline benchmark tests with synthetic artifacts and no installed-package dependency."""
 
 import argparse
+from contextlib import redirect_stderr, redirect_stdout
 from email.message import Message
 from hashlib import sha256
+from io import StringIO
 import os
 from pathlib import Path
 import sys
@@ -16,6 +18,7 @@ from benchmarks.onboarding import (
     check_portable_replay, check_verdict, child_environment, evaluate, make_fixtures, pip_download_trace, timing,
 )
 from benchmarks.public_install_summary import summarize
+from benchmarks.public_install_summary import main as public_install_summary_main
 from benchmarks.release_download_probe import _receive
 
 
@@ -90,6 +93,22 @@ class OnboardingTests(unittest.TestCase):
             self.assertTrue(configuration["attempt_history"][0]["wheel_hash_mismatch"])
             self.assertEqual(configuration["attempt_history"][1]["observed_wheel_sha256"], "c" * 64)
             self.assertEqual(configuration["time_to_first_replay_ms"], 500)
+
+            payload = canonical(summary) + b"\n"
+            out = root / "verified-summary.json"
+            argv = [
+                "public_install_summary", "--root", str(root), "--out", str(out),
+                "--repository", wheel.repository, "--version", wheel.version,
+                "--wheel-sha256", wheel.digest, "--source-sha256", "b" * 64,
+                "--expected-summary-sha256",
+            ]
+            with patch.object(sys, "argv", [*argv, "d" * 64]), redirect_stderr(StringIO()) as diagnostic:
+                self.assertEqual(public_install_summary_main(), 2)
+            self.assertIn("summary SHA-256 differs", diagnostic.getvalue())
+            self.assertFalse(out.exists())
+            with patch.object(sys, "argv", [*argv, sha256(payload).hexdigest()]), redirect_stdout(StringIO()):
+                self.assertEqual(public_install_summary_main(), 1)
+            self.assertEqual(out.read_bytes(), payload)
 
     def test_wheel_and_staging_bind_exact_bytes(self):
         with TemporaryDirectory() as temporary:

@@ -217,5 +217,32 @@
   "schema_version": 1,
   "scope": "Automated public install and replay counts from retained complete matrices.",
   "source_sha256": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb",
+  "summary_reproduction": {
+    "changed_timing_control": {
+      "exit_status": 2,
+      "output_written": false
+    },
+    "runs": [
+      {
+        "attempt_bundles": 16,
+        "expected_summary_sha256": "05ab9402eb72be832aa38863ae546592bacab28a82926b282b005e8175d806a3",
+        "first_attempt_passed": 16,
+        "latest_attempt_passed": 16,
+        "matches_expected": true,
+        "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46719758726"
+      },
+      {
+        "attempt_bundles": 21,
+        "expected_summary_sha256": "8aa2a4e606cc2bf0c47424b02a407096b16bf36e18372433bc9d234bb575ba43",
+        "first_attempt_passed": 11,
+        "latest_attempt_passed": 16,
+        "matches_expected": true,
+        "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46656245441"
+      }
+    ],
+    "scope": "Reconstruction of automated public install evidence from GitHub artifacts.",
+    "source_sha256": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb",
+    "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+  },
   "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
 }

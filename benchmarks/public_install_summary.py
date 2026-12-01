@@ -98,14 +98,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--expected-summary-sha256", help="verify the retained summary digest before writing")
     for name in ("repository", "version", "wheel-sha256", "source-sha256"):
         parser.add_argument(f"--{name}", required=True)
     args = parser.parse_args()
     try:
         wheel = GitHubWheel(args.repository, args.version, args.wheel_sha256)
         report = summarize(args.root, wheel, args.source_sha256)
+        payload = canonical(report) + b"\n"
+        expected = args.expected_summary_sha256
+        if expected is not None:
+            if not re.fullmatch(r"[0-9a-f]{64}", expected):
+                raise ValueError("expected a lowercase summary SHA-256")
+            observed = sha256(payload).hexdigest()
+            if observed != expected:
+                raise ValueError(f"summary SHA-256 differs from the expected digest (computed {observed})")
         with args.out.open("xb") as handle:
-            handle.write(canonical(report) + b"\n")
+            handle.write(payload)
     except (OSError, ValueError, TypeError, KeyError) as error:
         print(f"public install summary: {error}", file=sys.stderr)
         return 2

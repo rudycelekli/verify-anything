@@ -77,6 +77,21 @@ The 18 failed first attempts all rejected a wheel hash mismatch. Failures appear
 
 Use `--configuration-table` in place of `--out` to reproduce the table.
 
+To reproduce a row while its GitHub Actions artifacts are available, download the raw attempt bundles, including failed attempts, and check the rebuilt summary against its recorded digest. This example reproduces run `46719758726`. Use `recomputed_summary_sha256` for older rows that include that field. The older hosted summaries retained only the final outcome for each configuration. [Recorded summary digests](release-evidence/0.1.0a8-install-reliability-summary.json)
+
+```sh
+gh run download 46719758726 --repo rudycelekli/verify-anything \
+  --pattern 'published-smoke-*' --dir alpha8-attempts
+python -m benchmarks.public_install_summary --root alpha8-attempts \
+  --repository rudycelekli/verify-anything --version 0.1.0a8 \
+  --wheel-sha256 fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24 \
+  --source-sha256 6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb \
+  --expected-summary-sha256 05ab9402eb72be832aa38863ae546592bacab28a82926b282b005e8175d806a3 \
+  --out alpha8-replayed-summary.json
+```
+
+A digest mismatch exits 2 before writing the summary. A verified summary that still contains failed or missing final configurations is written with exit 1. A local recheck matched both the 16-attempt current run and the 21-attempt legacy run, including five retry bundles. Changing a recorded timing caused exit 2 before output. [Reproduction record](release-evidence/0.1.0a8-install-reliability-summary.json)
+
 Reprocessing two retained alpha 8 runs showed **11/16** and **12/16** first-attempt passes. All nine failures rejected a wheel hash mismatch. Both runs reached **16/16** after retrying the failed configurations with the original pin. These are hosted observations for two runs. [Retained run summaries](release-evidence/0.1.0a8.json)
 
 A later run passed **10/16** first attempts. Pip rejected six mismatched downloads that it reported as 429–431 bytes. Retrying just those configurations with the original pin brought the matrix to **16/16**. A local follow-up verified four canonical requests and four fresh-query requests, leaving the failure cause unresolved. [Run and failed download receipts](release-evidence/0.1.0a8-handoff-withdrawal-4de8886.json)
