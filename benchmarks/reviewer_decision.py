@@ -4,12 +4,12 @@ import argparse
 from pathlib import Path
 import sys
 
-from verify_anything.common import canonical_json, digest, fields, read_json, sha256, token
+from verify_anything.common import digest, fields, read_json, sha256, token
 
 from .reviewer_manifest import (
-    CUSTOM_PROFILE, load_frozen, now, parse_utc, private_path, private_root, read_bytes, require, write_document,
+    CUSTOM_PROFILE, now, parse_utc, private_path, private_root, read_bytes, require, write_document,
 )
-from .reviewer_packet import build_packet
+from .reviewer_packet import replay_packet
 
 
 CHECKS = (
@@ -26,24 +26,7 @@ def _read_pinned(root, path, pin, description):
     return document
 
 
-def _source_references(packet, key):
-    references = packet.get(key, [])
-    require(type(references) is list, f"invalid {key} references")
-    for entry in references:
-        fields(entry, ("path", "sha256"))
-    return [(entry["path"], entry["sha256"]) for entry in references]
-
-
-def _named_reference(packet, key, names):
-    if key not in packet:
-        return None
-    source = packet[key]
-    fields(source, names)
-    return tuple(source[name] for name in names)
-
-
 def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path, review_sha):
-    packet = _read_pinned(root, packet_path, packet_sha, "review packet")
     review = _read_pinned(root, review_path, review_sha, "review declaration")
     fields(review, (
         "schema_version", "packet_sha256", "reviewer", "producer", "implementation_owner",
@@ -61,28 +44,8 @@ def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path
     fields(checks, CHECKS)
     require(all(type(result) is bool for result in checks.values()), "review checks must be boolean")
 
-    manifest_sha = packet.get("manifest_sha256")
-    manifest = load_frozen(root, manifest_path, manifest_sha)
-    entries = packet.get("reports")
-    require(type(entries) is dict, "review packet lacks report references")
-    for entry in entries.values():
-        fields(entry, ("path", "sha256", "status"))
-    reports = [(role, entry["path"], entry["sha256"]) for role, entry in entries.items()]
-    plan_refs = packet.get("plans", {})
-    require(type(plan_refs) is dict, "invalid study plan references")
-    for entry in plan_refs.values():
-        fields(entry, ("path", "sha256"))
-    plans = [(role, entry["path"], entry["sha256"]) for role, entry in plan_refs.items()]
-    run_fields = ("index_path", "index_sha256", "evidence_path")
-    rebuilt = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports, plans=plans,
-                           ledgers=_source_references(packet, "label_ledgers"),
-                           baselines=_source_references(packet, "baseline_results"),
-                           candidate_run=_named_reference(packet, "candidate_run", run_fields),
-                           reproduction_run=_named_reference(packet, "reproduction_run", run_fields),
-                           repeatability_evidence=packet.get("repeatability_evidence"),
-                           cost_inputs=_named_reference(packet, "cost_inputs", ("basis_path", "ledger_path", "ledger_sha256")),
-                           lineage_ledger=_named_reference(packet, "lineage_ledger", ("path", "sha256")))
-    require(canonical_json(rebuilt) == canonical_json(packet), "review packet differs from its pinned reports")
+    rebuilt, manifest = replay_packet(root, manifest_path=manifest_path, packet_path=packet_path, packet_sha=packet_sha)
+    entries = rebuilt["reports"]
 
     earliest = parse_utc(manifest["frozen_at"])
     if "candidate" in entries:
@@ -101,7 +64,7 @@ def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path
         )
     return {
         "schema_version": 1, "classification": rebuilt["classification"], "acceptance_profile": rebuilt["acceptance_profile"],
-        "wheel_sha256": rebuilt["wheel_sha256"], "manifest_sha256": manifest_sha,
+        "wheel_sha256": rebuilt["wheel_sha256"], "manifest_sha256": rebuilt["manifest_sha256"],
         "packet_sha256": packet_sha, "review_sha256": review_sha,
         "reviewer": reviewer, "producer": producer, "implementation_owner": owner,
         "decided_at": review["decided_at"], "declared_decision": decision, "declared_checks": checks,

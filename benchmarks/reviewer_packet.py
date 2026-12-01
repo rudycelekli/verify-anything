@@ -369,11 +369,60 @@ def assemble(root, *, manifest_path, manifest_sha, reports, output, plans=(), le
     return address, document["review_packet_complete"]
 
 
+def _source_references(packet, key):
+    references = packet.get(key, [])
+    require(type(references) is list, f"invalid {key} references")
+    for entry in references:
+        fields(entry, ("path", "sha256"))
+    return [(entry["path"], entry["sha256"]) for entry in references]
+
+
+def _named_reference(packet, key, names):
+    if key not in packet:
+        return None
+    source = packet[key]
+    fields(source, names)
+    return tuple(source[name] for name in names)
+
+
+def replay_packet(root, *, manifest_path, packet_path, packet_sha):
+    payload = read_bytes(private_path(root, packet_path))
+    require(digest(packet_sha) and sha256(payload) == packet_sha, "review packet SHA-256 differs from its pin")
+    packet = read_json(payload)
+    require(type(packet) is dict, "review packet must be an object")
+    manifest_sha = packet.get("manifest_sha256")
+    manifest = load_frozen(root, manifest_path, manifest_sha)
+    entries = packet.get("reports")
+    require(type(entries) is dict, "review packet lacks report references")
+    for entry in entries.values():
+        fields(entry, ("path", "sha256", "status"))
+    reports = [(role, entry["path"], entry["sha256"]) for role, entry in entries.items()]
+    plan_refs = packet.get("plans", {})
+    require(type(plan_refs) is dict, "invalid study plan references")
+    for entry in plan_refs.values():
+        fields(entry, ("path", "sha256"))
+    plans = [(role, entry["path"], entry["sha256"]) for role, entry in plan_refs.items()]
+    run_fields = ("index_path", "index_sha256", "evidence_path")
+    rebuilt = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports, plans=plans,
+                           ledgers=_source_references(packet, "label_ledgers"),
+                           baselines=_source_references(packet, "baseline_results"),
+                           candidate_run=_named_reference(packet, "candidate_run", run_fields),
+                           reproduction_run=_named_reference(packet, "reproduction_run", run_fields),
+                           repeatability_evidence=packet.get("repeatability_evidence"),
+                           cost_inputs=_named_reference(packet, "cost_inputs", ("basis_path", "ledger_path", "ledger_sha256")),
+                           lineage_ledger=_named_reference(packet, "lineage_ledger", ("path", "sha256")))
+    require(canonical_json(rebuilt) == canonical_json(packet), "review packet differs from its pinned reports")
+    return rebuilt, manifest
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
-    for name in ("manifest", "manifest-sha256", "out"):
-        parser.add_argument(f"--{name}", required=True)
+    parser.add_argument("--manifest", required=True)
+    parser.add_argument("--manifest-sha256")
+    parser.add_argument("--out")
+    parser.add_argument("--verify-packet", nargs=2, metavar=("PATH", "SHA256"),
+                        help="replay an existing packet using its recorded source references")
     parser.add_argument("--report", action="append", nargs=3, default=[], metavar=("ROLE", "PATH", "SHA256"))
     parser.add_argument("--plan", action="append", nargs=3, default=[], metavar=("ROLE", "PATH", "SHA256"))
     parser.add_argument("--ledger", action="append", nargs=2, default=[], metavar=("PATH", "SHA256"))
@@ -384,8 +433,26 @@ def main():
     parser.add_argument("--cost-inputs", nargs=3, metavar=("BASIS", "LEDGER", "SHA256"))
     parser.add_argument("--lineage-ledger", nargs=2, metavar=("PATH", "SHA256"))
     args = parser.parse_args()
+    assembly = (args.manifest_sha256, args.out, args.report, args.plan, args.ledger, args.baseline,
+                args.candidate_run, args.reproduction_run, args.repeatability_evidence, args.cost_inputs,
+                args.lineage_ledger)
+    if args.verify_packet is not None and any(assembly):
+        parser.error("--verify-packet cannot be combined with assembly options")
+    if args.verify_packet is None and not (args.manifest_sha256 and args.out):
+        parser.error("assembly requires --manifest-sha256 and --out")
     try:
-        address, complete = assemble(private_root(args.root), manifest_path=args.manifest,
+        root = private_root(args.root)
+        if args.verify_packet is not None:
+            path, pin = args.verify_packet
+            packet, _ = replay_packet(root, manifest_path=args.manifest, packet_path=path, packet_sha=pin)
+            summary = {key: packet[key] for key in (
+                "classification", "wheel_sha256", "review_packet_complete", "missing_reports", "unresolved_reports",
+                "release_qualified",
+            )}
+            summary["packet_sha256"] = pin
+            sys.stdout.buffer.write(canonical_json(summary) + b"\n")
+            return 0 if packet["review_packet_complete"] and not packet["unresolved_reports"] else 1
+        address, complete = assemble(root, manifest_path=args.manifest,
                                      manifest_sha=args.manifest_sha256, reports=args.report, output=args.out,
                                      plans=args.plan, ledgers=args.ledger, baselines=args.baseline,
                                      candidate_run=args.candidate_run, reproduction_run=args.reproduction_run,

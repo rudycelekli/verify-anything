@@ -288,6 +288,17 @@ Pass the candidate's original receipt index and evidence directory as `--candida
 
 Pass the second run's original receipt index and evidence directory as `--reproduction-run`. Packet assembly and decision replay use both evidence stores to rebuild reproduction agreement and check for reused executions. A revoked receipt prevents review. The primary receipts, verdicts and environments must match the candidate report. A reviewer-held reproduction assessment needs both original runs.
 
+### Replay the packet before deciding
+
+In the receiving environment, install the exact wheel and use the same source revision as the packet assembler. Keep the original evidence and its relative paths intact. Replay with the packet hash from the separate review log.
+
+```sh
+python -m benchmarks.reviewer_packet --root "$review_root" --manifest manifest.json \
+  --verify-packet review-packet.json "$packet_sha"
+```
+
+The command checks the pinned packet, rebuilds its assessments from their recorded sources, and prints a JSON status without writing to the study. Exit 0 means a complete packet with resolved assessments. Exit 1 means a replayed packet has missing or unresolved assessments. Exit 2 indicates invalid or changed evidence. The status retains the wheel hash and study classification. Reviewer identity, independence, and release authorization still need separate verification.
+
 ### Record the protected evaluation decision
 
 After inspecting the pinned reports and original evidence, the independent reviewer writes `review.json` with `schema_version` 1, the exact `packet_sha256`, the pseudonymous `reviewer`, `producer`, and `implementation_owner` identifiers, a UTC `decided_at` timestamp, and a `decision` of `ACCEPT`, `REJECT`, or `DEFER`. The reviewer must differ from the producer and implementation owner. The `checks` object contains these booleans:
