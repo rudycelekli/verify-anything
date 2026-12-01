@@ -9,6 +9,7 @@ from typing import Any
 
 from . import Contract, DockerCandidate, EvidenceStore, VerifyAnythingError, __version__, verify, verify_candidate
 from .common import digest, encode_json
+from .comparison_policy import ComparisonPolicyError, load_policy
 
 
 _EXIT_CODES = {"ACCEPTED": 0, "REJECTED": 1, "INCONCLUSIVE": 2}
@@ -65,8 +66,11 @@ def _parser() -> argparse.ArgumentParser:
     compare = commands.add_parser("compare-contract", help="Evaluate a proposed contract against saved snapshots.")
     compare.add_argument("--contract", type=Path, required=True)
     compare.add_argument("--evidence-dir", type=Path, required=True)
-    compare.add_argument("--preserve-verdicts", action="store_true",
-                         help="Require every requested receipt to retain its original verdict.")
+    policy = compare.add_mutually_exclusive_group()
+    policy.add_argument("--preserve-verdicts", action="store_true",
+                        help="Require every requested receipt to retain its original verdict.")
+    policy.add_argument("--expect-transitions", type=Path,
+                        help="Require exactly the receipt changes declared in a JSON policy.")
     compare.add_argument("run_ids", nargs="+", type=_run_id, metavar="RUN_ID")
     revoke = commands.add_parser("revoke", help="Append an operator revocation for a stored run.")
     revoke.add_argument("--reason", required=True)
@@ -227,18 +231,22 @@ def main(argv: list[str] | None = None) -> int:
             return _error("INVALID_CONTRACT", error)
         try:
             store = EvidenceStore(args.evidence_dir)
-            if args.preserve_verdicts:
-                comparison = store.compare_contracts(args.run_ids, proposed, preserve_verdicts=True)
+            expected = load_policy(args.expect_transitions) if args.expect_transitions is not None else None
+            if args.preserve_verdicts or expected is not None:
+                comparison = store.compare_contracts(args.run_ids, proposed, preserve_verdicts=args.preserve_verdicts,
+                                                     expected_transitions=expected)
             elif len(args.run_ids) == 1:
                 comparison = store.compare_contract(args.run_ids[0], proposed)
                 verdict = comparison["proposed"]["verdict"]
             else:
                 comparison = store.compare_contracts(args.run_ids, proposed)
                 verdict = comparison["verdict"]
+        except ComparisonPolicyError as error:
+            return _error("INVALID_TRANSITION_POLICY", error)
         except (VerifyAnythingError, OSError) as error:
             return _error("CONTRACT_COMPARISON_UNAVAILABLE", error, inconclusive=True)
         _emit(comparison)
-        if args.preserve_verdicts:
+        if args.preserve_verdicts or expected is not None:
             return {"PASS": 0, "FAIL": 1, "INCONCLUSIVE": 2}[comparison["gate"]["status"]]
         return _EXIT_CODES[verdict]
 

@@ -59,6 +59,27 @@ This mode always emits a batch report, even for one run. The `gate` field gives 
 
 In Python, call `EvidenceStore.compare_contracts(run_ids, proposed_contract, preserve_verdicts=True)` and read `gate.status`. Use the default mode when your CI rule requires every run to be accepted under the proposal.
 
+### Gate intentional verdict changes
+
+Use `--expect-transitions policy.json` when a proposed contract is supposed to change some decisions. Pin the entire receipt set and the proposed contract's canonical SHA-256, available as `proposed_contract_sha256` in the preview report. Replace the placeholders below with your actual digest and run IDs. Each run omitted from `transitions` must preserve its original verdict.
+
+```json
+{
+  "schema_version": 1,
+  "proposed_contract_sha256": "PROPOSAL_SHA256",
+  "run_ids": ["RUN_ID_1", "RUN_ID_2"],
+  "transitions": {
+    "RUN_ID_1": {"original": "REJECTED", "proposed": "ACCEPTED"}
+  }
+}
+```
+
+```sh
+verify-anything compare-contract RUN_ID_1 RUN_ID_2 --contract proposal.json --evidence-dir ./evidence --expect-transitions policy.json
+```
+
+Exit 0 means every expected change occurred and every other verdict was preserved. Exit 1 means a change was unexpected, an expected change did not occur, or an original verdict differed from its declaration. Exit 2 means evidence was unavailable and there was no confirmed mismatch. Exit 3 means the policy is invalid or its contract or receipt set differs from the command. The report includes the canonical policy digest and the expected and actual verdicts for each mismatch. In Python, pass the same document as `expected_transitions=policy` to `EvidenceStore.compare_contracts`.
+
 Run `python examples/external_checker.py` to register a third-party checker through the SDK. The adapter checks a UTF-8 notice heading through the read-only snapshot interface. It emits a reason code and leaves input bytes in the snapshot. Use trusted application code to register adapters.
 
 ## Experimental MCP

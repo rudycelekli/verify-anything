@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from .checks import CheckStatus
 from .common import VerifyAnythingError, canonical_json, digest, fields, read_json, relative_path, sha256, token
+from .comparison_policy import ComparisonPolicyError, prepare_policy, transition_gate
 from .contract import Contract, snapshot_limits
 from .engine import CheckResult, Result, Verdict, _replay, _snapshot_policy, _verdict
 from .snapshot import Entry, Snapshot
@@ -420,13 +421,20 @@ class EvidenceStore:
         if self._revocation_from(root, run_id) is not None:
             raise VerifyAnythingError("evidence run has been revoked")
 
-    def compare_contracts(self, run_ids, proposed: Contract, *, checkers=None, preserve_verdicts: bool = False) -> dict:
-        """Compare distinct receipts and optionally evaluate whether every verdict was preserved."""
+    def compare_contracts(
+        self, run_ids, proposed: Contract, *, checkers=None, preserve_verdicts: bool = False,
+        expected_transitions: dict | None = None,
+    ) -> dict:
+        """Compare distinct receipts and optionally enforce an expected verdict policy."""
         if isinstance(run_ids, str) or not isinstance(proposed, Contract):
             raise VerifyAnythingError("expected evidence run IDs and a proposed Contract")
         identifiers = tuple(run_ids)
         if not identifiers or not all(digest(run_id) for run_id in identifiers) or len(set(identifiers)) != len(identifiers):
             raise VerifyAnythingError("expected one or more distinct evidence run IDs")
+        if preserve_verdicts and expected_transitions is not None:
+            raise ComparisonPolicyError("select either verdict preservation or expected transitions")
+        policy = (prepare_policy(expected_transitions, identifiers, proposed)
+                  if expected_transitions is not None else None)
         proposed.validate(checkers=checkers)
         rows = {}
         with _directory(self.path, missing=_MISSING_STORE) as root:
@@ -442,7 +450,11 @@ class EvidenceStore:
                     self._require_unrevoked(root, run_id)
                 except (VerifyAnythingError, OSError) as error:
                     rows[run_id] = _comparison_error(run_id, error)
-        return _comparison_batch(proposed, list(rows.values()), preserve_verdicts=preserve_verdicts)
+        report = _comparison_batch(proposed, list(rows.values()), preserve_verdicts=preserve_verdicts)
+        if policy is not None:
+            expected, policy_sha256 = policy
+            report["gate"] = transition_gate(expected, policy_sha256, report["comparisons"], report["runs_unavailable"])
+        return report
 
     def revoke(self, run_id: str, reason: str) -> dict:
         """Append one terminal revocation to the local trust ledger."""

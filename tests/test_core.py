@@ -671,6 +671,54 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(report["runs_unavailable"], 1)
         self.assertEqual(report["transitions"]["ACCEPTED"]["REJECTED"], 1)
 
+    def test_compare_contract_gates_intentional_changes_on_exact_receipt_cohort(self):
+        changed = self.store.write(self.result)
+        (self.after / "out").write_text("new marker")
+        unchanged = self.store.write(verify(self.contract, before=self.before, after=self.after))
+        missing = "1" * 64
+        proposed = Contract.from_dict(document(declaration("text_contains", {"path": "out", "text": "new marker"})))
+        contract_path, policy_path = self.root / "proposal.json", self.root / "policy.json"
+        contract_path.write_text(json.dumps(proposed.to_dict()))
+        invocation = [sys.executable, "-m", "verify_anything", "compare-contract", "--contract", str(contract_path),
+                      "--evidence-dir", str(self.store.path), "--expect-transitions", str(policy_path)]
+        wanted = {"original": "ACCEPTED", "proposed": "REJECTED"}
+        original_policy = {"schema_version": 1, "proposed_contract_sha256": proposed.sha256,
+                           "run_ids": [changed, unchanged], "transitions": {changed: wanted}}
+
+        for ids, declared, status, code, mismatches in (
+            ([unchanged, changed], {changed: wanted}, "PASS", 0, []),
+            ([changed, unchanged], {}, "FAIL", 1, [changed]),
+            ([changed, unchanged], {unchanged: wanted}, "FAIL", 1, [changed, unchanged]),
+            ([changed, missing], {changed: wanted, missing: wanted}, "INCONCLUSIVE", 2, []),
+            ([changed, missing], {}, "FAIL", 1, [changed]),
+        ):
+            with self.subTest(ids=ids, declared=declared):
+                policy = original_policy | {"run_ids": list(reversed(ids)), "transitions": declared}
+                policy_path.write_text(json.dumps(policy))
+                process = subprocess.run([*invocation, *ids], capture_output=True, check=False, timeout=10)
+                self.assertEqual(process.returncode, code, process.stderr)
+                report = json.loads(process.stdout)
+                self.assertEqual(report, self.store.compare_contracts(ids, proposed, expected_transitions=policy))
+                self.assertEqual(report["gate"]["status"], status)
+                self.assertEqual([row["source_run_id"] for row in report["gate"]["mismatches"]], mismatches)
+                self.assertEqual(report["gate"]["transitions_declared"], len(declared))
+                self.assertEqual(report["runs_unavailable"], int(missing in ids))
+
+        for policy, ids, message in (
+            (original_policy, [changed], "exactly the requested run IDs"),
+            (original_policy | {"proposed_contract_sha256": "0" * 64}, [changed, unchanged], "proposed contract"),
+            (original_policy | {"transitions": {missing: wanted}}, [changed, unchanged], "requested run ID"),
+            (original_policy | {"transitions": {changed: {"original": [], "proposed": "REJECTED"}}},
+             [changed, unchanged], "two distinct verdicts"),
+        ):
+            with self.subTest(message=message):
+                policy_path.write_text(json.dumps(policy))
+                process = subprocess.run([*invocation, *ids], capture_output=True, check=False, timeout=10)
+                self.assertEqual(process.returncode, 3, process.stderr)
+                error = json.loads(process.stdout)["error"]
+                self.assertEqual(error["code"], "INVALID_TRANSITION_POLICY")
+                self.assertIn(message, error["message"])
+
     def test_complete_replay_and_version_mismatch(self):
         run_id = self.store.write(self.result)
         original = self.store.read(run_id)["result"]
