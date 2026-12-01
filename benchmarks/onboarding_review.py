@@ -31,7 +31,8 @@ def evaluate_review(root, *, report_path, report_sha, review_path, review_sha, p
     scored_at = _utc(report.get("scored_at"))
     require(scored_at <= _utc(review["decided_at"]) <= _utc(now()), "onboarding review time precedes scoring or is in the future")
     current = evaluate(root, plan=plan, plan_sha=report.get("plan_sha256"), observations=observations,
-                       observations_sha=report.get("observations_sha256"), scored_at=scored_at)
+                       observations_sha=report.get("observations_sha256"), scored_at=scored_at,
+                       require_current_head=decision == "ACCEPT")
     require(canonical_json(current) == canonical_json(report), "onboarding score differs from replayed study records")
     accepted = decision == "ACCEPT"
     if accepted:

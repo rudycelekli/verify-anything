@@ -167,6 +167,8 @@ The enrollment command publishes the current plan path and hash in `.enrollment-
 
 Before a session, verify the plan from the separate observer log and check remaining slots. This read-only command verifies the installed wheel, frozen protocol, and any rolling enrollment history. It emits platform and architecture counts without participant IDs. Exit 1 means the inspected plan differs from the locally published head. Confirm the reported head against the separate observer log before using it. Exit 2 indicates invalid evidence. An empty roster or a new plan without a published head can still pass inspection.
 
+When a local head exists, new scoring and acceptance decisions require its exact plan path and hash. Older reports remain available for reproduction and for recording a deferral or rejection. Confirm the current head against the separately logged plan pin before scoring or accepting a rolling study.
+
 ```sh
 python -m benchmarks.onboarding_study --root "$study_root" \
   --inspect-plan --plan plan.json --plan-sha "$plan_sha"

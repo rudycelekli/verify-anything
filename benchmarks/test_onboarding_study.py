@@ -252,6 +252,10 @@ class OnboardingStudyTests(unittest.TestCase):
             with self.assertRaisesRegex(VerifyAnythingError, "parent is stale"):
                 extend_plan(self.root, **(options | {"additions": "second.json", "out": "fork.json"}))
             self.assertFalse((self.root / "fork.json").exists())
+            observations_pin = write_document(self.root / "observations.json", [])
+            score_inputs = {"plan": "plan-1.json", "plan_sha": pin, "observations": "observations.json",
+                            "observations_sha": observations_pin}
+            historical = score(self.root, **score_inputs, out="historical.json")
             final = extend_plan(self.root, plan="plan-1.json", plan_sha=pin, additions="second.json", out="plan-2.json")
             head = read_json((state / "head.json").read_bytes())
             self.assertEqual(head, {"path": "plan-2.json", "sha256": final})
@@ -265,6 +269,26 @@ class OnboardingStudyTests(unittest.TestCase):
             self.assertNotIn("roster", current)
             self.assertEqual([row["participant"] for row in read_json((self.root / "plan-2.json").read_bytes())["roster"]],
                              ["first", "second"])
+            with self.assertRaisesRegex(VerifyAnythingError, "rolling enrollment plan is stale"):
+                score(self.root, **score_inputs, out="stale.json")
+            self.assertFalse((self.root / "stale.json").exists())
+            score(self.root, **(score_inputs | {"plan": "plan-2.json", "plan_sha": final}), out="latest.json")
+            latest = read_json((self.root / "latest.json").read_bytes())
+            self.assertEqual(latest["platforms"][self.platform]["attempts_preregistered"], 2)
+
+            declaration = {"schema_version": 1, "report_sha256": historical["report_sha256"],
+                           "reviewer": "reviewer", "observer": "observer", "decision": "DEFER",
+                           "decided_at": datetime.now(timezone.utc).isoformat(), "checks": dict.fromkeys(CHECKS, True)}
+            review_inputs = {"plan": "plan-1.json", "observations": "observations.json", "report_path": "historical.json",
+                             "report_sha": historical["report_sha256"]}
+            defer = write_document(self.root / "defer.json", declaration)
+            _, accepted = record(self.root, **review_inputs, review_path="defer.json", review_sha=defer,
+                                 output="deferred.json")
+            self.assertFalse(accepted)
+            accept = write_document(self.root / "accept.json", declaration | {"decision": "ACCEPT"})
+            with self.assertRaisesRegex(VerifyAnythingError, "rolling enrollment plan is stale"):
+                record(self.root, **review_inputs, review_path="accept.json", review_sha=accept, output="accepted.json")
+            self.assertFalse((self.root / "accepted.json").exists())
 
     def test_complete_synthetic_cohort_cannot_set_observed_targets_met(self):
         roster = [

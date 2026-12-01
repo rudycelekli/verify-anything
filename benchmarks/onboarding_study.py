@@ -479,16 +479,19 @@ def _load_study(root, plan, plan_sha):
     return study, roster, frozen_at, enrolled, genesis_sha
 
 
+def _published_enrollment_head(root, genesis_sha):
+    if genesis_sha is None:
+        return None
+    return _read_enrollment_head(private_path(root, f".enrollment-{genesis_sha}/head.json"))
+
+
 def inspect_plan(root, *, plan, plan_sha):
     study, roster, frozen_at, _, genesis_sha = _load_study(root, plan, plan_sha)
     require(frozen_at is not None, "plan inspection requires a frozen study")
-    current = None
-    if genesis_sha is not None:
-        head = private_path(root, f".enrollment-{genesis_sha}/head.json")
-        current = _read_enrollment_head(head)
-        if current is not None and current != {"path": plan, "sha256": plan_sha}:
-            _, _, _, _, current_genesis = _load_study(root, current["path"], current["sha256"])
-            require(current_genesis == genesis_sha, "enrollment head belongs to a different study history")
+    current = _published_enrollment_head(root, genesis_sha)
+    if current is not None and current != {"path": plan, "sha256": plan_sha}:
+        _, _, _, _, current_genesis = _load_study(root, current["path"], current["sha256"])
+        require(current_genesis == genesis_sha, "enrollment head belongs to a different study history")
     platforms = {}
     targets = study.get("enrollment_targets", {})
     counts = Counter(roster.values())
@@ -538,8 +541,8 @@ def _timing_summary(attempts):
     return summaries
 
 
-def evaluate(root, *, plan, plan_sha, observations, observations_sha, scored_at):
-    study, roster, frozen_at, enrolled, _ = _load_study(root, plan, plan_sha)
+def evaluate(root, *, plan, plan_sha, observations, observations_sha, scored_at, require_current_head=False):
+    study, roster, frozen_at, enrolled, genesis_sha = _load_study(root, plan, plan_sha)
     observer_recorded = study["classification"] == "observer-recorded"
     delivery_bound = study["schema_version"] >= 2
     timing_bound = study["schema_version"] >= TIMED_STUDY_SCHEMA
@@ -591,6 +594,10 @@ def evaluate(root, *, plan, plan_sha, observations, observations_sha, scored_at)
                     "verified_timing_by_outcome": _timing_summary(selected),
                 }
             results[platform]["by_architecture"] = by_architecture
+    if require_current_head:
+        current = _published_enrollment_head(root, genesis_sha)
+        require(current is None or current == {"path": plan, "sha256": plan_sha},
+                "rolling enrollment plan is stale. Inspect the current head and confirm the separate plan pin")
     return {
         "schema_version": 1, "study_id": study["study_id"], "classification": study["classification"],
         "delivery_route": study["delivery_route"], "wheel_sha256": wheel_sha,
@@ -611,7 +618,7 @@ def evaluate(root, *, plan, plan_sha, observations, observations_sha, scored_at)
 
 def score(root, *, plan, plan_sha, observations, observations_sha, out):
     report = evaluate(root, plan=plan, plan_sha=plan_sha, observations=observations,
-                      observations_sha=observations_sha, scored_at=_utc(now()))
+                      observations_sha=observations_sha, scored_at=_utc(now()), require_current_head=True)
     address = write_document(private_path(root, out), report)
     return {"report_sha256": address, "targets_met": report["targets_met"]}
 
