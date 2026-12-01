@@ -10,6 +10,8 @@ import sys
 
 
 VERDICTS = ("ACCEPTED", "REJECTED", "INCONCLUSIVE")
+EVIDENCE = ("--evidence-dir", "evidence")
+REVOCATION_REASON = "synthetic handoff revocation"
 
 
 def _cli(root, *arguments, expected_exit=0):
@@ -24,11 +26,29 @@ def _cli(root, *arguments, expected_exit=0):
 
 def produce(root):
     root.mkdir()
-    demo = _cli(root, "demo", "--evidence-dir", "evidence")
+    demo = _cli(root, "demo", *EVIDENCE)
+    revocation_demo = _cli(root, "demo", *EVIDENCE)
+    revoked_id = next(case["run_id"] for case in revocation_demo["cases"] if case["verdict"] == "ACCEPTED")
+    demo["revocation"] = _cli(root, "revoke", revoked_id, "--reason", REVOCATION_REASON, *EVIDENCE)
     (root / "demo.json").write_text(json.dumps(demo) + "\n", encoding="utf-8")
 
 
-def replay(root, expected_source):
+def _check_revocation(root, event, expected_source):
+    run_id = event["run_id"]
+    inspection = _cli(root, "inspect", run_id, *EVIDENCE)
+    original = inspection["manifest"]["result"]
+    if (inspection["run_id"] != run_id or inspection["revocation"] != event
+            or original["verdict"] != "ACCEPTED" or original["environment"]["system"] != expected_source
+            or event["reason"] != REVOCATION_REASON):
+        raise ValueError("transferred store lacks the expected revocation of accepted evidence")
+    denied = _cli(root, "replay", run_id, *EVIDENCE, expected_exit=2)
+    if (denied.get("verdict") != "INCONCLUSIVE" or denied["error"]["code"] != "EVIDENCE_UNAVAILABLE"
+            or "revoked" not in denied["error"]["message"]):
+        raise ValueError("transferred revocation did not block replay")
+    return {"run_id": run_id, "policy": "revoked", "verdict": denied["verdict"], "exit_code": 2}
+
+
+def replay(root, expected_source, *, require_revocation=False):
     demo = json.loads((root / "demo.json").read_bytes())
     cases = demo["cases"]
     if (demo.get("synthetic") is not True or demo.get("passed") is not True
@@ -45,8 +65,8 @@ def replay(root, expected_source):
     results = []
     for code, case in enumerate(cases):
         run_id = case["run_id"]
-        original = _cli(root, "inspect", run_id, "--evidence-dir", "evidence")["manifest"]["result"]
-        observed = _cli(root, "replay", run_id, "--evidence-dir", "evidence", expected_exit=code)
+        original = _cli(root, "inspect", run_id, *EVIDENCE)["manifest"]["result"]
+        observed = _cli(root, "replay", run_id, *EVIDENCE, expected_exit=code)
         if (original["environment"]["system"] != expected_source or observed["environment"]["system"] != receiver
                 or observed["provenance"]["observer"] != "evidence-replay/v1"
                 or observed["provenance"]["source_run_id"] != run_id
@@ -55,7 +75,15 @@ def replay(root, expected_source):
                 or observed["snapshots"] != original["snapshots"]):
             raise ValueError(f"handoff replay changed {case['verdict']} evidence or provenance")
         results.append({"run_id": run_id, "verdict": case["verdict"], "exit_code": code})
-    return {"source_system": expected_source, "receiver_system": receiver, "cases": results}
+    report = {"source_system": expected_source, "receiver_system": receiver, "cases": results}
+    if "revocation" in demo:
+        revocation = _check_revocation(root, demo["revocation"], expected_source)
+        if revocation["run_id"] in run_ids:
+            raise ValueError("the revocation must refer to a separate evidence run")
+        report["revoked_case"] = revocation
+    elif require_revocation:
+        raise ValueError("handoff is missing its revocation test")
+    return report
 
 
 def main():
@@ -66,14 +94,16 @@ def main():
     receiver = commands.add_parser("replay")
     receiver.add_argument("handoff", type=Path)
     receiver.add_argument("--source-system", required=True, choices=("Linux", "Darwin"))
+    receiver.add_argument("--require-revocation", action="store_true")
     args = parser.parse_args()
     try:
         if args.command == "produce":
             produce(args.handoff)
         else:
-            print(json.dumps(replay(args.handoff, args.source_system), indent=2))
+            report = replay(args.handoff, args.source_system, require_revocation=args.require_revocation)
+            print(json.dumps(report, indent=2))
         return 0
-    except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError) as exc:
+    except (KeyError, StopIteration, TypeError, ValueError, OSError, subprocess.SubprocessError) as exc:
         print(f"demo handoff: {exc}", file=sys.stderr)
         return 1
 
