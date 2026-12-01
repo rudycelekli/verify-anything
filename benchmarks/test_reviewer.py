@@ -446,7 +446,12 @@ class ReviewerKitTests(unittest.TestCase):
                 for row in plan["cases"]:
                     label = originals[row["input"]["contract"]]["expected"]
                     verdict = {"task_tests": "ACCEPTED", "independent_reference": label, "model_judge": "ERROR"}[method]
-                    attempts.append({"id": row["id"], "verdict": verdict, "elapsed_ns": 10})
+                    observation = {"id": row["id"], "verdict": verdict, "elapsed_ns": 10}
+                    if method == "model_judge" and label in ("ACCEPTED", "REJECTED"):
+                        observation["error_kind"] = "timeout" if label == "ACCEPTED" else "not-run"
+                        if observation["error_kind"] == "not-run":
+                            observation["elapsed_ns"] = 0
+                    attempts.append(observation)
                 raw = f"{method}-observations.json"
                 write_document(work / raw, list(reversed(attempts)))
                 filename = f"{method}.json"
@@ -458,6 +463,13 @@ class ReviewerKitTests(unittest.TestCase):
             write_document(work / "missing-attempt.json", attempts[:-1])
             with self.assertRaisesRegex(VerifyAnythingError, "omits cases"):
                 seal("model_judge", "missing-attempt.json", "unsealed.json")
+            unattempted = next(row for row in attempts if row.get("error_kind") == "not-run")
+            invalid_cases = (({"elapsed_ns": 20}, "unattempted"), ({"verdict": "INCONCLUSIVE"}, "error kind"))
+            for index, (amended, error) in enumerate(invalid_cases):
+                invalid = f"invalid-attempt-{index}.json"
+                write_document(work / invalid, [row | amended if row is unattempted else row for row in attempts])
+                with self.assertRaisesRegex(VerifyAnythingError, error):
+                    seal("model_judge", invalid, "unsealed.json")
             (work / "protocol.txt").write_bytes(b"changed instructions")
             with self.assertRaisesRegex(VerifyAnythingError, "protocol differs"):
                 seal("model_judge", raw, "unsealed.json")
@@ -476,6 +488,16 @@ class ReviewerKitTests(unittest.TestCase):
             self.assertEqual(report["paired"]["independent_reference"]["both_match_expected"], 3)
             self.assertEqual(report["paired"]["task_tests"]["verify_anything_only_matches_expected"], 2)
             self.assertTrue(all(row["ERROR"] == 1 for row in report["methods"]["model_judge"]["confusion"].values()))
+            model = report["methods"]["model_judge"]
+            self.assertEqual(model["execution"]["errors"], {"not-run": 1, "timeout": 1, "unspecified": 1})
+            self.assertEqual(model["execution"]["verdicts_returned"], 0)
+            self.assertEqual(model["time"]["samples"], 2)
+            self.assertEqual(model["execution"]["error_time"]["samples"], 2)
+            for method, samples in (("model_judge", 0), ("task_tests", 1), ("independent_reference", 3)):
+                paired_time = report["paired"][method]["time_on_same_correct_cases"]
+                self.assertEqual(paired_time[method]["samples"], samples)
+                self.assertEqual(paired_time["verify_anything"]["samples"], samples)
+            self.assertIsNone(report["paired"]["model_judge"]["time_on_same_correct_cases"]["model_judge"]["p50_ms"])
             self.assertFalse(report["release_qualified"])
 
     def test_protected_freeze_requires_an_exact_wheel_pin(self):

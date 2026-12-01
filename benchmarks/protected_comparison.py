@@ -1,6 +1,7 @@
 """Join independently pinned baseline outcomes to reviewer-only verdict labels."""
 
 import argparse
+from collections import Counter
 from pathlib import Path
 import re
 from secrets import SystemRandom, token_hex
@@ -10,12 +11,13 @@ from verify_anything.common import digest, fields, read_json, sha256
 
 from .reviewer import BOOTSTRAP_REPLICATES, METHOD
 from .reviewer_manifest import load_frozen, private_path, private_root, read_bytes, require, write_document
-from .run import canonical, paired_comparison, summary
+from .run import canonical, paired_comparison, summary, timings
 
 
 BASELINES = ("task_tests", "independent_reference", "model_judge")
 VERDICTS = ("ACCEPTED", "REJECTED", "INCONCLUSIVE", "ERROR")
 METHOD_PINS = ("implementation_sha256", "protocol_sha256")
+ERROR_KINDS = ("timeout", "execution-failed", "invalid-output", "unavailable", "not-run")
 
 
 def _read(root, path, identity):
@@ -93,7 +95,13 @@ def _plan_cases(plan, manifest, manifest_sha):
 def _observation(row):
     verdict, elapsed = row["verdict"], row["elapsed_ns"]
     require(verdict in VERDICTS and type(elapsed) is int and elapsed >= 0, "invalid observed verdict or duration")
-    return {"verdict": verdict, "elapsed_ns": elapsed}
+    result = {"verdict": verdict, "elapsed_ns": elapsed}
+    if "error_kind" in row:
+        kind = row["error_kind"]
+        require(verdict == "ERROR" and kind in ERROR_KINDS, "invalid baseline error kind")
+        require(kind != "not-run" or elapsed == 0, "an unattempted baseline cannot report runtime")
+        result["error_kind"] = kind
+    return result
 
 
 def _baseline(document, plan, plan_sha, cases):
@@ -107,7 +115,7 @@ def _baseline(document, plan, plan_sha, cases):
     require(type(document["observations"]) is list, "baseline observations must be a list")
     rows = {}
     for row in document["observations"]:
-        fields(row, ("id", "input_sha256", "verdict", "elapsed_ns"))
+        fields(row, ("id", "input_sha256", "verdict", "elapsed_ns"), ("error_kind",))
         identifier = row["id"]
         require(type(identifier) is str and identifier in cases and identifier not in rows,
                 "unknown or repeated baseline case")
@@ -115,6 +123,32 @@ def _baseline(document, plan, plan_sha, cases):
         rows[identifier] = _observation(row)
     require(rows.keys() == cases.keys(), "baseline omits cases from the comparison plan")
     return method, rows
+
+
+def _method_report(rows, method):
+    outcomes = [row["methods"][method] for row in rows]
+    errors = Counter(item.get("error_kind", "unspecified") for item in outcomes if item["verdict"] == "ERROR")
+    timed = [item for item in outcomes if item.get("error_kind") != "not-run"]
+    return summary(rows, method, bootstrap=BOOTSTRAP_REPLICATES) | {
+        "time": timings([item["elapsed_ns"] for item in timed]),
+        "execution": {
+            "cases": len(outcomes), "verdicts_returned": len(outcomes) - errors.total(), "errors": dict(errors),
+            "error_time": timings([item["elapsed_ns"] for item in timed if item["verdict"] == "ERROR"]),
+        },
+    }
+
+
+def _paired_report(rows, baseline):
+    matched = [
+        row for row in rows
+        if row["methods"]["verify_anything"]["verdict"] == row["methods"][baseline]["verdict"] == row["expected"]
+    ]
+    return paired_comparison(rows, baseline, bootstrap=BOOTSTRAP_REPLICATES) | {
+        "time_on_same_correct_cases": {
+            method: timings([row["methods"][method]["elapsed_ns"] for row in matched])
+            for method in ("verify_anything", baseline)
+        },
+    }
 
 
 def compare(root, *, manifest, manifest_sha, plan_path, plan_sha, candidate_path, candidate_sha, baselines, output):
@@ -151,9 +185,8 @@ def compare(root, *, manifest, manifest_sha, plan_path, plan_sha, candidate_path
         "wheel_sha256": candidate.get("wheel_sha256"),
         "baseline_sha256": {name: identity for name, (identity, _) in methods.items()},
         "case_count": len(rows),
-        "methods": {name: summary(rows, name, bootstrap=BOOTSTRAP_REPLICATES)
-                    for name in ("verify_anything", *BASELINES)},
-        "paired": {name: paired_comparison(rows, name, bootstrap=BOOTSTRAP_REPLICATES) for name in BASELINES},
+        "methods": {name: _method_report(rows, name) for name in ("verify_anything", *BASELINES)},
+        "paired": {name: _paired_report(rows, name) for name in BASELINES},
         "observations": rows, "release_qualified": False,
     }
     return write_document(private_path(root, output), report)

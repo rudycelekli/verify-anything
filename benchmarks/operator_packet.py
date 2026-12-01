@@ -76,7 +76,7 @@ def seal_report(packet, work, *, plan_sha, method, implementation, protocol, obs
     require(type(raw) is list, "baseline observations must be a list")
     rows = {}
     for row in raw:
-        fields(row, ("id", "verdict", "elapsed_ns"))
+        fields(row, ("id", "verdict", "elapsed_ns"), ("error_kind",))
         identifier = row["id"]
         require(type(identifier) is str and identifier in cases and identifier not in rows,
                 "unknown or repeated baseline case")

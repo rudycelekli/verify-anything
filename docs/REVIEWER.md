@@ -163,7 +163,7 @@ python -m benchmarks.operator_packet verify --packet "$operator_packet" --plan-s
 
 Each operator records a result for every case, including failed executions. An independently usable packet follows the artifact-evaluation practice of documenting how to exercise the inputs and reproduce the measurements. [ACM SIGSIM artifact evaluation](https://sigsim.acm.org/conf/pads/2025/blog/artifact-evaluation/)
 
-Keep operator files in a separate private directory. Save `observations.json` as an array with one row per case. Each row has `id`, `verdict` (`ACCEPTED`, `REJECTED`, `INCONCLUSIVE`, or `ERROR`), and integer `elapsed_ns`. Seal the results with the implementation and protocol files whose hashes were preregistered. For a large model or multi-file implementation, use the frozen identity document that the reviewer pinned.
+Keep operator files in a separate private directory. Save `observations.json` as an array with one row per case. Each row has `id`, `verdict` (`ACCEPTED`, `REJECTED`, `INCONCLUSIVE`, or `ERROR`), and integer `elapsed_ns`. An `ERROR` row can also carry `error_kind` with a value of `timeout`, `execution-failed`, `invalid-output`, `unavailable`, or `not-run`. For an unattempted case, use `not-run` and `elapsed_ns: 0`. Errors with no specified kind are counted as `unspecified`. Seal the results with the implementation and protocol files whose hashes were preregistered. For a large model or multi-file implementation, use the frozen identity document that the reviewer pinned.
 
 ```sh
 python -m benchmarks.operator_packet seal --packet "$operator_packet" --plan-sha256 "$plan_sha" \
@@ -183,7 +183,7 @@ python -m benchmarks.protected_comparison --root "$review_root" \
   --baseline model.json "$model_sha" --out comparison-report.json
 ```
 
-The resulting private report pairs each method against Verify Anything, retains errors in the denominators, and reports agreement, disagreement, and per-metric deltas. The reviewer still verifies method provenance, information parity, operator independence, and costs before making a promotion decision.
+The resulting private report pairs each method against Verify Anything, retains errors and unattempted cases in the quality denominators, and reports agreement, disagreement, and per-metric deltas. It counts returned verdicts and error kinds, and reports error timing for attempted cases. A separate latency comparison uses only identical cases on which both methods matched the frozen label. When there are no such cases, it reports zero samples and no latency estimate. Use this comparison alongside the complete quality results and verify that both methods measured the same work. The reviewer still verifies method provenance, information parity, operator independence, and costs before making a promotion decision.
 
 The paired bootstrap resamples whole reviewer-defined groups, using the same sampled groups for both methods. Each metric reports the number of groups with relevant cases, the number of draws with a defined denominator, and a descriptive 95% percentile interval when at least two groups contribute. An interval from a small or homogeneous set of groups can be unstable or degenerate. Use these intervals alongside the preregistered gates and independent review. [Field and Welsh on bootstrapping clustered data](https://doi.org/10.1111/j.1467-9868.2007.00593.x)
 
