@@ -85,7 +85,18 @@ The installed alpha 9 candidate ran the CI gate on these receipts in three scena
 | Rerun with a missing and a revoked receipt | 30 | 0 | 2 | Inconclusive (2) | 107 ms |
 | Apply the changed rule with both unavailable receipts | 30 | 20 | 2 | Fail (1) | 102 ms |
 
-Run `python examples/compare_contracts.py` from an installed checkout to reproduce a smaller three-case example. With Matplotlib installed, regenerate the public figure from the pinned reports.
+Reproduce all three scenarios on Linux or macOS using the public alpha 8 wheel and the alpha 9 wheel from the gate benchmark evidence. Run this command from a current checkout with Python 3.11 or later. The runner checks both wheel hashes, installs each wheel in a fresh environment, and compares all outcomes against the synthetic oracle after deleting the original input directories. Fresh receipts have new run IDs. The gate decisions, counts, and transition matrices can be compared across runs.
+
+```sh
+python -m benchmarks.contract_gate \
+  --baseline-wheel verify_anything-0.1.0a8-py3-none-any.whl \
+  --baseline-sha256 fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24 \
+  --candidate-wheel verify_anything-0.1.0a9-py3-none-any.whl \
+  --candidate-sha256 8b70a97932b130af8b56722f37495b60a2c78c25785099e0115194b1c5965575 \
+  --out contract-gate-report.json
+```
+
+The hosted benchmark retains `contract-gate-report.json` in its Linux and macOS artifacts. Run `python examples/compare_contracts.py` from an installed checkout for a three-case example. With Matplotlib installed, regenerate the public figure from the pinned reports.
 
 ```sh
 python -m benchmarks.plot_impact \

@@ -231,6 +231,20 @@ jobs:
           "$baseline/bin/python" -m benchmarks.demo_handoff sign "$handoff"
           printf '%s  %s\n' "$BASELINE_WHEEL_SHA" "$wheel" > "$handoff/wheel-pin.txt"
           cp "$baseline_dist/$wheel" "$handoff/"
+      - name: Reproduce contract gate decisions from the pinned wheels
+        shell: bash
+        run: |
+          set -euo pipefail
+          dist="$RUNNER_TEMP/benchmark-dist"
+          baseline="$RUNNER_TEMP/baseline-dist/verify_anything-$BASELINE_RELEASE-py3-none-any.whl"
+          set -- "$dist"/*.whl
+          test "$#" -eq 1 && test -f "$1"
+          candidate=$1
+          candidate_sha=$(awk -v name="${candidate##*/}" '$2 == name { print $1 }' "$dist/SHA256SUMS")
+          python -m benchmarks.contract_gate \
+            --baseline-wheel "$baseline" --baseline-sha256 "$BASELINE_WHEEL_SHA" \
+            --candidate-wheel "$candidate" --candidate-sha256 "$candidate_sha" \
+            --out "$RUNNER_TEMP/benchmark-reports/contract-gate-report.json"
       - name: Package the scored synthetic reviewer handoff
         shell: bash
         run: |

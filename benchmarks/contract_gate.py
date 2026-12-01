@@ -1,0 +1,163 @@
+"""Reproduce the 30-receipt contract gate benchmark with two pinned wheels."""
+
+import argparse
+from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+import platform
+from shutil import copyfile
+from statistics import median
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from time import perf_counter
+
+
+VERDICTS = ("ACCEPTED", "REJECTED", "INCONCLUSIVE")
+MISSING_ID = "f" * 64
+REPEATS = 5
+
+
+def encode(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def run(command, expected=0):
+    process = subprocess.run(command, capture_output=True, timeout=120, check=False)
+    if process.returncode != expected:
+        raise ValueError(f"{command[1:5]} returned {process.returncode}, expected {expected}: "
+                         f"{(process.stderr or process.stdout).decode(errors='replace')[:1000]}")
+    return process.stdout
+
+
+def install(work, wheel, pin):
+    work.mkdir()
+    local_wheel = work / wheel.name
+    copyfile(wheel, local_wheel)
+    if digest(local_wheel.read_bytes()) != pin:
+        raise ValueError(f"{wheel.name} SHA-256 differs from its pin")
+    env = work / "venv"
+    run([sys.executable, "-I", "-m", "venv", env])
+    python = env / "bin" / "python"
+    run([python, "-I", "-m", "pip", "--isolated", "--disable-pip-version-check", "install",
+         "--no-index", "--no-deps", "--no-cache-dir", local_wheel])
+    return [python, "-I", "-m", "verify_anything"]
+
+
+def collect(baseline, root, evidence, original, fixture):
+    receipts = []
+    with TemporaryDirectory(dir=root) as inputs:
+        work = Path(inputs)
+        before, after = work / "before", work / "after"
+        before.mkdir()
+        after.mkdir()
+        expected = [(a, "ACCEPTED" if a == "20.00" else "REJECTED",
+                     "ACCEPTED" if a == "25.00" else "REJECTED")
+                    for a in ("20.00", "25.00", "30.00") * 10]
+        export = (fixture / "after" / "export.csv").read_bytes()
+        for index, (amount, prior, proposed) in enumerate([*expected, expected[0]]):
+            (before / "export.csv").write_text(f"account_id,amount\na-10,12.5\na-20,{index}\n", encoding="utf-8")
+            (after / "export.csv").write_bytes(export.replace(b"20.00", amount.encode("ascii")))
+            raw = run([*baseline, "verify", original, "--before", before, "--after", after,
+                       "--evidence-dir", evidence], expected=int(prior == "REJECTED"))
+            result = json.loads(raw)
+            if result["verdict"] != prior:
+                raise ValueError(f"baseline verdict differs for synthetic receipt {index + 1}")
+            receipts.append((result["run_id"], prior, proposed))
+    revoked, _, _ = receipts.pop()
+    run([*baseline, "revoke", revoked, "--evidence-dir", evidence, "--reason", "Synthetic benchmark withdrawal"])
+    if len({item[0] for item in receipts} | {revoked, MISSING_ID}) != 32:
+        raise ValueError("benchmark requires distinct receipt IDs")
+    return receipts, [revoked, MISSING_ID]
+
+
+def snapshot(evidence):
+    return {path.relative_to(evidence): digest(path.read_bytes()) for path in evidence.rglob("*") if path.is_file()}
+
+
+def measure(command, evidence, contract, expected, status, exit_code):
+    ids = [row[0] for row in expected]
+    samples, output = [], None
+    for _ in range(REPEATS):
+        start = perf_counter()
+        raw = run([*command, "compare-contract", *ids, "--contract", contract,
+                   "--evidence-dir", evidence, "--preserve-verdicts"], expected=exit_code)
+        samples.append((perf_counter() - start) * 1000)
+        if output is not None and raw != output:
+            raise ValueError(f"{status} produced different report bytes across repeats")
+        output = raw
+    report = json.loads(output)
+    pairs = Counter((old, new) for _, old, new in expected if old is not None)
+    matrix = {old: {new: pairs[old, new] for new in VERDICTS} for old in VERDICTS}
+    compared = sum(pairs.values())
+    changed = sum(count for (old, new), count in pairs.items() if old != new)
+    unavailable = len(ids) - compared
+    gate = {"policy": "preserve-verdicts", "status": status, "verdicts_changed": changed}
+    rows = [(row["source_run_id"], row.get("original", {}).get("verdict"), row.get("proposed", {}).get("verdict"))
+            for row in report["comparisons"]]
+    error_codes = [row.get("error", {}).get("code") for row in report["comparisons"]]
+    expected_errors = [None] * compared + ["CONTRACT_COMPARISON_UNAVAILABLE"] * unavailable
+    if (rows != expected or error_codes != expected_errors or report["transitions"] != matrix or report["gate"] != gate
+            or (report["runs_requested"], report["runs_compared"], report["runs_unavailable"])
+            != (len(ids), compared, unavailable)):
+        raise ValueError(f"{status} report differs from the synthetic oracle")
+    return {"status": status, "exit": exit_code, "compared": compared, "changed": changed, "unavailable": unavailable,
+            "transitions": matrix, "repeats": len(samples), "median_cli_ms": round(median(samples), 3),
+            "report_sha256": digest(output), "same_json_bytes": True}
+
+
+def evaluate(args, fixture):
+    with TemporaryDirectory(prefix="verify-anything-gate-") as temp:
+        root = Path(temp)
+        evidence = root / "evidence"
+        original, proposal = root / "original.json", root / "proposal.json"
+        copyfile(fixture / "contract.json", original)
+        candidate_contract = json.loads(original.read_bytes())
+        candidate_contract["version"] = "2.0.0"
+        candidate_contract["checks"][0]["params"]["expected"][1]["amount"] = "25.00"
+        proposal.write_bytes(encode(candidate_contract))
+        with TemporaryDirectory(dir=root) as baseline_work:
+            baseline = install(Path(baseline_work) / "baseline", args.baseline_wheel, args.baseline_sha256)
+            receipts, missing = collect(baseline, root, evidence, original, fixture)
+        start = snapshot(evidence)
+        candidate = install(root / "candidate", args.candidate_wheel, args.candidate_sha256)
+        unchanged = [(run_id, prior, prior) for run_id, prior, _ in receipts]
+        missing = [(run_id, None, None) for run_id in missing]
+        scenarios = {
+            "unchanged": measure(candidate, evidence, original, unchanged, "PASS", 0),
+            "missing_or_revoked": measure(candidate, evidence, original, unchanged + missing, "INCONCLUSIVE", 2),
+            "changed_and_unavailable": measure(candidate, evidence, proposal, receipts + missing, "FAIL", 1),
+        }
+        if snapshot(evidence) != start:
+            raise ValueError("contract comparison modified the evidence store")
+        return {"schema_version": 1, "baseline_wheel_sha256": args.baseline_sha256,
+                "candidate_wheel_sha256": args.candidate_sha256,
+                "runtime": {"system": platform.system(), "architecture": platform.machine(),
+                            "python": platform.python_version()},
+                "evidence_files_unchanged": len(start), "scenarios": scenarios}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for role in ("baseline", "candidate"):
+        parser.add_argument(f"--{role}-wheel", required=True, type=Path)
+        parser.add_argument(f"--{role}-sha256", required=True)
+    parser.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args()
+    fixture = Path(__file__).resolve().parents[1] / "examples" / "data"
+    try:
+        report = evaluate(args, fixture)
+        with args.out.open("x", encoding="utf-8") as result:
+            json.dump(report, result, indent=2, sort_keys=True)
+            result.write("\n")
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        parser.exit(1, f"contract gate benchmark: {error}\n")
+
+
+if __name__ == "__main__":
+    main()
