@@ -47,6 +47,12 @@ The published-alpha workflow also runs the literal README install and replay com
 | Evaluator interventions | `ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff` |
 | Paired workflows | `5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72` |
 
+### Alpha 0.1.0a9 candidate at `4349ff6`
+
+The unpublished wheel passed clean installation and replay across all 16 combinations of Python 3.11–3.14 with Linux x86-64, Linux ARM64, macOS Intel, and macOS ARM64. Each configuration passed 30 optional MCP, signing, and portable-evidence tests. The four Intel macOS configurations built the pinned cryptography dependency from source. Apple silicon reproduced both distributions byte for byte and installed and replayed the rebuilt wheel in a clean environment. [Exact artifact and report hashes](release-evidence/0.1.0a9-4349ff6.json) · [Compatibility run](https://github.com/rudycelekli/verify-anything/actions/runs/46653014386)
+
+Both hosted runners rebuilt a synthetic review packet through the new read-only command, with the expected missing assessments. Each reproduced 39 verdicts and replayed 300 repeatability receipts. Across five automated runs per host, median demo-to-accepted-replay time after installation was 149 ms on Linux x86-64 and 160 ms on macOS ARM64. Independent onboarding and protected evaluation remain pending. [Build and benchmark artifacts](https://github.com/rudycelekli/verify-anything/actions/runs/46652660940)
+
 ### Alpha 0.1.0a9 candidate at `edf9b55`
 
 This unpublished candidate includes the hosted packet omission check and the command that ties both study decisions to one wheel. The Linux CI wheel and source archive rebuilt byte for byte on Apple silicon. Offline reproduction passed five fresh installs with all three demo replays. Each hosted benchmark matched 300 development labels, 36 workflow labels, and 192 JSON Pointer relations. Both hosted receivers matched all 39 reviewer verdicts, detected all three mutations, accepted all 30 valid alternatives, and rejected the report with one omitted case. [Exact artifact and report hashes](release-evidence/0.1.0a9-edf9b55.json) · [Hosted CI](https://github.com/rudycelekli/verify-anything/actions/runs/46639160490)
