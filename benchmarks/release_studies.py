@@ -7,7 +7,9 @@ import sys
 from verify_anything.common import canonical_json, digest, fields, read_json, sha256
 
 from . import onboarding_review, reviewer_decision
-from .reviewer_manifest import private_path, private_root, read_bytes, require, write_document
+from .reviewer_manifest import (
+    ACCEPTANCE_PROFILES, CUSTOM_PROFILE, private_path, private_root, read_bytes, require, write_document,
+)
 
 
 STUDIES = {
@@ -50,10 +52,18 @@ def _revalidate(root, role, inputs, wheel_sha):
 
 def write_status(root, *, request_path, request_sha, output):
     request = _pinned_document(root, request_path, request_sha, "study status request")
-    fields(request, ("schema_version", "wheel_sha256"), tuple(STUDIES))
-    require(type(request["schema_version"]) is int and request["schema_version"] == 1
-            and digest(request["wheel_sha256"]), "invalid study status request schema or wheel digest")
+    version = request.get("schema_version")
+    require(type(version) is int and version in (1, 2), "invalid study status request schema")
+    required = ("schema_version", "wheel_sha256")
+    if version == 2:
+        required += ("protected_acceptance_profile",)
+    fields(request, required, tuple(STUDIES))
     wheel = request["wheel_sha256"]
+    require(digest(wheel), "invalid study status request wheel digest")
+    profile = request.get("protected_acceptance_profile")
+    if version == 2:
+        require(type(profile) is str and profile in ACCEPTANCE_PROFILES and profile != CUSTOM_PROFILE,
+                "unsupported protected acceptance profile")
     statuses = {}
     for role in STUDIES:
         inputs = request.get(role)
@@ -63,9 +73,15 @@ def write_status(root, *, request_path, request_sha, output):
             else {"decision": "MISSING", "acceptance_declared": False}
         )
     both_accepted = all(study["acceptance_declared"] for study in statuses.values())
+    profile_details = {}
+    if version == 2:
+        profile_matches = statuses["protected"].get("acceptance_profile") == profile
+        both_accepted = both_accepted and profile_matches
+        profile_details = {"protected_acceptance_profile": profile, "protected_profile_matches": profile_matches}
     document = {
-        "schema_version": 1, "request_sha256": request_sha, "wheel_sha256": wheel, "studies": statuses,
+        "schema_version": version, "request_sha256": request_sha, "wheel_sha256": wheel, "studies": statuses,
         "study_acceptances_declared": both_accepted, "independence_verified": False, "release_qualified": False,
+        **profile_details,
     }
     return write_document(private_path(root, output), document), both_accepted
 

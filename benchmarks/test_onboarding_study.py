@@ -429,6 +429,15 @@ class OnboardingStudyTests(unittest.TestCase):
                 self.assertFalse(ready)
                 self.assertEqual(status["studies"]["onboarding"]["decision"], "DEFER")
                 self.assertEqual(status["studies"]["protected"]["decision"], "MISSING")
+                scoped = request | {"schema_version": 2, "protected_acceptance_profile": "research-v1"}
+                scoped_pin = write_document(release / "scoped.json", scoped)
+                _, ready = write_status(release, request_path="scoped.json", request_sha=scoped_pin,
+                                        output="scoped-status.json")
+                status = read_json((release / "scoped-status.json").read_bytes())
+                self.assertFalse(ready)
+                self.assertFalse(status["protected_profile_matches"])
+                self.assertEqual(status["studies"]["onboarding"]["decision"], "DEFER")
+                self.assertEqual(status["studies"]["protected"]["decision"], "MISSING")
                 wrong_wheel = write_document(release / "wrong.json", request | {"wheel_sha256": "b" * 64})
                 with self.assertRaisesRegex(VerifyAnythingError, "onboarding decision refers to a different wheel"):
                     write_status(release, request_path="wrong.json", request_sha=wrong_wheel, output="invalid.json")

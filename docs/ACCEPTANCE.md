@@ -49,12 +49,13 @@ The reviewer kit freezes case and artifact identities before a run and scores re
 
 ### Check both study decisions for one wheel
 
-Use a private directory outside Git that contains the authorized onboarding and protected study directories, with their original relative paths and file bytes intact. Install the exact wheel from the studies in the environment running the command. In `request.json`, record the selected wheel hash and the separately logged decision record hashes. Omit an unavailable study.
+Use a private directory outside Git that contains the authorized onboarding and protected study directories, with their original relative paths and file bytes intact. Install the exact wheel from the studies in the environment running the command. In `request.json`, record the selected wheel hash, the required protected acceptance profile (`mvp` or `research-v1`), and the separately logged decision record hashes. Omit an unavailable study.
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "wheel_sha256": "WHEEL_SHA256",
+  "protected_acceptance_profile": "research-v1",
   "onboarding": {
     "root": "onboarding",
     "record": "review-record.json",
@@ -80,4 +81,4 @@ python -m benchmarks.release_studies --root "$status_root" \
   --request request.json --request-sha256 "$request_sha" --out study-status.json
 ```
 
-The command replays the onboarding score and rebuilds the protected packet where available. It checks that both decision records still match their inputs and refer to the selected wheel. The status record preserves the selected protected acceptance profile. Exit 0 means both records declare acceptance. Exit 1 retains the observed rejection, deferral, or missing status. Exit 2 indicates invalid or mismatched evidence. Verify reviewer identity, independence and release authorization separately.
+The command replays the onboarding score and rebuilds the protected packet where available. It checks that both decision records still match their inputs and refer to the selected wheel. Exit 0 means both records declare acceptance for the requested scope. Exit 1 retains the observed rejection, deferral, missing result, or profile mismatch. A profile mismatch preserves the original declaration and its profile under `studies.protected` and sets `protected_profile_matches` and `study_acceptances_declared` to false. Exit 2 indicates invalid input or evidence whose identity fails verification. Legacy version 1 requests still replay and report both declarations without evaluating a requested profile. Verify reviewer identity, independence and release authorization separately.
