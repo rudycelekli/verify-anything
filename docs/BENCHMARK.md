@@ -66,6 +66,17 @@ python -m benchmarks.plot_release_installs \
   --evidence-dir docs/release-evidence --out docs/images/alpha8-install-reliability.png
 ```
 
+The 18 failed first attempts all rejected a wheel hash mismatch. Failures appeared on every runner type and Python version. Each cell below had 11 first attempts. These counts describe the observed failures, and the available traces leave the cause unresolved. [Per-run failure records](release-evidence/0.1.0a8-install-reliability-summary.json)
+
+| Runner | 3.11 | 3.12 | 3.13 | 3.14 | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Linux x86-64 | 2 | 1 | 1 | 2 | 6 |
+| Linux ARM64 | 0 | 2 | 1 | 0 | 3 |
+| macOS ARM64 | 1 | 1 | 1 | 1 | 4 |
+| macOS Intel | 1 | 0 | 2 | 2 | 5 |
+
+Use `--configuration-table` in place of `--out` to reproduce the table.
+
 Reprocessing two retained alpha 8 runs showed **11/16** and **12/16** first-attempt passes. All nine failures rejected a wheel hash mismatch. Both runs reached **16/16** after retrying the failed configurations with the original pin. These are hosted observations for two runs. [Retained run summaries](release-evidence/0.1.0a8.json)
 
 A later run passed **10/16** first attempts. Pip rejected six mismatched downloads that it reported as 429–431 bytes. Retrying just those configurations with the original pin brought the matrix to **16/16**. A local follow-up verified four canonical requests and four fresh-query requests, leaving the failure cause unresolved. [Run and failed download receipts](release-evidence/0.1.0a8-handoff-withdrawal-4de8886.json)

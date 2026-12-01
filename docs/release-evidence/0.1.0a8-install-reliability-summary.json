@@ -2,6 +2,7 @@
   "chart_renderer": "Matplotlib 3.10.8",
   "chart_sha256": "a31b74d6cbb4a87efe22798b4605542791569731f78ac9fdf8c51c52ae86c44b",
   "configuration_runs": 176,
+  "first_attempt_hash_mismatches": 18,
   "first_attempt_passed": 158,
   "independent_onboarding_measured": false,
   "latest_attempt_passed": 176,
@@ -9,6 +10,7 @@
   "runs": [
     {
       "configurations": 16,
+      "failed_first_attempts": [],
       "first_attempt_passed": 16,
       "latest_attempt_passed": 16,
       "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46614296695",
@@ -17,6 +19,33 @@
     },
     {
       "configurations": 16,
+      "failed_first_attempts": [
+        {
+          "python": "3.11",
+          "runner": "ubuntu-24.04",
+          "wheel_hash_mismatch": true
+        },
+        {
+          "python": "3.13",
+          "runner": "ubuntu-24.04",
+          "wheel_hash_mismatch": true
+        },
+        {
+          "python": "3.14",
+          "runner": "ubuntu-24.04",
+          "wheel_hash_mismatch": true
+        },
+        {
+          "python": "3.12",
+          "runner": "ubuntu-24.04-arm",
+          "wheel_hash_mismatch": true
+        },
+        {
+          "python": "3.13",
+          "runner": "macos-15-intel",
+          "wheel_hash_mismatch": true
+        }
+      ],
       "first_attempt_passed": 11,
       "latest_attempt_passed": 16,
       "recomputed_summary_sha256": "8aa2a4e606cc2bf0c47424b02a407096b16bf36e18372433bc9d234bb575ba43",
@@ -26,6 +55,28 @@
     },
     {
       "configurations": 16,
+      "failed_first_attempts": [
+        {
+          "python": "3.12",
+          "runner": "ubuntu-24.04-arm",
+          "wheel_hash_mismatch": true
+        },
+        {
+          "python": "3.13",
+          "runner": "ubuntu-24.04-arm",
+          "wheel_hash_mismatch": true
+        },
+        {
+          "python": "3.14",
+          "runner": "macos-15",
+          "wheel_hash_mismatch": true
+        },
+        {
+          "python": "3.14",
+          "runner": "macos-15-intel",
+          "wheel_hash_mismatch": true
+        }
+      ],
       "first_attempt_passed": 12,
       "latest_attempt_passed": 16,
       "recomputed_summary_sha256": "765cb72df3e3e133878e9799ce10f4101670d6a33d96e8781cf6f5a35e819a4e",
@@ -35,6 +86,13 @@
     },
     {
       "configurations": 16,
+      "failed_first_attempts": [
+        {
+          "python": "3.11",
+          "runner": "ubuntu-24.04",
+          "wheel_hash_mismatch": true
+        }
+      ],
       "first_attempt_passed": 15,
       "latest_attempt_passed": 16,
       "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46680393088",
@@ -43,6 +101,7 @@
     },
     {
       "configurations": 16,
+      "failed_first_attempts": [],
       "first_attempt_passed": 16,
       "latest_attempt_passed": 16,
       "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46702492781",
@@ -51,6 +110,7 @@
     },
     {
       "configurations": 16,
+      "failed_first_attempts": [],
       "first_attempt_passed": 16,
       "latest_attempt_passed": 16,
       "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46705547444",
@@ -59,6 +119,38 @@
     },
     {
       "configurations": 16,
+      "failed_first_attempts": [
+        {
+          "python": "3.12",
+          "runner": "ubuntu-24.04",
+          "wheel_hash_mismatch": true
+        },
+        {
+          "python": "3.14",
+          "runner": "ubuntu-24.04",
+          "wheel_hash_mismatch": true
+        },
+        {
+          "python": "3.11",
+          "runner": "macos-15",
+          "wheel_hash_mismatch": true
+        },
+        {
+          "python": "3.12",
+          "runner": "macos-15",
+          "wheel_hash_mismatch": true
+        },
+        {
+          "python": "3.13",
+          "runner": "macos-15-intel",
+          "wheel_hash_mismatch": true
+        },
+        {
+          "python": "3.14",
+          "runner": "macos-15-intel",
+          "wheel_hash_mismatch": true
+        }
+      ],
       "first_attempt_passed": 10,
       "latest_attempt_passed": 16,
       "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46707495884",
@@ -67,6 +159,18 @@
     },
     {
       "configurations": 16,
+      "failed_first_attempts": [
+        {
+          "python": "3.13",
+          "runner": "macos-15",
+          "wheel_hash_mismatch": true
+        },
+        {
+          "python": "3.11",
+          "runner": "macos-15-intel",
+          "wheel_hash_mismatch": true
+        }
+      ],
       "first_attempt_passed": 14,
       "latest_attempt_passed": 16,
       "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46708961240",
@@ -75,6 +179,7 @@
     },
     {
       "configurations": 16,
+      "failed_first_attempts": [],
       "first_attempt_passed": 16,
       "latest_attempt_passed": 16,
       "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46714241543",
@@ -83,6 +188,7 @@
     },
     {
       "configurations": 16,
+      "failed_first_attempts": [],
       "first_attempt_passed": 16,
       "latest_attempt_passed": 16,
       "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46715757246",
@@ -91,6 +197,7 @@
     },
     {
       "configurations": 16,
+      "failed_first_attempts": [],
       "first_attempt_passed": 16,
       "latest_attempt_passed": 16,
       "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46716781537",

@@ -1,9 +1,12 @@
 """Render retained public alpha 8 install and replay matrices."""
 
 import argparse
+from collections import Counter
 import json
 from pathlib import Path
 import re
+
+from .public_install_summary import PYTHONS, RUNNERS
 
 
 VERSION = "0.1.0a8"
@@ -94,13 +97,50 @@ def plot(count, runs, output):
     figure.savefig(output, facecolor=background, metadata={"Title": "Alpha 8 public install reliability"})
 
 
+def configuration_table(directory, runs):
+    record = json.loads((directory / f"{VERSION}-install-reliability-summary.json").read_bytes())
+    counts = Counter()
+    expected = dict(runs)
+    for row in record["runs"]:
+        match = RUN.fullmatch(row["run"])
+        run = int(match[1]) if match is not None else None
+        first, final = row["first_attempt_passed"], row["latest_attempt_passed"]
+        failures = row["failed_first_attempts"]
+        size = len(RUNNERS) * len(PYTHONS)
+        if (expected.pop(run, None) != (first, final) or row["configurations"] != size
+                or len(failures) != size - first):
+            raise ValueError(f"invalid failure counts for {row['run']}")
+        configurations = {(entry["runner"], entry["python"]) for entry in failures}
+        if len(configurations) != len(failures) or any(
+            runner not in RUNNERS or python not in PYTHONS for runner, python in configurations
+        ):
+            raise ValueError(f"invalid failed configurations for {row['run']}")
+        counts.update(configurations)
+    if expected:
+        raise ValueError("the configuration evidence omits a retained matrix")
+
+    labels = {"ubuntu-24.04": "Linux x86-64", "ubuntu-24.04-arm": "Linux ARM64",
+              "macos-15": "macOS ARM64", "macos-15-intel": "macOS Intel"}
+    rows = [f"| Runner | {' | '.join(PYTHONS)} | Total |", "| --- | ---: | ---: | ---: | ---: | ---: |"]
+    for runner in RUNNERS:
+        failures = [counts[runner, python] for python in PYTHONS]
+        cells = " | ".join(map(str, failures))
+        rows.append(f"| {labels[runner]} | {cells} | {sum(failures)} |")
+    return "\n".join(rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evidence-dir", type=Path, required=True)
-    parser.add_argument("--out", type=Path, required=True)
+    output = parser.add_mutually_exclusive_group(required=True)
+    output.add_argument("--out", type=Path)
+    output.add_argument("--configuration-table", action="store_true", help="print the first-attempt failure counts")
     args = parser.parse_args()
     try:
         count, runs = matrices(args.evidence_dir)
+        if args.configuration_table:
+            print(configuration_table(args.evidence_dir, runs))
+            return
         plot(count, runs, args.out)
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.error(str(error))
