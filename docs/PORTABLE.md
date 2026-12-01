@@ -2,7 +2,7 @@
 
 A portable file carries one evidence manifest, its referenced blobs, and a detached Ed25519 attestation. Exchange the file through an authorized channel. Give the reviewer the expected run ID and trusted public key through an independent channel or existing approval record. The signing extra supplies the cryptography support.
 
-The signing extra uses cryptography, which publishes macOS wheels for ARM64. Intel Mac users can use local verification and unsigned replay with the core package. Signed workflows on Intel macOS require a separately qualified cryptography build. [Cryptography platform support](https://cryptography.io/en/50.0.2/changelog/#v49-0-0)
+Both signing and the pinned MCP dependency chain use cryptography, which publishes macOS wheels for ARM64. Intel Mac users can use local verification and unsigned replay with the core package. Signing and MCP on Intel macOS require a separately qualified cryptography build. [Cryptography platform support](https://cryptography.io/en/50.0.2/changelog/#v49-0-0)
 
 ## Export and replay
 
