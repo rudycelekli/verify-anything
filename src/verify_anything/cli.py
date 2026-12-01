@@ -62,6 +62,8 @@ def _parser() -> argparse.ArgumentParser:
 
     inspect = commands.add_parser("inspect", help="Read the integrity-checked evidence manifest.")
     replay = commands.add_parser("replay", help="Re-run checks against stored state snapshots.")
+    compare = commands.add_parser("compare-contract", help="Evaluate a proposed contract against saved snapshots.")
+    compare.add_argument("--contract", type=Path, required=True)
     revoke = commands.add_parser("revoke", help="Append an operator revocation for a stored run.")
     revoke.add_argument("--reason", required=True)
     attest = commands.add_parser("attest", help="Sign the exact identity of a replayed evidence run.")
@@ -73,7 +75,7 @@ def _parser() -> argparse.ArgumentParser:
     export_portable.add_argument("--attestation", type=Path, required=True)
     export_portable.add_argument("--public-key", type=Path, required=True)
     export_portable.add_argument("--output", type=Path, required=True)
-    for command in (inspect, replay, revoke, attest, replay_attested, export_portable):
+    for command in (inspect, replay, compare, revoke, attest, replay_attested, export_portable):
         command.add_argument("--evidence-dir", type=Path, required=True)
         command.add_argument("run_id", type=_run_id)
 
@@ -210,6 +212,19 @@ def main(argv: list[str] | None = None) -> int:
             return _error("EVIDENCE_UNAVAILABLE", error, inconclusive=True)
         _emit(result.to_dict())
         return _EXIT_CODES[result.verdict]
+
+    if args.command == "compare-contract":
+        try:
+            proposed = Contract.load(args.contract)
+            proposed.validate()
+        except (VerifyAnythingError, OSError) as error:
+            return _error("INVALID_CONTRACT", error)
+        try:
+            comparison = EvidenceStore(args.evidence_dir).compare_contract(args.run_id, proposed)
+        except (VerifyAnythingError, OSError) as error:
+            return _error("CONTRACT_COMPARISON_UNAVAILABLE", error, inconclusive=True)
+        _emit(comparison)
+        return _EXIT_CODES[comparison["proposed"]["verdict"]]
 
     try:
         contract = Contract.load(args.contract)

@@ -23,6 +23,16 @@ If replay cannot find the run, check the path passed to `--evidence-dir` and the
 
 An evidence operator can append a revocation with `verify-anything revoke RUN_ID --evidence-dir ./evidence --reason "Oracle revision required"`. Inspect returns the original manifest and the separate revocation event. A revoked run returns exit 2 on replay. Run the corrected contract as a new verification and keep both run IDs for the decision record.
 
+### Compare a proposed contract
+
+From a current checkout, copy the CSV contract to `proposal.json`, change one expected amount, and give the proposed contract a new version. Use the run ID from the saved CSV verification above.
+
+```sh
+verify-anything compare-contract RUN_ID --contract proposal.json --evidence-dir ./evidence
+```
+
+The comparison shows the original and proposed verdicts, both contract hashes, the shared snapshot hashes, and changed check definitions and outcomes. It first verifies the original receipt and requires both snapshots and the same observation limits. The original evidence remains available for replay. A revoked run cannot be used. The command returns the proposed verdict's exit code and writes its comparison to stdout. The SDK exposes the same operation as `EvidenceStore.compare_contract(run_id, proposed_contract)`.
+
 Run `python examples/external_checker.py` to register a third-party checker through the SDK. The adapter checks a UTF-8 notice heading through the read-only snapshot interface. It emits a reason code and leaves input bytes in the snapshot. Use trusted application code to register adapters.
 
 ## Experimental MCP

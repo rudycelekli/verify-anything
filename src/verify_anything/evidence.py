@@ -392,6 +392,29 @@ class EvidenceStore:
         except OSError as exc:
             raise VerifyAnythingError("evidence or its revocation policy is unreadable") from exc
 
+    def compare_contract(self, run_id: str, proposed: Contract, *, checkers=None) -> dict:
+        """Compare two contract decisions on the saved snapshots without writing a receipt."""
+        if not digest(run_id) or not isinstance(proposed, Contract):
+            raise VerifyAnythingError("expected an evidence run ID and a proposed Contract")
+        try:
+            with _directory(self.path, missing=_MISSING_STORE) as root:
+                if self._revocation_from(root, run_id) is not None:
+                    raise VerifyAnythingError("evidence run has been revoked")
+                original = _replay_loaded(self._load_from(root, run_id), run_id, checkers)
+                if original.before is None or original.after is None:
+                    raise VerifyAnythingError("contract comparison requires both saved snapshots")
+                old = original.contract.to_dict()
+                new = proposed.to_dict()
+                old_limits, new_limits = snapshot_limits(old), snapshot_limits(new)
+                if any(old_limits[name] != new_limits[name] for name in ("max_files", "max_file_bytes", "max_total_bytes")):
+                    raise VerifyAnythingError("contract comparison requires the same observation limits")
+                comparison = _replay(proposed, original.before, original.after, checkers, run_id)
+                if self._revocation_from(root, run_id) is not None:
+                    raise VerifyAnythingError("evidence run has been revoked")
+        except OSError as exc:
+            raise VerifyAnythingError("evidence or its revocation policy is unreadable") from exc
+        return _contract_comparison(run_id, original, comparison, old, new)
+
     def revoke(self, run_id: str, reason: str) -> dict:
         """Append one terminal revocation to the local trust ledger."""
         from .engine import _timestamp
@@ -468,3 +491,28 @@ def _replay_loaded(loaded, run_id, checkers):
         if previous[field] != current[field]:
             raise VerifyAnythingError(f"evidence replay disagrees on {field}")
     return result
+
+
+def _contract_comparison(run_id, original, proposed, old, new):
+    previous, candidate = original.to_dict(), proposed.to_dict()
+    previous_checks = {row["id"]: row for row in previous["checks"]}
+    candidate_checks = {row["id"]: row for row in candidate["checks"]}
+    previous_definitions = {row["id"]: row for row in old["checks"]}
+    candidate_definitions = {row["id"]: row for row in new["checks"]}
+    changes = []
+    for identifier in sorted(previous_checks.keys() | candidate_checks.keys()):
+        before, after = previous_checks.get(identifier), candidate_checks.get(identifier)
+        definition_changed = canonical_json(previous_definitions.get(identifier)) != canonical_json(candidate_definitions.get(identifier))
+        if before != after or definition_changed:
+            changes.append({"id": identifier, "definition_changed": definition_changed, "original": before, "proposed": after})
+    fields = ("contract", "verdict", "missing_required_paths")
+    return {
+        "schema_version": 1, "source_run_id": run_id, "snapshots": previous["snapshots"],
+        "engine": previous["provenance"]["engine"],
+        "original": {key: previous[key] for key in fields},
+        "proposed": {key: candidate[key] for key in fields},
+        "changed_contract_fields": sorted(
+            key for key in old.keys() | new.keys() if canonical_json(old.get(key)) != canonical_json(new.get(key))
+        ),
+        "check_changes": changes,
+    }

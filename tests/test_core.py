@@ -550,6 +550,47 @@ class EvidenceTests(unittest.TestCase):
         self.result = verify(self.contract, before=self.before, after=self.after)
         self.store = EvidenceStore(self.root / "evidence")
 
+    def test_compare_contract_reuses_saved_snapshots_and_preserves_original_receipt(self):
+        run_id = self.store.write(self.result)
+        proposed = self.contract.to_dict()
+        proposed["version"] = "2.0.0"
+        proposed["checks"][0]["params"]["present"] = False
+        proposed["checks"].append(declaration("exists", {"path": "out"}, identifier="added", mandatory=False))
+        path = self.root / "proposal.json"
+        path.write_text(json.dumps(proposed))
+        manifest = self.store.path / run_id / "manifest.json"
+        original = manifest.read_bytes()
+        self.before.rename(self.root / "before-removed")
+        self.after.rename(self.root / "after-removed")
+        expected = self.store.compare_contract(run_id, Contract.load(path))
+        self.assertEqual(expected["original"]["verdict"], "ACCEPTED")
+        self.assertEqual(expected["proposed"]["verdict"], "REJECTED")
+        self.assertEqual(expected["snapshots"], self.result.to_dict()["snapshots"])
+        self.assertEqual(expected["changed_contract_fields"], ["checks", "version"])
+        self.assertEqual([row["id"] for row in expected["check_changes"]], ["added", "check"])
+        self.assertIsNone(expected["check_changes"][0]["original"])
+        self.assertEqual(expected["check_changes"][1]["proposed"]["status"], "FAIL")
+        cli = subprocess.run([sys.executable, "-m", "verify_anything", "compare-contract", run_id,
+                              "--contract", str(path), "--evidence-dir", str(self.store.path)],
+                             capture_output=True, check=False, timeout=10)
+        self.assertEqual(cli.returncode, 1, cli.stderr)
+        self.assertEqual(json.loads(cli.stdout), expected)
+        self.assertEqual(manifest.read_bytes(), original)
+        self.assertEqual([item.name for item in self.store.path.iterdir()], [run_id])
+
+        changed_limit = Contract.from_dict(proposed | {"limits": {"max_files": 1}})
+        with self.assertRaisesRegex(VerifyAnythingError, "same observation limits"):
+            self.store.compare_contract(run_id, changed_limit)
+        self.store.revoke(run_id, "withdrew the source observation")
+        with self.assertRaisesRegex(VerifyAnythingError, "revoked"):
+            self.store.compare_contract(run_id, Contract.load(path))
+
+    def test_compare_contract_requires_complete_source_snapshots(self):
+        result = verify(self.contract, before=self.root / "missing", after=self.after)
+        run_id = self.store.write(result)
+        with self.assertRaisesRegex(VerifyAnythingError, "requires both saved snapshots"):
+            self.store.compare_contract(run_id, self.contract)
+
     def test_complete_replay_and_version_mismatch(self):
         run_id = self.store.write(self.result)
         original = self.store.read(run_id)["result"]
