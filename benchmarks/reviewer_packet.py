@@ -7,7 +7,7 @@ import sys
 
 from verify_anything.common import canonical_json, digest, fields, read_json, sha256
 
-from .protected_comparison import BASELINES, build_comparison
+from .protected_comparison import BASELINES, COMPARISON_REPORT_SCHEMAS, build_comparison
 from .reviewer import METHOD, PANEL_GATES, PANEL_GATE_SPECS, _gate, build_score, candidate_gate_specs
 from .reviewer_cost import assess_cost_report, bind_cost_plan, build_cost_report
 from .reviewer_labels import build_audit
@@ -49,7 +49,8 @@ def _load_report(root, path, pin, manifest, manifest_sha, role):
     raw = read_bytes(private_path(root, path))
     require(digest(pin) and sha256(raw) == pin, f"{role} report SHA-256 differs from its pin")
     report = read_json(raw)
-    require(type(report) is dict and type(report.get("schema_version")) is int and report["schema_version"] == 1,
+    schemas = COMPARISON_REPORT_SCHEMAS if role == "comparison" else (1,)
+    require(type(report) is dict and type(report.get("schema_version")) is int and report["schema_version"] in schemas,
             f"invalid {role} report schema")
     require(report.get("manifest_sha256") == manifest_sha
             and report.get("wheel_sha256") == manifest.get("wheel", {}).get("sha256")
@@ -314,7 +315,7 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(),
         comparison = build_comparison(root, manifest=manifest, manifest_sha=manifest_sha,
                                       plan_path=comparison_plan["path"], plan_sha=comparison_plan["sha256"],
                                       candidate_path=candidate["path"], candidate_sha=candidate["sha256"],
-                                      baselines=baselines)
+                                      baselines=baselines, schema_version=loaded["comparison"]["schema_version"])
         require(canonical_json(comparison) == canonical_json(loaded["comparison"]),
                 "comparison report differs from the blinded plan and original baseline results")
     else:

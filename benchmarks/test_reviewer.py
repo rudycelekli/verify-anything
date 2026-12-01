@@ -22,7 +22,7 @@ from benchmarks.reviewer_handoff_cases import handoff_panels
 from benchmarks.reviewer_labels import audit as audit_labels
 from benchmarks.reviewer_lineage import audit
 from benchmarks.reviewer_manifest import freeze, load_frozen, now, private_root, write_document
-from benchmarks.reviewer_packet import assemble
+from benchmarks.reviewer_packet import assemble, replay_packet
 from benchmarks.reviewer_repeatability import repeat
 from benchmarks.reviewer_reproduction import compare as compare_reproduction
 from benchmarks.run import canonical, write_tree
@@ -965,8 +965,9 @@ class ReviewerKitTests(unittest.TestCase):
             missing = write_document(root / "missing.json", {**envelope, "observations": envelope["observations"][:-1]})
             with self.assertRaisesRegex(VerifyAnythingError, "omits cases"):
                 compare(root, **options, baselines=baselines[:-1] + [("missing.json", missing)])
-            compare(root, **options, baselines=baselines)
+            paired_pin = compare(root, **options, baselines=baselines)
             report = read_json((root / "paired.json").read_bytes())
+            self.assertEqual(report["schema_version"], 2)
             self.assertEqual(report["case_count"], 3)
             self.assertEqual(report["paired"]["independent_reference"]["both_match_expected"], 3)
             self.assertEqual(report["paired"]["task_tests"]["verify_anything_only_matches_expected"], 2)
@@ -982,6 +983,41 @@ class ReviewerKitTests(unittest.TestCase):
                 self.assertEqual(paired_time["verify_anything"]["samples"], samples)
             self.assertIsNone(report["paired"]["model_judge"]["time_on_same_correct_cases"]["model_judge"]["p50_ms"])
             self.assertFalse(report["release_qualified"])
+            for dimension, expected in (("family", {"software", "filesystem", "data"}),
+                                        ("risk", {"low", "medium", "critical"})):
+                slices = report[f"by_{dimension}"]
+                self.assertEqual(slices.keys(), expected)
+                self.assertEqual(sum(section["case_count"] for section in slices.values()), report["case_count"])
+            critical = report["by_risk"]["critical"]
+            self.assertEqual(critical["methods"]["task_tests"]["rates"]["false_acceptance"],
+                             {"events": 1, "observations": 1, "rate": 1.0})
+            self.assertEqual(critical["methods"]["model_judge"]["execution"]["errors"], {"not-run": 1})
+            self.assertEqual(critical["paired"]["task_tests"]["verify_anything_only_matches_expected"], 1)
+            missing_denominator = report["by_family"]["software"]["methods"]["task_tests"]["rates"]["false_acceptance"]
+            self.assertEqual(missing_denominator, {"events": 0, "observations": 0, "rate": None})
+
+            old_pin = compare(root, **(options | {"output": "paired-v1.json"}), baselines=baselines, schema_version=1)
+            old = read_json((root / "paired-v1.json").read_bytes())
+            self.assertEqual(old["methods"], report["methods"])
+            self.assertEqual(old["paired"], report["paired"])
+            self.assertNotIn("by_family", old)
+            self.assertTrue(all("family" not in row for row in old["observations"]))
+            packet_inputs = {"manifest_path": "manifest.json", "manifest_sha": manifest_sha,
+                             "plans": [("comparison", "plan.json", plan_sha)], "baselines": baselines}
+            for version, path, pin in ((1, "paired-v1.json", old_pin), (2, "paired.json", paired_pin)):
+                packet_path = f"review-packet-{version}.json"
+                packet_pin, _ = assemble(root, **packet_inputs, output=packet_path, reports=[
+                    ("candidate", "review.json", candidate["report_sha256"]), ("comparison", path, pin),
+                ])
+                replay_packet(root, manifest_path="manifest.json", packet_path=packet_path, packet_sha=packet_pin)
+            critical["case_count"] = 2
+            tampered = write_document(root / "tampered-slice.json", report)
+            with self.assertRaisesRegex(VerifyAnythingError, "differs from the blinded plan and original baseline results"):
+                assemble(root, **packet_inputs, output="tampered-packet.json", reports=[
+                    ("candidate", "review.json", candidate["report_sha256"]),
+                    ("comparison", "tampered-slice.json", tampered),
+                ])
+            self.assertFalse((root / "tampered-packet.json").exists())
 
     def test_run_method_seals_every_attempt_and_checks_method_identity(self):
         with TemporaryDirectory() as temporary:

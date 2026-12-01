@@ -230,6 +230,8 @@ python -m benchmarks.protected_comparison --root "$review_root" \
 
 The resulting private report pairs each method against Verify Anything, retains errors and unattempted cases in the quality denominators, and reports agreement, disagreement, and per-metric deltas. It counts returned verdicts and error kinds, and reports error timing for attempted cases. A separate latency comparison uses only identical cases on which both methods matched the frozen label. When there are no such cases, it reports zero samples and no latency estimate. Use this comparison alongside the complete quality results and verify that both methods measured the same work. The reviewer still verifies method provenance, information parity, operator independence, and costs before making a promotion decision.
 
+Comparison report schema 2 repeats these summaries for each represented family and risk level. Case counts and rate denominators are calculated within each slice. An empty denominator has no rate. Read the slices as diagnostics alongside the preregistered overall gates. Packet replay supports both schema 1 and schema 2 and reconstructs the summaries from the pinned sources.
+
 The paired bootstrap resamples whole reviewer-defined groups, using the same sampled groups for both methods. Each metric reports the number of groups with relevant cases, the number of draws with a defined denominator, and a descriptive 95% percentile interval when at least two groups contribute. An interval from a small or homogeneous set of groups can be unstable or degenerate. Use these intervals alongside the preregistered gates and independent review. [Field and Welsh on bootstrapping clustered data](https://doi.org/10.1111/j.1467-9868.2007.00593.x)
 
 ## Reading the report

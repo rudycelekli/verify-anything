@@ -19,6 +19,7 @@ VERDICTS = ("ACCEPTED", "REJECTED", "INCONCLUSIVE", "ERROR")
 METHOD_PINS = ("implementation_sha256", "protocol_sha256")
 ERROR_KINDS = ("timeout", "execution-failed", "invalid-output", "unavailable", "not-run", "interrupted")
 UNTIMED_ERRORS = ("not-run", "interrupted")
+COMPARISON_REPORT_SCHEMAS = (1, 2)
 
 
 def _read(root, path, identity):
@@ -152,7 +153,18 @@ def _paired_report(rows, baseline):
     }
 
 
-def build_comparison(root, *, manifest, manifest_sha, plan_path, plan_sha, candidate_path, candidate_sha, baselines):
+def _summaries(rows):
+    return {
+        "case_count": len(rows),
+        "methods": {name: _method_report(rows, name) for name in ("verify_anything", *BASELINES)},
+        "paired": {name: _paired_report(rows, name) for name in BASELINES},
+    }
+
+
+def build_comparison(root, *, manifest, manifest_sha, plan_path, plan_sha, candidate_path, candidate_sha, baselines,
+                     schema_version=COMPARISON_REPORT_SCHEMAS[-1]):
+    require(type(schema_version) is int and schema_version in COMPARISON_REPORT_SCHEMAS,
+            "invalid protected comparison report schema")
     plan = _read(root, plan_path, plan_sha)
     cases = _plan_cases(plan, manifest, manifest_sha)
     candidate = _read(root, candidate_path, candidate_sha)
@@ -177,19 +189,25 @@ def build_comparison(root, *, manifest, manifest_sha, plan_path, plan_sha, candi
         require(candidate_row["expected"] == case["expected"], "reviewer report label differs from frozen case")
         rows.append({
             "id": identifier, "expected": case["expected"], "template": case["group"], "risk": case["risk"],
+            **({"family": case["family"]} if schema_version >= 2 else {}),
             "methods": {"verify_anything": _observation(candidate_row["methods"][METHOD]),
                         **{name: values[identifier] for name, (_, values) in methods.items()}},
         })
-    return {
-        "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
+    report = {
+        "schema_version": schema_version, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
         "plan_sha256": plan_sha, "reviewer_report_sha256": candidate_sha,
         "wheel_sha256": candidate.get("wheel_sha256"),
         "baseline_sha256": {name: identity for name, (identity, _) in methods.items()},
-        "case_count": len(rows),
-        "methods": {name: _method_report(rows, name) for name in ("verify_anything", *BASELINES)},
-        "paired": {name: _paired_report(rows, name) for name in BASELINES},
+        **_summaries(rows),
         "observations": rows, "release_qualified": False,
     }
+    if schema_version >= 2:
+        for dimension in ("family", "risk"):
+            buckets = {}
+            for row in rows:
+                buckets.setdefault(row[dimension], []).append(row)
+            report[f"by_{dimension}"] = {label: _summaries(subset) for label, subset in buckets.items()}
+    return report
 
 
 def compare(root, *, output, **inputs):
