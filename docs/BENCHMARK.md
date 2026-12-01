@@ -41,6 +41,8 @@ Maintainers can run the [published-alpha workflow](../.github/workflows/release-
 
 The published-alpha workflow also runs the literal README install and replay commands on Linux x86-64 and Apple silicon. It checks the installed wheel's public URL and digest, confirms an existing environment is preserved, and records the README hash and separate timings in `readme-quick-start.json` for each host. The alpha 8 evidence record keeps the exact README revision, timings and receipt hashes. When reproducing a historical release whose pin differs from the current README, set the workflow's `check_readme` input to false. [Release evidence record](release-evidence/0.1.0a8.json)
 
+Set `compare_readme` on an alpha 8 reproduction run to compare the automatic replay with the previous README at `00c5cda`. Each runner executes eight pairs in alternating order, with a fresh environment and the same exact published wheel on every trial. The `readme-comparison.json` artifact retains all trials, README hashes and paired median differences. Automated timing excludes the time a participant would spend finding and copying a run ID. [Published-alpha workflow](../.github/workflows/release-consumer.yml)
+
 | Manifest | SHA-256 |
 | --- | --- |
 | Development | `efe969584bc010d98cba73a126552cd922878c8991fc5fc51b4594a0b8fc504f` |

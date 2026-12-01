@@ -19,6 +19,10 @@ on:
         description: Exercise the current quick start and participant protocol (disable for older releases)
         default: true
         type: boolean
+      compare_readme:
+        description: Compare the automatic quick start with the original alpha 8 README
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -127,6 +131,19 @@ jobs:
             --study-wheel "$wheel" \
             --study-proof "$RUNNER_TEMP/release-results/participant-handoff-proof" \
             --out "$RUNNER_TEMP/release-results/participant-protocol.json"
+      - name: Compare the two alpha 8 quick starts
+        if: inputs.compare_readme
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RELEASE_TAG" = v0.1.0a8
+          baseline=00c5cda43b6a236adcffe74ac99a82f715c65e1e
+          git fetch --no-tags --depth=1 origin "$baseline"
+          git show "$baseline:README.md" > "$RUNNER_TEMP/baseline-quick-start.md"
+          python -m benchmarks.quick_start_comparison --baseline "$RUNNER_TEMP/baseline-quick-start.md" \
+            --candidate README.md --repository "$GITHUB_REPOSITORY" --version "${RELEASE_TAG#v}" \
+            --wheel-sha256 "$WHEEL_SHA" --pairs 8 \
+            --out "$RUNNER_TEMP/release-results/readme-comparison.json"
       - name: Retain published-release evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
