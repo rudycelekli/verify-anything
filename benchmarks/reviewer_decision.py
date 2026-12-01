@@ -26,7 +26,7 @@ def _read_pinned(root, path, pin, description):
     return document
 
 
-def record(root, *, manifest_path, packet_path, packet_sha, review_path, review_sha, output):
+def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path, review_sha):
     packet = _read_pinned(root, packet_path, packet_sha, "review packet")
     review = _read_pinned(root, review_path, review_sha, "review declaration")
     fields(review, (
@@ -75,7 +75,7 @@ def record(root, *, manifest_path, packet_path, packet_sha, review_path, review_
             and rebuilt["review_packet_complete"] and not rebuilt["unresolved_reports"] and all(checks.values()),
             "protected acceptance requires a complete reviewer-held packet with resolved gates and all review checks",
         )
-    document = {
+    return {
         "schema_version": 1, "classification": rebuilt["classification"], "acceptance_profile": rebuilt["acceptance_profile"],
         "wheel_sha256": rebuilt["wheel_sha256"], "manifest_sha256": manifest_sha,
         "packet_sha256": packet_sha, "review_sha256": review_sha,
@@ -85,7 +85,11 @@ def record(root, *, manifest_path, packet_path, packet_sha, review_path, review_
         "acceptance_declared": accepted, "reviewer_identity_verified": False,
         "independence_verified": False, "release_qualified": False,
     }
-    return write_document(private_path(root, output), document), accepted
+
+
+def record(root, *, output, **inputs):
+    document = evaluate_review(root, **inputs)
+    return write_document(private_path(root, output), document), document["acceptance_declared"]
 
 
 def main():

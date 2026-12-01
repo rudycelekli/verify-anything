@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import platform
+from shutil import copytree
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -13,6 +14,7 @@ from verify_anything.demo import run_demo
 
 from benchmarks.onboarding_review import CHECKS, record
 from benchmarks.onboarding_study import capture_observations, freeze_plan, score
+from benchmarks.release_studies import write_status
 from benchmarks.reviewer_manifest import write_document
 
 
@@ -140,6 +142,28 @@ class OnboardingStudyTests(unittest.TestCase):
             self.assertEqual(address, sha256(proof))
             self.assertFalse(accepted)
             self.assertFalse(read_json(proof)["independence_verified"])
+            with TemporaryDirectory() as temporary:
+                release = Path(temporary)
+                copytree(self.root, release / "onboarding")
+                request = {
+                    "schema_version": 1, "wheel_sha256": self.wheel_sha,
+                    "onboarding": {"root": "onboarding", "record": "record.json", "record_sha256": address,
+                                   "plan": "plan.json", "observations": "observations.json",
+                                   "report": "report.json", "review": "review.json"},
+                }
+                request_pin = write_document(release / "request.json", request)
+                _, ready = write_status(release, request_path="request.json", request_sha=request_pin, output="status.json")
+                status = read_json((release / "status.json").read_bytes())
+                self.assertFalse(ready)
+                self.assertEqual(status["studies"]["onboarding"]["decision"], "DEFER")
+                self.assertEqual(status["studies"]["protected"]["decision"], "MISSING")
+                wrong_wheel = write_document(release / "wrong.json", request | {"wheel_sha256": "b" * 64})
+                with self.assertRaisesRegex(VerifyAnythingError, "onboarding decision refers to a different wheel"):
+                    write_status(release, request_path="wrong.json", request_sha=wrong_wheel, output="invalid.json")
+                (release / "onboarding/observations.json").write_bytes(b"[]")
+                with self.assertRaisesRegex(VerifyAnythingError, "study input SHA-256 differs"):
+                    write_status(release, request_path="request.json", request_sha=request_pin, output="invalid.json")
+                self.assertFalse((release / "invalid.json").exists())
             accepted_pin = write_document(self.root / "accept.json", declaration | {
                 "decision": "ACCEPT", "checks": {key: True for key in CHECKS},
             })

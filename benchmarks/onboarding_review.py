@@ -13,7 +13,7 @@ from .reviewer_manifest import now, private_path, private_root, require, write_d
 CHECKS = ("first_use_and_consent", "preregistration_and_custody", "timing_and_assistance", "reviewer_independent")
 
 
-def record(root, *, report_path, report_sha, review_path, review_sha, plan, observations, output):
+def evaluate_review(root, *, report_path, report_sha, review_path, review_sha, plan, observations):
     report = _read_pinned(root, report_path, report_sha)
     review = _read_pinned(root, review_path, review_sha)
     fields(review, ("schema_version", "report_sha256", "reviewer", "observer", "decision", "decided_at", "checks"))
@@ -36,7 +36,7 @@ def record(root, *, report_path, report_sha, review_path, review_sha, plan, obse
     accepted = decision == "ACCEPT"
     if accepted:
         require(report["targets_met"] and all(checks.values()), "onboarding acceptance requires met targets and all review checks")
-    document = {
+    return {
         "schema_version": 1, "classification": report["classification"], "study_id": report["study_id"],
         "wheel_sha256": report["wheel_sha256"], "report_sha256": report_sha, "review_sha256": review_sha,
         "plan_sha256": report["plan_sha256"], "observations_sha256": report["observations_sha256"],
@@ -44,7 +44,11 @@ def record(root, *, report_path, report_sha, review_path, review_sha, plan, obse
         "declared_checks": checks, "targets_met": report["targets_met"], "acceptance_declared": accepted,
         "reviewer_identity_verified": False, "independence_verified": False,
     }
-    return write_document(private_path(root, output), document), accepted
+
+
+def record(root, *, output, **inputs):
+    document = evaluate_review(root, **inputs)
+    return write_document(private_path(root, output), document), document["acceptance_declared"]
 
 
 def main():

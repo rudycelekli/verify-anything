@@ -46,3 +46,38 @@ Architecture owner is the project maintainer. A reviewer independent of producer
 For v1, administer at least 300 protected valid and 300 protected invalid cases across independent task families, with the ambiguous slice held separately. Even under an independent-binomial model, at least 149 independent invalid cases with zero acceptances are needed for a one-sided 95% upper bound of 2%. Shared fixtures and repeat executions belong to the same clusters. Record representative external visible tests, a frozen LLM-only judge, the strongest available reference, operator identity, exact wheel hash, and adjudication before calculating promotion metrics.
 
 The reviewer kit freezes case and artifact identities before a run and scores receipts with ordinary and cluster uncertainty. The optional `mvp` and `research-v1` profiles enforce the proposed numerical limits at freeze and preserve any stricter thresholds in the candidate report and reviewer packet. The synthetic smoke run exercised the protocol. Protected label authorship, custody, independence and release approval still belong to a separate reviewer. [Reviewer kit](REVIEWER.md#draft-and-freeze)
+
+### Check both study decisions for one wheel
+
+Use a private directory outside Git that contains the authorized onboarding and protected study directories, with their original relative paths and file bytes intact. Install the exact wheel from the studies in the environment running the command. In `request.json`, record the selected wheel hash and the separately logged decision record hashes. Omit an unavailable study.
+
+```json
+{
+  "schema_version": 1,
+  "wheel_sha256": "WHEEL_SHA256",
+  "onboarding": {
+    "root": "onboarding",
+    "record": "review-record.json",
+    "record_sha256": "ONBOARDING_RECORD_SHA256",
+    "plan": "plan.json",
+    "observations": "observations.json",
+    "report": "results.json",
+    "review": "review.json"
+  },
+  "protected": {
+    "root": "protected",
+    "record": "decision-record.json",
+    "record_sha256": "PROTECTED_RECORD_SHA256",
+    "manifest": "manifest.json",
+    "packet": "review-packet.json",
+    "review": "review.json"
+  }
+}
+```
+
+```sh
+python -m benchmarks.release_studies --root "$status_root" \
+  --request request.json --request-sha256 "$request_sha" --out study-status.json
+```
+
+The command replays the onboarding score and rebuilds the protected packet where available. It checks that both decision records still match their inputs and refer to the selected wheel. The status record preserves the selected protected acceptance profile. Exit 0 means both records declare acceptance. Exit 1 retains the observed rejection, deferral, or missing status. Exit 2 indicates invalid or mismatched evidence. Verify reviewer identity, independence and release authorization separately.
