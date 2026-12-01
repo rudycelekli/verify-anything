@@ -124,9 +124,27 @@ python -m benchmarks.onboarding_intake --root "$study_root" \
   --plan plan.json --plan-sha "$plan_sha" --participant p001 --source "$handoff_dir"
 ```
 
+If your private channel accepts attachments, package the same three items after timing has ended. Use a new ZIP filename in the participant's working directory and record its SHA-256 with the private handoff.
+
+```sh
+umask 077
+.venv/bin/python -I -m zipfile -c handoff.zip install.json replay.json demo-evidence &&
+  .venv/bin/python -I -c 'import hashlib; from pathlib import Path; print(hashlib.sha256(Path("handoff.zip").read_bytes()).hexdigest())'
+```
+
+The observer can import the ZIP directly. Use the digest recorded at transfer.
+
+```sh
+python -m benchmarks.onboarding_intake --root "$study_root" \
+  --plan plan.json --plan-sha "$plan_sha" --participant p001 \
+  --archive "$handoff_zip" --archive-sha256 "$handoff_sha"
+```
+
+The ZIP importer verifies the digest and checks member names and sizes before staging files privately. It accepts at most 64 entries and 1 MiB of ZIP bytes or unpacked data. It runs the same evidence checks as directory intake and returns the archive SHA-256 alongside the verified report hashes and receipt ID.
+
 The importer checks the pinned wheel, installation route, participant's interpreter and platform, and accepted demo replay. The demo must start at or after the roster freeze, or at or after the participant's own enrollment for a rolling roster. It saves both reports and only the evidence bundle referenced by the accepted replay. A repeated import of the same handoff returns the same hashes. An invalid handoff leaves the study's evidence unchanged. The importer rechecks the source revocation ledger just before publishing the copy. If a participant withdraws a receipt after import, record the request privately, revoke the corresponding receipt in the study's local evidence store, and rescore before relying on an earlier report. Keep the observer log, timing, consent, and intervention notes in the private study record.
 
-If an import is interrupted after saving the handoff, use the same command with `--recover` in place of `--source`. It revalidates the stored reports and receipt against the plan and returns their hashes. If the handoff was never saved, import from the original transfer.
+If an import is interrupted after saving the handoff, use the same command with `--recover` in place of the source or archive arguments. It revalidates the stored reports and receipt against the plan and returns their hashes. If the handoff was never saved, import from the original transfer.
 
 The hosted alpha 8 workflow recovered identical hashes for both install routes on Linux and macOS. These four recoveries used synthetic sessions. The separate public-download smoke matrix passed 15 of 16 configurations on the first run and all 16 after retrying one wheel hash mismatch with the original pin. [Pinned recovery evidence](release-evidence/0.1.0a8.json) · [Hosted run](https://github.com/rudycelekli/verify-anything/actions/runs/46678637945)
 

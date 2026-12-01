@@ -416,6 +416,7 @@ jobs:
                 .handoff.replay_output_sha256 == .replay_output_sha256 and
                 .handoff.run_id == .accepted_run_id and .handoff.completion_outcome == "success" and
                 .handoff.targets_met == false and .handoff.retained_bundles == 1 and
+                .handoff.archive_intake_passed and (.handoff.archive_sha256 | test("^[0-9a-f]{64}$")) and
                 .handoff.retry_hashes_match and .handoff.recovery_hashes_match and .handoff.wrong_wheel_rejected and
                 .handoff.late_withdrawal_rejected and
                 (.handoff.score_sha256 | test("^[0-9a-f]{64}$"))) and
@@ -428,6 +429,7 @@ jobs:
                 .session_preparation.protocol_sha256 == .protocol_sha256 and .session_preparation.wheel_sha256 == $sha and
                 .session_preparation.delivery_route == "supplied-wheel" and .session_preparation.deadline_seconds == 300 and
                 .handoff.completion_outcome == "success" and .handoff.targets_met == false and
+                .handoff.archive_intake_passed and (.handoff.archive_sha256 | test("^[0-9a-f]{64}$")) and
                 .handoff.wrong_wheel_rejected and .handoff.wrong_route_rejected and .handoff.late_withdrawal_rejected and
                 .handoff.retry_hashes_match and .handoff.recovery_hashes_match) and
               (.[0].protocol_sha256 == .[1].protocol_sha256) and
@@ -439,6 +441,10 @@ jobs:
             python -m venv "$observer"
             "$observer/bin/python" -m pip --isolated --disable-pip-version-check install --no-index --no-deps "$wheel"
             for platform in "$linux" "$macos"; do
+              archive_sha=$(jq -er .handoff.archive_sha256 "$platform/participant-protocol.json")
+              test "$(shasum -a 256 < "$platform/participant-handoff-proof/participant-handoff.zip" | cut -d ' ' -f 1)" = "$archive_sha"
+              archive_sha=$(jq -er .handoff.archive_sha256 "$platform/supplied-wheel-protocol.json")
+              test "$(shasum -a 256 < "$platform/supplied-wheel-handoff-proof/participant-handoff.zip" | cut -d ' ' -f 1)" = "$archive_sha"
               proof="$RUNNER_TEMP/release-platforms/$platform/participant-handoff-proof"
               chmod 700 "$proof"
               score_sha=$(jq -er .handoff.score_sha256 "$platform/participant-protocol.json")

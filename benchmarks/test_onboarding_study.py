@@ -9,12 +9,13 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from uuid import UUID
+from zipfile import ZipFile
 
 from verify_anything import EvidenceStore, VerifyAnythingError, __version__
 from verify_anything.common import read_json, sha256
 from verify_anything.demo import run_demo
 
-from benchmarks.onboarding_intake import _stage_bundle, intake
+from benchmarks.onboarding_intake import _stage_bundle, intake, intake_archive
 from benchmarks.onboarding_review import CHECKS, record
 from benchmarks.onboarding_study import (
     _capture_draft, _evaluate_loaded, capture_observations, extend_plan, freeze_plan, inspect_plan,
@@ -155,6 +156,27 @@ class OnboardingStudyTests(unittest.TestCase):
                     intake(self.root, **(args | {"source": withdrawing}))
             self.assertFalse(saved.exists())
 
+            def pack(name, directory):
+                transfer = self.root / name
+                with ZipFile(transfer, "w") as archive:
+                    for path in sorted(directory.rglob("*")):
+                        archive.write(path, path.relative_to(directory))
+                return transfer
+
+            bundle = pack("handoff.zip", source)
+            bundle_sha = sha256(bundle.read_bytes())
+            with self.assertRaisesRegex(VerifyAnythingError, "ZIP size or SHA-256 differs"):
+                intake_archive(self.root, **recovery, archive=bundle, archive_sha="0" * 64)
+            revoked = pack("withdrawn.zip", withdrawing)
+            with self.assertRaisesRegex(VerifyAnythingError, "revoked"):
+                intake_archive(self.root, **recovery, archive=revoked, archive_sha=sha256(revoked.read_bytes()))
+            unexpected = pack("unexpected.zip", source)
+            with ZipFile(unexpected, "a") as archive:
+                archive.writestr("unrelated.txt", b"not part of the handoff")
+            with self.assertRaisesRegex(VerifyAnythingError, "unexpected, duplicate, or non-regular path"):
+                intake_archive(self.root, **recovery, archive=unexpected, archive_sha=sha256(unexpected.read_bytes()))
+            self.assertFalse(saved.exists())
+
             def fail_after_publish(directory):
                 if directory == saved.parent and saved.is_dir():
                     raise OSError("interrupted after publish")
@@ -162,7 +184,7 @@ class OnboardingStudyTests(unittest.TestCase):
 
             with patch("benchmarks.onboarding_intake.sync_directory", side_effect=fail_after_publish):
                 with self.assertRaisesRegex(OSError, "interrupted after publish"):
-                    intake(self.root, **args)
+                    intake_archive(self.root, **recovery, archive=bundle, archive_sha=bundle_sha)
             self.assertTrue(saved.is_dir())
             transferred = source.rename(self.root / "transfer-unavailable")
             pins = intake(self.root, **recovery)
@@ -171,6 +193,8 @@ class OnboardingStudyTests(unittest.TestCase):
             self.assertNotIn("fixture", repr(unobserved["platforms"]))
             transferred.rename(source)
             self.assertEqual(intake(self.root, **args), pins)
+            self.assertEqual(intake_archive(self.root, **recovery, archive=bundle, archive_sha=bundle_sha),
+                             pins | {"archive_sha256": bundle_sha})
             self.assertEqual([path.name for path in (saved / "evidence").iterdir()], [original["run_id"]])
             self.assertEqual((saved / "install.json").read_bytes(), report)
             (source / "install.json").write_bytes(report + b"\n")

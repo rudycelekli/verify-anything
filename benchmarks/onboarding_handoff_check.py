@@ -4,13 +4,14 @@ import argparse
 from pathlib import Path
 import platform
 from shutil import copyfile, copytree
+import subprocess
 import sys
 from unittest.mock import patch
 
 from verify_anything import EvidenceStore, VerifyAnythingError
-from verify_anything.common import read_json
+from verify_anything.common import read_json, sha256
 
-from .onboarding_intake import _stage_bundle, intake
+from .onboarding_intake import _stage_bundle, intake, intake_archive
 from .onboarding_study import (
     PLATFORMS, _architecture, _pinned_bytes, capture_observations, evaluate, freeze_plan, inspect_progress, score,
 )
@@ -76,7 +77,12 @@ def _reject_late_withdrawal(root, options, source, run_id):
 
 def exercise_intake(root, plan_sha, source, *, started_at, finished_at, elapsed_seconds, proof=None, wrong_route_url=None):
     options = {"plan": "plan.json", "plan_sha": plan_sha}
-    imported = intake(root, **options, participant="fixture", source=source)
+    archive = root / "participant-handoff.zip"
+    subprocess.run([sys.executable, "-I", "-m", "zipfile", "-c", archive.resolve(),
+                    "install.json", "replay.json", "demo-evidence"], cwd=source, check=True, timeout=15)
+    archive_sha = sha256(archive.read_bytes())
+    imported = intake_archive(root, **options, participant="fixture", archive=archive, archive_sha=archive_sha)
+    require(imported.pop("archive_sha256") == archive_sha, "archive intake did not retain its input digest")
     require(imported == intake(root, **options, participant="fixture", source=source),
             "handoff retry changed its hashes")
     require(imported == intake(root, **options, participant="fixture"), "recovered handoff changed its hashes")
@@ -109,6 +115,7 @@ def exercise_intake(root, plan_sha, source, *, started_at, finished_at, elapsed_
     if proof is not None:
         _retain(root, proof)
     return imported | {"score_sha256": result["report_sha256"], "completion_outcome": outcomes["fixture"],
+                       "archive_sha256": archive_sha, "archive_intake_passed": True,
                        "targets_met": result["targets_met"], "retained_bundles": len(bundles),
                        "progress_preview": {"before_observer_log": before_log, "after_observer_log": after_log},
                        "retry_hashes_match": True, "recovery_hashes_match": True, "wrong_wheel_rejected": True,
@@ -120,7 +127,7 @@ def _retain(root, destination):
     plan = read_json((root / "plan.json").read_bytes())
     require(plan["classification"] == "synthetic-validation", "only the synthetic handoff can be retained here")
     destination.mkdir(mode=0o700)
-    for name in ("plan.json", "protocol.md", "observer-log.json", "observations.json", "results.json",
+    for name in ("plan.json", "protocol.md", "observer-log.json", "observations.json", "results.json", "participant-handoff.zip",
                  plan["wheel"]["path"]):
         copyfile(root / name, destination / name)
     (destination / "intake").mkdir(mode=0o700)
