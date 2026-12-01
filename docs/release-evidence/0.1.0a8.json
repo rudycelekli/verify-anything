@@ -538,6 +538,38 @@
     "verification_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46655244191",
     "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
   },
+  "pip_response_trace": {
+    "controlled_local_rejection_sha256": "6928829b7ac606c60de57d0a69cd6008a6dd1701f4a327e93d77e1fb609126e2",
+    "first_attempt_passed": 15,
+    "first_mismatch": {
+      "final_response_metadata_captured": false,
+      "followup_probe_report_sha256": "691e7833358a2311f9b52db0bbced139e1abe53ac9062fd71dc9ff9eaa8d03cb",
+      "followup_requests_verified": 4,
+      "python": "3.11.18",
+      "report_sha256": "8e554adcee3257284da98ac29f5b1a196a6161c31a86a39080c2fb99aa1f6b34",
+      "runner": "ubuntu-24.04",
+      "trace": {
+        "hash_mismatch": {
+          "expected_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+          "observed_sha256": "e83d78a0db7de6f4db2c4f373d50abb398667feab2511204ae4a3569685f2d7c"
+        },
+        "http_gets": [
+          {
+            "content_length": 0,
+            "host": "github.com",
+            "status": 302
+          }
+        ],
+        "log_limit_exceeded": false,
+        "trace_available": true
+      }
+    },
+    "latest_attempt_passed": 16,
+    "scope": "instrumented-public-install-and-replay",
+    "summary_sha256": "ec2c7c2260f2ce231bc6bc878ea9f685c3a8c4c691b74b4dba65ca4e0f700c3f",
+    "verification_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46680393088",
+    "verification_workflow_revision": "ccc19eae290825d81f59dd01c0d9ba7eafdfc72c"
+  },
   "protected_outcomes_measured": false,
   "public_install_retry_history": {
     "runs": [

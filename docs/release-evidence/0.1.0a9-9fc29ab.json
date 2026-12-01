@@ -1,0 +1,103 @@
+{
+  "build_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46681255851",
+  "files_sha256": {
+    "verify_anything-0.1.0a9-py3-none-any.whl": "c79ae1c1941658fa495033fe1683f73107b377d62a143a8ebb60996b9fb235f3",
+    "verify_anything-0.1.0a9.tar.gz": "5932f8e0b30cdbe4db2a1eb17b283cae70cb12b7c08b5fb5cc783d923fc8d604"
+  },
+  "hosted_benchmarks": [
+    {
+      "attempts_passed": 5,
+      "demo_to_first_replay": {
+        "p50_ms": 123.594,
+        "p95_ms": 124.792,
+        "samples": 5
+      },
+      "python": "3.12.16",
+      "report_sha256": "ab4047f8fe725f50c3874d43a86a8c6f85b72647f23c1d3da8d96073ce83adb9",
+      "runner": "ubuntu-24.04"
+    },
+    {
+      "attempts_passed": 5,
+      "demo_to_first_replay": {
+        "p50_ms": 188.1,
+        "p95_ms": 257.676,
+        "samples": 5
+      },
+      "python": "3.12.10",
+      "report_sha256": "3ddde3c46db4e83fff1ee0a9d0278256d8e05867a2c178016a6ae51f4e492388",
+      "runner": "macos-15"
+    }
+  ],
+  "local_onboarding_passed": true,
+  "local_onboarding_report_sha256": "991b29a4a43ddb4785dd7efb2aa86d1c4ddbd67705bdee53b11ccb294c057394",
+  "local_rebuild_matches_both_artifacts": true,
+  "publication_status": "unpublished-candidate",
+  "schema_version": 1,
+  "source_revision": "9fc29ab7ec4402f133d0c8111d728218c490b785",
+  "successful_build_jobs": 13,
+  "synthetic_contract_comparison": {
+    "comparison": {
+      "changed_contract_fields": [
+        "checks",
+        "version"
+      ],
+      "check_changes": [
+        {
+          "definition_changed": true,
+          "id": "expected-unique-records",
+          "original": {
+            "code": "matched",
+            "id": "expected-unique-records",
+            "mandatory": true,
+            "status": "PASS",
+            "type": "csv_records",
+            "version": "1"
+          },
+          "proposed": {
+            "code": "unexpected_csv_record",
+            "id": "expected-unique-records",
+            "mandatory": true,
+            "status": "FAIL",
+            "type": "csv_records",
+            "version": "1"
+          }
+        }
+      ],
+      "engine": "0.1.0a9",
+      "original": {
+        "contract": {
+          "family": "data",
+          "id": "data-normalized-export",
+          "risk": "medium",
+          "sha256": "03076285d8cc756ba5e950f82f99e3f47de891222b748190f2652022054c0ef2",
+          "version": "1.0.0"
+        },
+        "missing_required_paths": [],
+        "verdict": "ACCEPTED"
+      },
+      "proposed": {
+        "contract": {
+          "family": "data",
+          "id": "data-normalized-export",
+          "risk": "medium",
+          "sha256": "83ef7fd936314697dcc500f8956f929fa6d64ed6f37894f38fa6fe1ce6cb7ef5",
+          "version": "2.0.0"
+        },
+        "missing_required_paths": [],
+        "verdict": "REJECTED"
+      },
+      "schema_version": 1,
+      "snapshots": {
+        "after": "be36c938f7d32bd045e86878199f1a01acdb5934c77bc5e28758e0c06d68f450",
+        "before": "8c7674e0fbd6196b84351a2f0d4230d1fb6307d84bb31ca320a7043b162fa8c9"
+      },
+      "source_run_id": "b149ce4da322d54eaf4b6611cb0f7b385b9e5fb3c6b8a84760fa4e14dd53012e"
+    },
+    "new_wheel_sha256": "c79ae1c1941658fa495033fe1683f73107b377d62a143a8ebb60996b9fb235f3",
+    "report_sha256": "9715665435f68009c7e78e96d5be0e0ffe9958e6b80e9679b7661db62f3c758d",
+    "scope": "saved synthetic CSV outcome recorded by the published alpha 8 wheel",
+    "source_manifest_unchanged": true,
+    "source_wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+  },
+  "version": "0.1.0a9"
+}

@@ -59,6 +59,8 @@ Set `probe_downloads` to compare the canonical wheel URL with a fresh query stri
 
 With `probe_downloads` enabled, the smoke attempt also records redacted metadata from pip's own request in `install-replay.json`. The trace includes allowlisted response hosts, HTTP statuses, reported content lengths, and pip's expected and observed SHA-256 values when verification fails. Signed URLs, request paths, response bodies, and pip's verbose output are omitted. These instrumented timings include logging overhead.
 
+The first instrumented matrix passed 15 of 16 installs on the first attempt and all 16 on retry. The failed Linux attempt recorded a GitHub redirect and the rejected digest. The trace did not capture the final response metadata. All four follow-up requests returned the approved wheel. The cause of the mismatched response remains unknown. [Pinned trace evidence](release-evidence/0.1.0a8.json) · [Hosted run](https://github.com/rudycelekli/verify-anything/actions/runs/46680393088)
+
 The first hosted experiment verified the exact wheel in **32 of 32 requests on each route** across 16 configurations. One preceding pip install failed, and both probes on that runner then succeeded. The comparison did not reproduce the pip failure or establish a benefit from adding a fresh query string. [Hosted probe reports](https://github.com/rudycelekli/verify-anything/actions/runs/46659687614) · [Pinned summary](release-evidence/0.1.0a8.json)
 
 Set `compare_readme` on an alpha 8 reproduction run to compare the automatic replay with the previous README at `00c5cda`. Each runner executes eight pairs in alternating order, with a fresh environment and the same exact published wheel on every trial. The `readme-comparison.json` artifact retains all trials, README hashes and paired median differences. Automated timing excludes the time a participant would spend finding and copying a run ID. [Published-alpha workflow](../.github/workflows/release-consumer.yml)
@@ -70,6 +72,10 @@ All 32 automated trials reached an accepted replay. Automatic run ID selection a
 | Development | `efe969584bc010d98cba73a126552cd922878c8991fc5fc51b4594a0b8fc504f` |
 | Evaluator interventions | `ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff` |
 | Paired workflows | `5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72` |
+
+### Contract comparison at `9fc29ab`
+
+The installed candidate compared two CSV contracts against identical snapshots saved by the published alpha 8 wheel. With the original input directory moved away, changing one expected amount flipped the verdict from `ACCEPTED` to `REJECTED` and identified the changed check. Repeating the comparison returned identical output and left the original manifest and evidence store unchanged. The local candidate wheel and source archive matched the hosted build byte for byte. [Exact artifact and comparison evidence](release-evidence/0.1.0a9-9fc29ab.json) · [Hosted CI](https://github.com/rudycelekli/verify-anything/actions/runs/46681255851)
 
 ### Alpha 0.1.0a9 candidate at `aceddc3`
 

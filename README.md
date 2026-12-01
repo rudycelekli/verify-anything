@@ -85,6 +85,8 @@ verify-anything verify examples/data/contract.json \
 
 Copy the returned `run_id` into `verify-anything replay RUN_ID --evidence-dir .verify-anything`. Use `inspect` in place of `replay` to see the original manifest and `validate CONTRACT` to check a contract before collecting state.
 
+Use `compare-contract` from a current checkout to test a proposed contract on the same saved snapshots. The comparison identifies changed checks and shows whether the verdict would change. [Compare a proposed contract](examples/README.md#compare-a-proposed-contract)
+
 | Exit | Verification result | Meaning |
 | --- | --- | --- |
 | 0 | ACCEPTED | Every mandatory check passed and required evidence was observed. |
