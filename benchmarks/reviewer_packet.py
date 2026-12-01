@@ -16,6 +16,7 @@ from .reviewer_manifest import (
 
 REPORTS = ("lineage", "candidate", "comparison", "repeatability", "cost")
 LABEL_REPORT = "labels"
+REPRODUCTION_REPORT = "reproduction"
 
 
 def _comparison_status(report, size):
@@ -54,10 +55,24 @@ def _load_report(root, path, pin, manifest, manifest_sha, role):
 
 
 def _status(role, report, manifest):
-    if role in ("candidate", "comparison", "labels"):
+    if role in ("candidate", "comparison", LABEL_REPORT, REPRODUCTION_REPORT):
         require(type(report.get("case_count")) is int and report["case_count"] == len(manifest["cases"]),
                 f"{role} report case count differs from the frozen suite")
-    if role == "labels":
+    if role == REPRODUCTION_REPORT:
+        primary, reproduction = report.get("primary"), report.get("reproduction")
+        require(all(type(run) is dict and digest(run.get("receipt_index_sha256")) for run in (primary, reproduction))
+                and primary["receipt_index_sha256"] != reproduction["receipt_index_sha256"],
+                "reproduction report requires two distinct receipt indexes")
+        distinct = report.get("distinct_environments")
+        matches = report.get("matching_verdicts")
+        replays = report.get("replay_disagreement_case_ids")
+        require(type(distinct) is bool and type(replays) is list and
+                type(matches) is int and 0 <= matches <= len(manifest["cases"]),
+                "invalid technical reproduction evidence")
+        status = "NOT_EVALUABLE" if not distinct else "PASS" if matches == len(manifest["cases"]) and not replays else "FAIL"
+        require(report.get("technical_reproduction") == status, "reproduction status disagrees with its results")
+        return status
+    if role == LABEL_REPORT:
         require(digest(report.get("plan_sha256")), "label report lacks the blinded plan identity")
         result = report.get("label_review_passed")
         if manifest["classification"] == "reviewer-held":
@@ -120,7 +135,8 @@ def assemble(root, *, manifest_path, manifest_sha, reports, output):
     manifest = load_frozen(root, manifest_path, manifest_sha)
     loaded, entries = {}, {}
     for role, path, pin in reports:
-        require(role in (*REPORTS, LABEL_REPORT) and role not in loaded, "unknown or repeated evaluation report role")
+        require(role in (*REPORTS, LABEL_REPORT, REPRODUCTION_REPORT) and role not in loaded,
+                "unknown or repeated evaluation report role")
         report = _load_report(root, path, pin, manifest, manifest_sha, role)
         entries[role] = {"path": path, "sha256": pin, "status": _status(role, report, manifest)}
         loaded[role] = report
@@ -131,10 +147,13 @@ def assemble(root, *, manifest_path, manifest_sha, reports, output):
         if "comparison" in loaded:
             require(loaded["comparison"]["reviewer_report_sha256"] == entries["candidate"]["sha256"],
                     "comparison report used a different candidate report")
+        if REPRODUCTION_REPORT in loaded:
+            require(loaded[REPRODUCTION_REPORT]["primary"]["receipt_index_sha256"]
+                    == loaded["candidate"]["receipt_index_sha256"], "reproduction used a different primary run")
     if "labels" in loaded and "comparison" in loaded:
         require(loaded["labels"]["plan_sha256"] == loaded["comparison"].get("plan_sha256"),
                 "label and comparison reports use different blinded plans")
-    required = (*REPORTS, LABEL_REPORT) if manifest["classification"] == "reviewer-held" else REPORTS
+    required = (*REPORTS, LABEL_REPORT, REPRODUCTION_REPORT) if manifest["classification"] == "reviewer-held" else REPORTS
     missing = [role for role in required if role not in entries]
     unresolved = {role: entry["status"] for role, entry in entries.items()
                   if entry["status"] in ("FAIL", "NOT_EVALUABLE")}

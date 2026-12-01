@@ -98,6 +98,20 @@ The scorer returns 0 when the preregistered thresholds are met, 1 when any gate 
 
 For V-06, the scorer checks the original receipts for every accepted replay. The completeness section gives the accepted denominator, complete receipts, and IDs of any incomplete cases. The audited fields include contract and snapshot digests, checker versions and outcomes, environment identity, provenance, and run timestamps. The target is 100%. A run with zero accepted receipts is unevaluable for this gate. Missing or corrupt stored evidence still blocks scoring during replay.
 
+### Compare two execution environments
+
+For V-16, have a second operator run the same frozen manifest and exact wheel in a separately recorded environment. Use the same preregistered inputs and panels. Keep their receipt index and evidence store separate from the primary run. Transfer both through the approved private channel and record the index hashes independently.
+
+```sh
+python -m benchmarks.reviewer_reproduction --root "$review_root" \
+  --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+  --primary first-operator receipts.json "$index_sha" evidence \
+  --reproduction second-operator second-receipts.json "$second_index_sha" second-evidence \
+  --out reproduction-report.json
+```
+
+The comparison replays every receipt and rejects reused executions. It reports agreement separately from the frozen expected labels. Technical agreement passes when all verdicts match, all receipts replay consistently, and each run records one distinct environment. A verdict or replay disagreement is a failure when those environments are distinct. Same or mixed environments leave the check unevaluable. The operator IDs are declarations. The reviewer verifies operator independence and custody separately.
+
 ### Score protected mutations
 
 For V-04, have an independent adjudicator identify invalid output mutations and their corresponding valid controls. Before execution, log a private mutation plan's SHA-256. Use `schema_version` 1, the frozen `manifest_sha256`, an `adjudicator` identifier, and a `pairs` array. Each pair gives the frozen case IDs as `mutant` and `control`, and a short `operator` identifier for the change. The cases share a dependence group, contract rules, and before snapshot, with distinct after snapshots and opposite labels. Keep the adjudicator's rationale, excluded mutations, and evidence of independence in the private study record.
@@ -224,7 +238,7 @@ Clopper–Pearson intervals in the report are conditional on independent samplin
 
 ### Assemble the review packet
 
-Use the separately logged report hashes to assemble a private index for the independent reviewer. The index links the lineage audit, blind label audit, candidate score, paired comparison, repeatability report, and routine cost report to the same frozen manifest and exact wheel. It checks that the comparison uses that candidate score and blinded plan, and that the cost report uses the same receipt index as the candidate. Synthetic rehearsals may omit the label audit.
+Use the separately logged report hashes to assemble a private index for the independent reviewer. The index links the lineage audit, blind label audit, candidate score, paired comparison, repeatability report, reproduction report, and routine cost report to the same frozen manifest and exact wheel. It checks that the comparison uses that candidate score and blinded plan, and that the cost report and reproduction report use the candidate's receipt index. Synthetic rehearsals may omit the label and reproduction reports.
 
 ```sh
 python -m benchmarks.reviewer_packet --root "$review_root" \
@@ -234,6 +248,7 @@ python -m benchmarks.reviewer_packet --root "$review_root" \
   --report candidate report.json "$reviewer_report_sha" \
   --report comparison comparison-report.json "$comparison_report_sha" \
   --report repeatability repeat-report.json "$repeat_report_sha" \
+  --report reproduction reproduction-report.json "$reproduction_report_sha" \
   --report cost cost-report.json "$cost_report_sha"
 ```
 

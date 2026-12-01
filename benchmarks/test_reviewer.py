@@ -22,6 +22,7 @@ from benchmarks.reviewer_lineage import audit
 from benchmarks.reviewer_manifest import freeze, load_frozen, private_root, write_document
 from benchmarks.reviewer_packet import assemble
 from benchmarks.reviewer_repeatability import repeat
+from benchmarks.reviewer_reproduction import compare as compare_reproduction
 from benchmarks.run import canonical, write_tree
 
 
@@ -446,18 +447,66 @@ class ReviewerKitTests(unittest.TestCase):
                 _, complete = assemble(root, **options, reports=reports, output="missing-labels.json")
                 self.assertFalse(complete)
                 packet = read_json((root / "missing-labels.json").read_bytes())
-                self.assertEqual(packet["missing_reports"], ["labels"])
-                _, complete = assemble(root, **options, reports=reports + [("labels", "labels.json", label_pin)],
-                                       output="complete.json")
+                self.assertEqual(packet["missing_reports"], ["labels", "reproduction"])
+                other_index = run_cases(root, "manifest.json", frozen, "other-evidence", "other-index.json")
+                repro_pin, status = compare_reproduction(
+                    root, **options, primary=("primary", "receipts.json", index, "evidence"),
+                    reproduction=("secondary", "other-index.json", other_index, "other-evidence"),
+                    output="reproduction.json",
+                )
+                self.assertEqual(status, "NOT_EVALUABLE")
+                reports += [("labels", "labels.json", label_pin), ("reproduction", "reproduction.json", repro_pin)]
+                _, complete = assemble(root, **options, reports=reports, output="complete.json")
                 self.assertTrue(complete)
                 packet = read_json((root / "complete.json").read_bytes())
                 self.assertEqual(packet["unresolved_reports"],
-                                 {"candidate": "NOT_EVALUABLE", "comparison": "NOT_EVALUABLE"})
+                                 {"candidate": "NOT_EVALUABLE", "comparison": "NOT_EVALUABLE",
+                                  "reproduction": "NOT_EVALUABLE"})
                 self.assertFalse(packet["release_qualified"])
                 audit_report = read_json((root / "labels.json").read_bytes())
                 edited_pin = write_document(root / "edited-labels.json", audit_report | {"label_review_passed": False})
                 with self.assertRaisesRegex(VerifyAnythingError, "dispositions disagree"):
                     assemble(root, **options, reports=[("labels", "edited-labels.json", edited_pin)], output="bad.json")
+
+    def test_two_environment_reproduction_replays_fresh_receipts_and_pins_primary_run(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            frozen, index = run_example(root)
+            with patch("verify_anything.engine.platform.release", return_value="distinct-test-runtime"):
+                other = run_cases(root, "manifest.json", frozen, "other-evidence", "other.json")
+            options = dict(manifest_path="manifest.json", manifest_sha=frozen)
+            original = ("primary", "receipts.json", index, "evidence")
+            replica = ("replica", "other.json", other, "other-evidence")
+            pin, status = compare_reproduction(root, **options, primary=original, reproduction=replica,
+                                             output="reproduction.json")
+            self.assertEqual(status, "PASS")
+            report = read_json((root / "reproduction.json").read_bytes())
+            self.assertEqual(report["matching_verdicts"], 3)
+            self.assertFalse(report["operator_independence_verified"])
+            candidate = score(root, "manifest.json", frozen, "other-evidence", "other.json", other, "candidate.json")
+            with self.assertRaisesRegex(VerifyAnythingError, "different primary run"):
+                assemble(root, **options, output="packet.json", reports=[
+                    ("candidate", "candidate.json", candidate["report_sha256"]),
+                    ("reproduction", "reproduction.json", pin),
+                ])
+            with self.assertRaisesRegex(VerifyAnythingError, "different receipt index"):
+                compare_reproduction(root, **options, primary=original, reproduction=("replica", *original[1:]),
+                                     output="duplicate.json")
+            replay = EvidenceStore.replay
+
+            def replay_with_mismatch(store, address):
+                if store.path.name == "other-evidence":
+                    raise VerifyAnythingError("evidence replay disagrees on checks")
+                return replay(store, address)
+
+            with patch.object(EvidenceStore, "replay", replay_with_mismatch):
+                _, mismatch = compare_reproduction(root, **options, primary=original, reproduction=replica,
+                                                   output="disagreement.json")
+            self.assertEqual(mismatch, "FAIL")
+            failed = read_json((root / "disagreement.json").read_bytes())
+            self.assertEqual(failed["matching_verdicts"], 3)
+            self.assertEqual(failed["replay_disagreement_case_ids"], ["positive", "negative", "unknown"])
 
     def test_repeatability_keeps_stable_wrong_verdict_separate_from_label_agreement(self):
         with TemporaryDirectory() as temporary:
