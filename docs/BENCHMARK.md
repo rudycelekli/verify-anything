@@ -67,6 +67,12 @@ All 32 automated trials reached an accepted replay. Automatic run ID selection a
 | Evaluator interventions | `ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff` |
 | Paired workflows | `5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72` |
 
+### Alpha 0.1.0a9 candidate at `aceddc3`
+
+In a synthetic CLI test, public alpha 8 and the previous alpha 9 candidate rejected a valid 700-digit contract under Python's 640-digit setting. The candidate accepted it, produced identical inspection bytes under strict and unlimited settings, and replayed an alpha 8 receipt under the stricter setting. The locally rebuilt wheel and source archive matched the hosted artifacts byte for byte. [Exact artifact and report hashes](release-evidence/0.1.0a9-aceddc3.json)
+
+The pinned candidate passed all 16 core install and replay configurations. Linux x86-64 and macOS ARM64 each passed five clean install and replay attempts. Median and p95 from saving demo evidence to the first accepted replay were 104 and 123 ms on Linux and 171 and 248 ms on macOS. These timings describe five automated attempts per host. [Core compatibility run](https://github.com/rudycelekli/verify-anything/actions/runs/46676002128) · [Build and benchmark run](https://github.com/rudycelekli/verify-anything/actions/runs/46675578907)
+
 ### Alpha 0.1.0a9 candidate at `37bbead`
 
 The candidate's observed JSON integer limit held across Python limits of 640, 4,300 and disabled. In paired synthetic controls, the candidate accepted the document containing a 4,300-digit integer, rejected the document with a 4,301-digit integer, and replayed both receipts across settings. Alpha 8 changed its verdicts across the same settings. The local wheel and source archive matched the GitHub build byte for byte. [Exact artifact and report hashes](release-evidence/0.1.0a9-37bbead.json)
