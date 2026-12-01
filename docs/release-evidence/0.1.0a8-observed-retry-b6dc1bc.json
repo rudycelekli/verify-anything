@@ -1,0 +1,55 @@
+{
+  "feature_ci": {
+    "jobs_passed": 13,
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46714243015"
+  },
+  "hosted": {
+    "jobs_passed": 19,
+    "platforms": {
+      "Darwin": {
+        "archive_sha256": "029abc100e9498a9af065ed72b9f01979ea40a35c38481f9d7ddec1404d00fd8",
+        "artifact_id": 15521324353,
+        "install_report_sha256": "c0c29ee78dd24a9ffc79a96eaf841560d1626c1569eae632282a9b0521db1353",
+        "pinned_source_verified": true,
+        "protocol_sha256": "ff18df284d24cefe842ca4f09fd3e9f79c0b211fa17ad01ddff10287d8c6ca7d",
+        "report_sha256": "4be3437b352d3a0382ff0722b7ce6850224bf586fd6d3a616e2239d697ea4ce0",
+        "retry_attempts": 2,
+        "score_sha256": "d20babd8f1b624d4315982f1db298234905a9ed39bab5e93072a1148d99aba08",
+        "synthetic_completion": "success"
+      },
+      "Linux": {
+        "archive_sha256": "da09d02557a166d095ff1e530ea7781088a03ad5a31755a3f042f032cdb0593b",
+        "artifact_id": 15523443628,
+        "install_report_sha256": "6805b52b43e784ef341699ae6c37b68eba690bd4fda229df4d7e39324e4b185b",
+        "pinned_source_verified": true,
+        "protocol_sha256": "ff18df284d24cefe842ca4f09fd3e9f79c0b211fa17ad01ddff10287d8c6ca7d",
+        "report_sha256": "207303c92b7865fe6deee76608ae81e685f0e1ab260de7d3cd64b5399fc508a1",
+        "retry_attempts": 2,
+        "score_sha256": "287d20727e7cf29e508281ff3a0a63762e88beefb054f5a3da6518b5e14e11e4",
+        "synthetic_completion": "success"
+      }
+    },
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46714241543"
+  },
+  "independent_onboarding_measured": false,
+  "local_without_induced_failure": "e522667c54c56e93fd20afe586e53c70b704abe95dc534dd6dc86f1912a45796",
+  "protocol_sha256": "ff18df284d24cefe842ca4f09fd3e9f79c0b211fa17ad01ddff10287d8c6ca7d",
+  "public_direct_install_matrix": {
+    "first_attempt_passed": 16,
+    "latest_attempt_passed": 16,
+    "summary_artifact_id": 15522244532,
+    "summary_sha256": "bcd95cd7e93d574f09d5f65c68e936166fee55700f564fa4da1624115b84e83e"
+  },
+  "readme_asset_api_failure_before_macos_study": {
+    "failed_stage": "ordinary README recovery control before participant protocol",
+    "http_status": 403,
+    "job_id": 142881816535,
+    "log_sha256": "ea7deff55b4171bacaa8a330e0c2ec7d971ae39d191dda41739ec56d4c383ba8"
+  },
+  "release": "v0.1.0a8",
+  "revision": "b6dc1bc0d64743068173ea0f3651472ac7725da4",
+  "schema_version": 1,
+  "scope": "Automated synthetic public-download study retry.",
+  "source_sha256": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb",
+  "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+}
