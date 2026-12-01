@@ -12,7 +12,8 @@ from verify_anything.common import canonical_json, digest, read_json, sha256, to
 from verify_anything.demo import _demo_contract
 
 from .onboarding_study import (
-    _installation_matches, _load_study, _participant_files, _receipt_identity_matches, _verified_replay_window,
+    _installation_matches, _load_study, _participant_files, _receipt_identity_matches,
+    _receipt_in_attempt_window, _verified_replay_window,
 )
 from .reviewer_manifest import private_path, private_root, read_bytes, require, sync_directory, write_bytes
 
@@ -36,7 +37,7 @@ def _stage_bundle(destination, run_id, document, replay):
 
 
 def intake(root, *, plan, plan_sha, participant, source):
-    study, roster, frozen_at, _, _ = _load_study(root, plan, plan_sha)
+    study, roster, frozen_at, enrolled, _ = _load_study(root, plan, plan_sha)
     require(frozen_at is not None and token(participant) and participant in roster,
             "handoff needs a participant on the frozen roster")
     platform, architecture = roster[participant]
@@ -48,6 +49,9 @@ def intake(root, *, plan, plan_sha, participant, source):
     require(token(python) and digest(run_id), "invalid installation interpreter or replay identity")
     store = EvidenceStore(private_path(source, "demo-evidence"))
     document = store.read(run_id)
+    attempt_start = frozen_at if enrolled is None else enrolled[participant]
+    require(_receipt_in_attempt_window(document["result"], attempt_start),
+            "handoff demo started before enrollment or finished before it started")
     replay = store.replay(run_id)
     require(_receipt_identity_matches(document["result"], replay, platform, architecture, python, _demo_contract().sha256)
             and replay.before is not None and replay.after is not None,

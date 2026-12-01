@@ -174,6 +174,26 @@ class OnboardingStudyTests(unittest.TestCase):
                 row = self.replay_output(self.attempt(name))
                 before_second_enrollment.append(row | {"install_report_sha256": self.installation(name)})
             latest = enroll("plan-1.json", first, ["too-early", "missing"], "plan-2.json")
+            intake_options = {"plan": "plan-2.json", "plan_sha": latest}
+            for name in ("early", "too-early"):
+                handoff = self.root / f"{name}-handoff"
+                handoff.mkdir()
+                handoff_files = {
+                    self.root / f"install-reports/{name}.json": handoff / "install.json",
+                    self.root / f"replay-outputs/{name}.json": handoff / "replay.json",
+                    self.root / f"evidence/{name}": handoff / "demo-evidence",
+                }
+                for original, supplied in handoff_files.items():
+                    original.rename(supplied)
+                if name == "early":
+                    imported = intake(self.root, **intake_options, participant=name, source=handoff)
+                    self.assertEqual(imported["run_id"], before_second_enrollment[0]["run_id"])
+                else:
+                    with self.assertRaisesRegex(VerifyAnythingError, "started before enrollment"):
+                        intake(self.root, **intake_options, participant=name, source=handoff)
+                    self.assertFalse((self.root / "intake" / name).exists())
+                    for original, supplied in handoff_files.items():
+                        supplied.rename(original)
             with self.assertRaisesRegex(VerifyAnythingError, "repeats a participant ID"):
                 enroll("plan-2.json", latest, ["EARLY"], "duplicate.json")
             observations = write_document(self.root / "observations.json", before_second_enrollment)

@@ -382,6 +382,12 @@ def _receipt_identity_matches(original, replay, platform, architecture, python, 
     )
 
 
+def _receipt_in_attempt_window(original, enrolled_at):
+    started = datetime.fromisoformat(original["started_at"])
+    finished = datetime.fromisoformat(original["finished_at"])
+    return enrolled_at <= started <= finished
+
+
 def _observed_timing(row, frozen_at, original, replay_window, scored_at):
     if frozen_at is None or replay_window is None:
         return None
@@ -428,11 +434,8 @@ def _outcome(root, platform, architecture, row, study, contract_sha, *, observer
         replay = store.replay(run_id)
     except (VerifyAnythingError, OSError):
         return "replay_unverified", None, None
-    if frozen_at is not None:
-        started = datetime.fromisoformat(original["started_at"])
-        finished = datetime.fromisoformat(original["finished_at"])
-        if not frozen_at <= started <= finished:
-            return "receipt_time_unverified", None, None
+    if frozen_at is not None and not _receipt_in_attempt_window(original, frozen_at):
+        return "receipt_time_unverified", None, None
     if not _receipt_identity_matches(original, replay, platform, architecture, row["python"], contract_sha):
         return "replay_unverified", None, None
     replay_window = None

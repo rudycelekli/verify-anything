@@ -108,7 +108,7 @@ python -m benchmarks.onboarding_intake --root "$study_root" \
   --plan plan.json --plan-sha "$plan_sha" --participant p001 --source "$handoff_dir"
 ```
 
-The importer checks the pinned wheel, installation route, participant's interpreter and platform, and accepted demo replay. It saves both reports and only the evidence bundle referenced by the accepted replay. A repeated import of the same handoff returns the same hashes. An invalid handoff leaves the study's evidence unchanged. Keep the observer log, timing, consent, and intervention notes in the private study record.
+The importer checks the pinned wheel, installation route, participant's interpreter and platform, and accepted demo replay. The demo must start at or after the roster freeze, or at or after the participant's own enrollment for a rolling roster. It saves both reports and only the evidence bundle referenced by the accepted replay. A repeated import of the same handoff returns the same hashes. An invalid handoff leaves the study's evidence unchanged. Keep the observer log, timing, consent, and intervention notes in the private study record.
 
 The published-alpha workflow rehearses this import on Linux and macOS using the literal participant commands and the published wheel. It verifies one synthetic completion, an identical retry, and rejection of a pip report naming a different wheel. The `participant-protocol.json` artifact records the intake and scoring hashes. Each platform also retains `participant-handoff-proof/` with the pinned wheel, plan, reports and accepted demo evidence. A separate job uses the downloaded files to reproduce both synthetic scores byte for byte. [Published-alpha workflow](../.github/workflows/release-consumer.yml)
 
