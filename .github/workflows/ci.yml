@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+env:
+  BASELINE_RELEASE: "0.1.0a8"
+  BASELINE_WHEEL_SHA: fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24
+
 jobs:
   test:
     strategy:
@@ -175,7 +179,7 @@ jobs:
             jq -e '.by_step.verify_demo_with_replay.samples == 5' "$reports/onboarding-report.json" >/dev/null
           fi
           exit "$status"
-      - name: Sign the synthetic accepted evidence
+      - name: Create signed evidence under both the candidate and the public baseline
         shell: bash
         run: |
           set -euo pipefail
@@ -193,6 +197,18 @@ jobs:
           "$signer/bin/python" -m pip --isolated --disable-pip-version-check install \
             --require-hashes --only-binary :all: -r "$requirements"
           "$signer/bin/python" -m benchmarks.demo_handoff sign "$RUNNER_TEMP/benchmark-reports/demo-handoff"
+          baseline="$RUNNER_TEMP/baseline-env"
+          wheel="verify_anything-$BASELINE_RELEASE-py3-none-any.whl"
+          url="https://github.com/rudycelekli/verify-anything/releases/download/v$BASELINE_RELEASE/$wheel"
+          python -m venv "$baseline"
+          "$baseline/bin/python" -m pip --isolated --disable-pip-version-check install \
+            --no-index --no-deps --no-cache-dir "$url#sha256=$BASELINE_WHEEL_SHA"
+          "$baseline/bin/python" -m pip --isolated --disable-pip-version-check install \
+            --require-hashes --only-binary :all: -r "$requirements"
+          handoff="$RUNNER_TEMP/benchmark-reports/baseline-demo-handoff"
+          "$baseline/bin/python" -m benchmarks.demo_handoff produce "$handoff"
+          "$baseline/bin/python" -m benchmarks.demo_handoff sign "$handoff"
+          printf '%s  %s\n' "$BASELINE_WHEEL_SHA" "$wheel" > "$handoff/wheel-pin.txt"
       - name: Retain benchmark reports and manifests
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -266,14 +282,25 @@ jobs:
           "$consumer/bin/python" -m pip --isolated --disable-pip-version-check install \
             --require-hashes --only-binary :all: -r "$requirements"
           "$consumer/bin/python" -m benchmarks.demo_handoff replay "$sender/demo-handoff" \
-            --source-system "$SOURCE_SYSTEM" --require-revocation --require-signature \
+            --source-system "$SOURCE_SYSTEM" --source-version "$version" --receiver-version "$version" \
+            --require-revocation --require-signature \
             | tee "$RUNNER_TEMP/demo-handoff-report.json"
+          baseline="$sender/baseline-demo-handoff"
+          wheel_pin=$(printf '%s  verify_anything-%s-py3-none-any.whl' "$BASELINE_WHEEL_SHA" "$BASELINE_RELEASE")
+          test "$(cat "$baseline/wheel-pin.txt")" = "$wheel_pin"
+          "$consumer/bin/python" -m benchmarks.demo_handoff replay "$baseline" \
+            --source-system "$SOURCE_SYSTEM" --source-version "$BASELINE_RELEASE" --receiver-version "$version" \
+            --require-revocation --require-signature \
+            | jq --arg source_sha "$BASELINE_WHEEL_SHA" --arg receiver_sha "$wheel_sha" \
+                '. + {source_wheel_sha256: $source_sha, receiver_wheel_sha256: $receiver_sha}' \
+            | tee "$RUNNER_TEMP/upgrade-handoff-report.json"
       - name: Retain the handoff result
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verify-anything-handoff-${{ matrix.os }}-${{ github.sha }}
           path: |
             ${{ runner.temp }}/demo-handoff-report.json
+            ${{ runner.temp }}/upgrade-handoff-report.json
             ${{ runner.temp }}/replay-requirements.txt
           if-no-files-found: error
           retention-days: 30

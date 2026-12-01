@@ -35,12 +35,13 @@ def produce(root):
     (root / "demo.json").write_text(json.dumps(demo) + "\n", encoding="utf-8")
 
 
-def _check_revocation(root, event, expected_source):
+def _check_revocation(root, event, expected_source, source_version):
     run_id = event["run_id"]
     inspection = _cli(root, "inspect", run_id, *EVIDENCE)
     original = inspection["manifest"]["result"]
     if (inspection["run_id"] != run_id or inspection["revocation"] != event
             or original["verdict"] != "ACCEPTED" or original["environment"]["system"] != expected_source
+            or (source_version is not None and original["provenance"]["engine"] != source_version)
             or event["reason"] != REVOCATION_REASON):
         raise ValueError("transferred store lacks the expected revocation of accepted evidence")
     denied = _cli(root, "replay", run_id, *EVIDENCE, expected_exit=2)
@@ -159,7 +160,8 @@ def _check_signature(root, accepted_case):
     }
 
 
-def replay(root, expected_source, *, require_revocation=False, require_signature=False):
+def replay(root, expected_source, *, require_revocation=False, require_signature=False,
+           source_version=None, receiver_version=None):
     demo = json.loads((root / "demo.json").read_bytes())
     cases = demo["cases"]
     if (demo.get("synthetic") is not True or demo.get("passed") is not True
@@ -179,6 +181,8 @@ def replay(root, expected_source, *, require_revocation=False, require_signature
         original = _cli(root, "inspect", run_id, *EVIDENCE)["manifest"]["result"]
         observed = _cli(root, "replay", run_id, *EVIDENCE, expected_exit=code)
         if (original["environment"]["system"] != expected_source or observed["environment"]["system"] != receiver
+                or (source_version is not None and original["provenance"]["engine"] != source_version)
+                or (receiver_version is not None and observed["provenance"]["engine"] != receiver_version)
                 or observed["provenance"]["observer"] != "evidence-replay/v1"
                 or observed["provenance"]["source_run_id"] != run_id
                 or observed["verdict"] != case["verdict"]
@@ -188,8 +192,12 @@ def replay(root, expected_source, *, require_revocation=False, require_signature
         results.append({"run_id": run_id, "verdict": case["verdict"], "exit_code": code})
     report = {"source_system": expected_source, "receiver_system": receiver, "cases": results,
               "corruption_controls": _check_corruption(root, run_ids[0])}
+    if source_version is not None:
+        report["source_version"] = source_version
+    if receiver_version is not None:
+        report["receiver_version"] = receiver_version
     if "revocation" in demo:
-        revocation = _check_revocation(root, demo["revocation"], expected_source)
+        revocation = _check_revocation(root, demo["revocation"], expected_source, source_version)
         if revocation["run_id"] in run_ids:
             raise ValueError("the revocation must refer to a separate evidence run")
         report["revoked_case"] = revocation
@@ -210,6 +218,8 @@ def main():
     receiver = commands.add_parser("replay")
     receiver.add_argument("handoff", type=Path)
     receiver.add_argument("--source-system", required=True, choices=("Linux", "Darwin"))
+    receiver.add_argument("--source-version")
+    receiver.add_argument("--receiver-version")
     receiver.add_argument("--require-revocation", action="store_true")
     receiver.add_argument("--require-signature", action="store_true")
     args = parser.parse_args()
@@ -220,7 +230,8 @@ def main():
             sign(args.handoff)
         else:
             report = replay(args.handoff, args.source_system, require_revocation=args.require_revocation,
-                            require_signature=args.require_signature)
+                            require_signature=args.require_signature, source_version=args.source_version,
+                            receiver_version=args.receiver_version)
             print(json.dumps(report, indent=2))
         return 0
     except (ImportError, KeyError, StopIteration, TypeError, ValueError, OSError, subprocess.SubprocessError) as exc:

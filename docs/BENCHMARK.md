@@ -69,6 +69,8 @@ The same workflow transfers synthetic demo evidence in both directions between L
 
 The handoff also includes one portable Ed25519 bundle. The receiver checks the expected run and signer fingerprint and rejects a different public key. Replay with the receiver's separate policy store accepts the bundle before revocation and returns exit 2 after the receiver revokes the same receipt. Offline replay still reports revocation as unchecked. CI uses disposable keys and carries the test public key with the other test artifacts. For real handoffs, pin the public key through a separate trusted channel. [Portable signed evidence](PORTABLE.md)
 
+The upgrade check repeats the handoff in both directions using evidence produced by the published `0.1.0a8` wheel and replayed by the exact candidate wheel. Each report records both wheel digests and checks both engine versions against the original and replayed results. The store retains the same revocation and corruption controls. The signed example also tests the receiver's policy and a wrong key. The benchmark covers the packaged demo's evidence and signature formats. [Hosted workflow](../.github/workflows/ci.yml)
+
 ## Reproduce the run
 
 From the repository root with Python 3.11 or newer and the package installed:
