@@ -22,7 +22,7 @@ bash .github/scripts/install-intel-extras.sh \
 verify-anything demo --evidence-dir demo-evidence
 ```
 
-The installer uses `python3` by default. Set `VA_EXTRAS_PYTHON` to the absolute path of another Intel Python interpreter when needed. Keep the output directory if you need the build log, toolchain versions, or the locally built wheel and its SHA-256. [Hosted reproduction](../.github/workflows/intel-public-consumer.yml)
+The installer uses `python3` by default and checks the interpreter's architecture and version before starting the build. Set `VA_EXTRAS_PYTHON` to the absolute path of another Intel Python interpreter when needed. Keep the output directory if you need the build log, toolchain versions, or the locally built wheel and its SHA-256. The hosted workflow runs the same installer and the published signing, portable replay, and MCP tests on Python 3.11 through 3.14. [Hosted reproduction](../.github/workflows/intel-public-consumer.yml)
 
 ## Export and replay
 

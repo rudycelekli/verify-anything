@@ -23,7 +23,11 @@ if [[ "$(shasum -a 256 < "$source" | cut -d ' ' -f 1)" != "$source_sha" ]]; then
   printf 'Verify Anything source archive SHA-256 differs from its pin.\n' >&2
   exit 1
 fi
-base_python=$(command -v "${VA_EXTRAS_PYTHON:-python3}")
+if ! base_python=$(command -v "${VA_EXTRAS_PYTHON:-python3}") ||
+   ! "$base_python" -I -c 'import platform, sys; sys.exit(platform.machine() != "x86_64" or sys.version_info < (3, 11))'; then
+  printf 'Select an Intel Python 3.11 or newer with VA_EXTRAS_PYTHON before building the extras.\n' >&2
+  exit 2
+fi
 base_python="$(cd "$(dirname "$base_python")" && pwd -P)/$(basename "$base_python")"
 script_dir=$(cd "$(dirname "$0")" && pwd -P)
 

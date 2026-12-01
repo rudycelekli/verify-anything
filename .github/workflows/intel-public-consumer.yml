@@ -11,17 +11,22 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: macos-15-intel
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14"]
     env:
       RELEASE: "0.1.0a8"
       WHEEL_SHA: fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24
       SOURCE_SHA: 6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb
+      EXPECTED_PYTHON: ${{ matrix.python }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           version: "0.11.7"
@@ -82,6 +87,9 @@ jobs:
           import verify_anything
           from cryptography.hazmat.backends.openssl.backend import backend
 
+          if (platform.system() != "Darwin" or platform.machine() != "x86_64"
+                  or ".".join(map(str, sys.version_info[:2])) != os.environ["EXPECTED_PYTHON"]):
+              raise SystemExit("The test runtime differs from the expected Intel macOS configuration")
           if (verify_anything.__version__ != os.environ["RELEASE"]
                   or not Path(verify_anything.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())):
               raise SystemExit("The test runtime did not import the published verifier wheel")
@@ -103,7 +111,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: intel-public-extras
+          name: intel-public-extras-${{ matrix.python }}
           path: |
             ${{ runner.temp }}/intel-extras/requirements.txt
             ${{ runner.temp }}/intel-extras/build/source.pin
