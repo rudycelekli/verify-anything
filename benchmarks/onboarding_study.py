@@ -27,6 +27,7 @@ DEADLINE_SECONDS = 300
 MINIMUM_ATTEMPTS = 30
 TIMED_STUDY_SCHEMA = 3
 ARCHITECTURE_STUDY_SCHEMA = 4
+ROLLING_STUDY_SCHEMA = 5
 CAPTURE_ISSUES = ("install_unverified", "replay_output_unverified")
 TIMING_PHASES = ("quick_start_to_demo", "demo", "demo_to_replay", "replay", "replay_to_observer_stop", "total")
 
@@ -60,9 +61,12 @@ def _pinned_bytes(root, path, expected):
 
 def _plan(raw, *, frozen=False):
     required = ("schema_version", "study_id", "classification", "delivery_route", "wheel", "roster")
-    fields(raw, required + (("frozen_at", "protocol") if frozen else ()))
+    rolling = isinstance(raw, dict) and raw.get("schema_version") == ROLLING_STUDY_SCHEMA
+    fields(raw, required + (("enrollment_targets",) if rolling else ())
+           + (("frozen_at", "protocol") if frozen else ())
+           + (("parent_plan",) if rolling and frozen else ()))
     version = raw["schema_version"]
-    require(type(version) is int and version in (1, 2, TIMED_STUDY_SCHEMA, ARCHITECTURE_STUDY_SCHEMA),
+    require(type(version) is int and version in (1, 2, TIMED_STUDY_SCHEMA, ARCHITECTURE_STUDY_SCHEMA, ROLLING_STUDY_SCHEMA),
             "unsupported study schema")
     require(token(raw["study_id"]), "invalid study ID")
     require(raw["classification"] in ("synthetic-validation", "observer-recorded"), "invalid study classification")
@@ -80,7 +84,7 @@ def _plan(raw, *, frozen=False):
         except ValueError:
             valid_source = False
         require(valid_source and type(source["is_direct"]) is bool, "invalid public wheel source")
-    require(type(raw["roster"]) is list and raw["roster"], "study roster must be a nonempty list")
+    require(type(raw["roster"]) is list and (rolling or raw["roster"]), "study roster must be a nonempty list")
     roster = {}
     for row in raw["roster"]:
         fields(row, ("participant", "platform") + (("architecture",) if version >= ARCHITECTURE_STUDY_SCHEMA else ()))
@@ -91,6 +95,16 @@ def _plan(raw, *, frozen=False):
         if version >= ARCHITECTURE_STUDY_SCHEMA:
             require(architecture in ARCHITECTURES, "invalid study architecture")
         roster[participant] = (row["platform"], architecture)
+    if rolling:
+        targets = raw["enrollment_targets"]
+        fields(targets, tuple(PLATFORMS))
+        require(all(type(count) is int and count >= MINIMUM_ATTEMPTS for count in targets.values()),
+                "rolling enrollment needs targets of at least 30 for each operating system")
+        counts = Counter(platform for platform, _ in roster.values())
+        require(all(counts[platform] <= targets[platform] for platform in PLATFORMS),
+                "rolling enrollment exceeds the frozen operating-system targets")
+        require(len(roster) == len({participant.casefold() for participant in roster}),
+                "rolling enrollment repeats a participant ID")
     return roster
 
 
@@ -99,14 +113,15 @@ def freeze_plan(root, *, draft, protocol, out):
     _plan(plan)
     if plan["classification"] == "observer-recorded":
         require_untracked_root(root)
-        require(plan["schema_version"] == ARCHITECTURE_STUDY_SCHEMA,
-                "new observed studies require a timed schema version 4 plan with architecture")
+        require(plan["schema_version"] in (ARCHITECTURE_STUDY_SCHEMA, ROLLING_STUDY_SCHEMA),
+                "new observed studies require a timed schema version 4 or 5 plan with architecture")
     verify_installed_wheel(root, plan["wheel"])
     instructions = read_bytes(private_path(root, protocol))
     require(instructions.strip(), "study protocol must not be empty")
     return write_document(private_path(root, out), plan | {
         "frozen_at": now(),
         "protocol": {"path": protocol, "sha256": sha256(instructions)},
+        **({"parent_plan": None} if plan["schema_version"] == ROLLING_STUDY_SCHEMA else {}),
     })
 
 
@@ -120,6 +135,44 @@ def _preregistration(root, study):
     instructions = _pinned_bytes(root, protocol["path"], protocol["sha256"])
     require(instructions.strip(), "study protocol must not be empty")
     return frozen_at
+
+
+def _rolling_enrollment(root, study, frozen_at):
+    enrolled = {}
+    policy_fields = ("study_id", "classification", "delivery_route", "wheel", "protocol", "enrollment_targets")
+    policy = {key: study[key] for key in policy_fields}
+    while study["parent_plan"] is not None:
+        reference = study["parent_plan"]
+        fields(reference, ("path", "sha256"))
+        parent = _read_pinned(root, reference["path"], reference["sha256"])
+        _plan(parent, frozen=True)
+        require(parent["schema_version"] == ROLLING_STUDY_SCHEMA
+                and all(parent[key] == value for key, value in policy.items()),
+                "rolling enrollment changed the frozen study policy")
+        parent_frozen = _preregistration(root, parent)
+        prior = parent["roster"]
+        roster = study["roster"]
+        require(parent_frozen < frozen_at and len(prior) < len(roster) and roster[:len(prior)] == prior,
+                "rolling enrollment must append to the previous roster in chronological order")
+        enrolled.update((row["participant"], frozen_at) for row in roster[len(prior):])
+        study, frozen_at = parent, parent_frozen
+    enrolled.update((row["participant"], frozen_at) for row in study["roster"])
+    return enrolled
+
+
+def extend_plan(root, *, plan, plan_sha, additions, out):
+    study, _, frozen_at, _ = _load_study(root, plan, plan_sha)
+    require(study["schema_version"] == ROLLING_STUDY_SCHEMA and frozen_at is not None,
+            "enrollment extension requires a frozen schema version 5 plan")
+    new = read_json(read_bytes(private_path(root, additions)))
+    require(type(new) is list and new, "enrollment additions must be a nonempty roster array")
+    instant = now()
+    require(frozen_at < _utc(instant), "new enrollment time must follow the previous plan")
+    extended = study | {
+        "roster": study["roster"] + new, "frozen_at": instant, "parent_plan": {"path": plan, "sha256": plan_sha},
+    }
+    _plan(extended, frozen=True)
+    return write_document(private_path(root, out), extended)
 
 
 def _observations(raw, roster):
@@ -190,7 +243,7 @@ def _capture_row(root, original):
 
 
 def capture_observations(root, *, plan, plan_sha, draft, out):
-    study, roster, _ = _load_study(root, plan, plan_sha)
+    study, roster, _, _ = _load_study(root, plan, plan_sha)
     require("frozen_at" in study, "observation capture requires a frozen study plan")
     raw = read_json(read_bytes(private_path(root, draft)))
     require(type(raw) is list, "draft observations must be a list")
@@ -345,7 +398,11 @@ def _load_study(root, plan, plan_sha):
         require_untracked_root(root)
     frozen_at = _preregistration(root, study) if frozen else None
     verify_installed_wheel(root, study["wheel"])
-    return study, roster, frozen_at
+    enrolled = None
+    if study["schema_version"] == ROLLING_STUDY_SCHEMA:
+        require(frozen_at is not None, "rolling enrollment requires a frozen plan")
+        enrolled = _rolling_enrollment(root, study, frozen_at)
+    return study, roster, frozen_at, enrolled
 
 
 def _summary(counts):
@@ -375,18 +432,27 @@ def _timing_summary(attempts):
 
 
 def evaluate(root, *, plan, plan_sha, observations, observations_sha, scored_at):
-    study, roster, frozen_at = _load_study(root, plan, plan_sha)
+    study, roster, frozen_at, enrolled = _load_study(root, plan, plan_sha)
     observer_recorded = study["classification"] == "observer-recorded"
     delivery_bound = study["schema_version"] >= 2
     timing_bound = study["schema_version"] >= TIMED_STUDY_SCHEMA
     architecture_bound = study["schema_version"] >= ARCHITECTURE_STUDY_SCHEMA
     eligible_for_targets = observer_recorded and frozen_at is not None and timing_bound
+    enrollment = {}
+    if enrolled is not None:
+        require(frozen_at <= scored_at, "study score precedes the latest enrollment")
+        targets = study["enrollment_targets"]
+        counts = Counter(platform for platform, _ in roster.values())
+        complete = all(counts[platform] == targets[platform] for platform in PLATFORMS)
+        enrollment = {"enrollment_targets": targets, "enrollment_complete": complete}
+        eligible_for_targets = eligible_for_targets and complete
     rows = _observations(_read_pinned(root, observations, observations_sha), roster)
     contract_sha = _demo_contract().sha256
     wheel_sha = study["wheel"]["sha256"]
     attempts = {
         participant: _outcome(root, platform, architecture, rows.get(participant), study, contract_sha,
-                              observer_recorded=observer_recorded, frozen_at=frozen_at, scored_at=scored_at)
+                              observer_recorded=observer_recorded,
+                              frozen_at=frozen_at if enrolled is None else enrolled[participant], scored_at=scored_at)
         for participant, (platform, architecture) in roster.items()
     }
     outcomes = {participant: outcome for participant, (outcome, _) in attempts.items()}
@@ -427,6 +493,7 @@ def evaluate(root, *, plan, plan_sha, observations, observations_sha, scored_at)
         "numeric_targets_met": all(row["numeric_target_met"] for row in results.values()),
         "targets_met": all(row["target_met"] for row in results.values()),
         "independence_verified": False,
+        **enrollment,
     }
 
 
@@ -444,6 +511,7 @@ def main() -> int:
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--freeze-draft", help="validate a draft roster and record the protocol and UTC freeze time")
     actions.add_argument("--capture-observations", help="bind a draft observation log to the captured pip and replay files")
+    actions.add_argument("--enroll", help="append an array of consented participants to a frozen rolling plan")
     parser.add_argument("--protocol", help="private file with the participant instructions and observer protocol")
     for name in ("plan", "plan-sha", "observations", "observations-sha"):
         parser.add_argument(f"--{name}")
@@ -452,9 +520,9 @@ def main() -> int:
     if args.freeze_draft:
         if not args.protocol or any(scoring):
             parser.error("--freeze-draft requires --protocol and cannot be used with scoring flags")
-    elif args.capture_observations:
+    elif args.capture_observations or args.enroll:
         if not all(scoring[:2]) or any(scoring[2:]) or args.protocol:
-            parser.error("--capture-observations requires --plan and --plan-sha")
+            parser.error("--capture-observations and --enroll require --plan and --plan-sha without other inputs")
     elif args.protocol or not all(scoring):
         parser.error("scoring requires --plan, --plan-sha, --observations, and --observations-sha")
     try:
@@ -465,6 +533,9 @@ def main() -> int:
         if args.capture_observations:
             print(capture_observations(root, plan=args.plan, plan_sha=args.plan_sha,
                                        draft=args.capture_observations, out=args.out))
+            return 0
+        if args.enroll:
+            print(extend_plan(root, plan=args.plan, plan_sha=args.plan_sha, additions=args.enroll, out=args.out))
             return 0
         result = score(root, plan=args.plan, plan_sha=args.plan_sha,
                        observations=args.observations, observations_sha=args.observations_sha, out=args.out)

@@ -13,7 +13,7 @@ from verify_anything.common import read_json, sha256
 from verify_anything.demo import run_demo
 
 from benchmarks.onboarding_review import CHECKS, record
-from benchmarks.onboarding_study import capture_observations, freeze_plan, score
+from benchmarks.onboarding_study import capture_observations, extend_plan, freeze_plan, score
 from benchmarks.release_studies import write_status
 from benchmarks.reviewer_manifest import write_document
 
@@ -101,6 +101,57 @@ class OnboardingStudyTests(unittest.TestCase):
         self.assertFalse(report["targets_met"])
         self.assertFalse(report["independence_verified"])
 
+    def test_rolling_enrollment_preserves_attempt_windows_and_checks_parent_history(self):
+        draft = {
+            "schema_version": 5, "study_id": "rolling-control", "classification": "observer-recorded",
+            "delivery_route": "supplied-wheel", "wheel": {"path": "test.whl", "sha256": self.wheel_sha},
+            "enrollment_targets": {"Linux": 30, "macOS": 30}, "roster": [],
+        }
+        write_document(self.root / "draft.json", draft)
+        (self.root / "protocol.md").write_bytes(b"Frozen rolling study instructions")
+
+        def enroll(parent, pin, names, out):
+            path = f"{out}-additions.json"
+            write_document(self.root / path, [
+                {"participant": name, "platform": self.platform, "architecture": self.architecture}
+                for name in names
+            ])
+            return extend_plan(self.root, plan=parent, plan_sha=pin, additions=path, out=out)
+
+        with patch("benchmarks.onboarding_study.verify_installed_wheel"):
+            initial = freeze_plan(self.root, draft="draft.json", protocol="protocol.md", out="plan-0.json")
+            first = enroll("plan-0.json", initial, ["early"], "plan-1.json")
+            before_second_enrollment = []
+            for name in ("early", "too-early"):
+                row = self.replay_output(self.attempt(name))
+                before_second_enrollment.append(row | {"install_report_sha256": self.installation(name)})
+            latest = enroll("plan-1.json", first, ["too-early", "missing"], "plan-2.json")
+            with self.assertRaisesRegex(VerifyAnythingError, "repeats a participant ID"):
+                enroll("plan-2.json", latest, ["EARLY"], "duplicate.json")
+            observations = write_document(self.root / "observations.json", before_second_enrollment)
+            score(self.root, plan="plan-2.json", plan_sha=latest, observations="observations.json",
+                  observations_sha=observations, out="report.json")
+            report = read_json((self.root / "report.json").read_bytes())
+            self.assertEqual(report["participant_outcomes"], {
+                "early": "success", "too-early": "receipt_time_unverified", "missing": "missing",
+            })
+            self.assertFalse(report["eligible_for_targets"])
+            self.assertFalse(report["enrollment_complete"])
+            self.assertEqual(report["platforms"][self.platform]["attempts_preregistered"], 3)
+            last = read_json((self.root / "plan-2.json").read_bytes())
+            for label, modified, message in (
+                ("removed", last | {"roster": last["roster"][1:]}, "append to the previous roster"),
+                ("changed-target", last | {"enrollment_targets": {"Linux": 31, "macOS": 30}},
+                 "changed the frozen study policy"),
+            ):
+                with self.subTest(edit=label):
+                    path = f"{label}.json"
+                    pin = write_document(self.root / path, modified)
+                    with self.assertRaisesRegex(VerifyAnythingError, message):
+                        score(self.root, plan=path, plan_sha=pin, observations="observations.json",
+                              observations_sha=observations, out="invalid.json")
+            self.assertFalse((self.root / "invalid.json").exists())
+
     def test_complete_synthetic_cohort_cannot_set_observed_targets_met(self):
         roster = [
             {"participant": f"{system.lower()}-{index:02}", "platform": label}
@@ -125,6 +176,38 @@ class OnboardingStudyTests(unittest.TestCase):
             self.assertEqual(row["unassisted_on_time"], 30)
             self.assertTrue(row["numeric_target_met"])
             self.assertFalse(row["target_met"])
+
+    def test_rolling_enrollment_waits_for_fixed_targets_even_when_numerical_minimum_is_met(self):
+        roster = [
+            {"participant": f"{label.lower()}-{index:02}", "platform": label, "architecture": self.architecture}
+            for label in ("Linux", "macOS") for index in range(30)
+        ]
+        write_document(self.root / "draft.json", {
+            "schema_version": 5, "study_id": "fixed-target-control", "classification": "observer-recorded",
+            "delivery_route": "supplied-wheel", "wheel": {"path": "test.whl", "sha256": self.wheel_sha},
+            "enrollment_targets": {"Linux": 31, "macOS": 31}, "roster": roster,
+        })
+        (self.root / "protocol.md").write_bytes(b"Fixed enrollment target test")
+        remaining = [roster[0] | {"participant": "linux-final"}, roster[-1] | {"participant": "macos-final"}]
+        write_document(self.root / "additions.json", remaining)
+        observations = write_document(self.root / "observations.json", [])
+        with (patch("benchmarks.onboarding_study.verify_installed_wheel"),
+              patch("benchmarks.onboarding_study._outcome", return_value=("success", None))):
+            first = freeze_plan(self.root, draft="draft.json", protocol="protocol.md", out="plan-0.json")
+            result = score(self.root, plan="plan-0.json", plan_sha=first, observations="observations.json",
+                           observations_sha=observations, out="interim.json")
+            self.assertFalse(result["targets_met"])
+            interim = read_json((self.root / "interim.json").read_bytes())
+            self.assertTrue(interim["numeric_targets_met"])
+            self.assertFalse(interim["eligible_for_targets"])
+            final = extend_plan(self.root, plan="plan-0.json", plan_sha=first, additions="additions.json", out="plan-1.json")
+            write_document(self.root / "surplus-additions.json", [roster[0] | {"participant": "linux-surplus"}])
+            with self.assertRaisesRegex(VerifyAnythingError, "exceeds the frozen operating-system targets"):
+                extend_plan(self.root, plan="plan-1.json", plan_sha=final, additions="surplus-additions.json",
+                            out="surplus.json")
+            result = score(self.root, plan="plan-1.json", plan_sha=final, observations="observations.json",
+                           observations_sha=observations, out="final.json")
+            self.assertTrue(result["targets_met"])
 
     def test_review_checks_the_pinned_score_and_leaves_independence_unverified(self):
         result = self.report(["fixture"], [self.attempt("fixture")])

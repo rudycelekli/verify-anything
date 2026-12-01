@@ -125,7 +125,20 @@ Schema version 4 checks the planned architecture against the original pip report
 
 Timed plans also report `verified_timing_by_outcome` by OS and, for version 4 plans, by interpreter architecture. Successful, late, and assisted completions have separate sample counts, medians, and nearest-rank p95 values in seconds. The phases run from opening the quick start to the start of the accepted demo case, through its verification, the gap before replay, replay, and the observer's stop. The first phase includes setup and installation. These timings use the verified UTC window. The success deadline still uses the longer of that window and the observer's recorded elapsed time. Failed, abandoned, and unverified attempts remain in the outcome counts without phase timings.
 
-The report separates the per-OS numbers from study eligibility. `numeric_targets_met` checks the sample counts, coverage of the roster, and success rates. `targets_met` also requires a frozen, timed observer-recorded plan. A synthetic rehearsal can satisfy the numerical rules while remaining ineligible. The command exits 0 if an eligible study meets both OS targets, 1 if targets are unmet or the study is ineligible, and 2 if the study files cannot be processed. Freeze new observed plans using version 4. Already frozen version 3 plans retain their OS-level scoring. Versions 1 and 2 can still be scored descriptively. The study owner confirms independence, timing, and observed assistance and logs the plan hash separately before the first attempt.
+The report separates the per-OS numbers from study eligibility. `numeric_targets_met` checks the sample counts, coverage of the roster, and success rates. `targets_met` also requires a frozen, timed observer-recorded plan. A synthetic rehearsal can satisfy the numerical rules while remaining ineligible. The command exits 0 if an eligible study meets both OS targets, 1 if targets are unmet or the study is ineligible, and 2 if the study files cannot be processed. Use version 4 for a roster frozen all at once or version 5 for rolling enrollment. Already frozen version 3 plans retain their OS-level scoring. Versions 1 and 2 can still be scored descriptively. The study owner confirms independence, timing, and observed assistance and logs the plan hash separately before the first attempt.
+
+### Enroll participants as they volunteer
+
+For rolling enrollment, start from the draft above with `schema_version` set to 5 and add `"enrollment_targets": {"Linux": 30, "macOS": 30}`. Choose the exact sample size per OS before any attempts. Each target must be at least 30. Set `roster` to an empty array if no one has consented. Freeze the instructions, wheel and delivery route with the same freeze command.
+
+As participants consent, save their roster entries in a new JSON array such as `additions.json`. Use stable pseudonyms across the study. Extend the latest logged plan before any of the new participants open the quick start.
+
+```sh
+next_plan_sha=$(python -m benchmarks.onboarding_study --root "$study_root" \
+  --plan plan.json --plan-sha "$plan_sha" --enroll additions.json --out plan-2.json)
+```
+
+Log the new hash separately before the sessions begin. Preserve every prior plan and use the new file and hash for the next enrollment or score. The scorer checks the entire chain, including every prior roster and the original policy. It checks each successful attempt against that participant's enrollment time. Earlier participants stay in the denominator even if their attempt is missing or ends early. Interim scores remain ineligible until both fixed enrollment targets are filled. Before deciding, the independent reviewer checks the logged plan sequence and confirms that the final packet includes every authorized enrollment.
 
 ### Record the review decision
 
