@@ -256,7 +256,7 @@ class OnboardingStudyTests(unittest.TestCase):
         self.assertNotIn("by_architecture", report["platforms"][self.platform])
 
     def test_timed_study_bounds_the_demo_and_replay_and_keeps_late_attempts(self):
-        roster = ["on-time", "understated", "started-late", "ended-early", "future", "absent-window"]
+        roster = ["on-time", "understated", "started-late", "ended-early", "future", "absent-window", "helped"]
         self.write_plan("draft.json", roster, "observer-recorded")
         (self.root / "protocol.md").write_text("Record the start and finish on a synchronized clock.\n")
         moment = datetime.now(timezone.utc)
@@ -274,13 +274,23 @@ class OnboardingStudyTests(unittest.TestCase):
         rows[3]["finished_at"] = rows[3]["started_at"]
         rows[4]["finished_at"] = (moment + timedelta(hours=1)).isoformat()
         del rows[5]["finished_at"]
+        rows[6]["assisted"] = True
         report = self.report(roster, rows, plan_sha=pin)
         self.assertTrue(report["observer_window_required"])
         self.assertEqual(report["participant_outcomes"], {
             "on-time": "success", "understated": "late", "started-late": "timing_unverified",
             "ended-early": "timing_unverified", "future": "timing_unverified", "absent-window": "timing_unverified",
+            "helped": "assisted",
         })
-        self.assertEqual(report["platforms"][self.platform]["attempts_preregistered"], 6)
+        platform_result = report["platforms"][self.platform]
+        self.assertEqual(platform_result["attempts_preregistered"], 7)
+        timings = platform_result["verified_timing_by_outcome"]
+        self.assertEqual({name: row["samples"] for name, row in timings.items()}, {"success": 1, "late": 1, "assisted": 1})
+        late_phases = timings["late"]["phases_seconds"]
+        self.assertGreaterEqual(late_phases["quick_start_to_demo"]["p50"], 301)
+        self.assertAlmostEqual(late_phases["total"]["p50"],
+                               sum(row["p50"] for name, row in late_phases.items() if name != "total"))
+        self.assertEqual(platform_result["by_architecture"][self.architecture]["verified_timing_by_outcome"], timings)
 
     def test_capture_pins_original_files_and_keeps_attempts_with_missing_evidence(self):
         roster = ["complete", "bad-pip", "no-replay", "abandoned", "unobserved"]

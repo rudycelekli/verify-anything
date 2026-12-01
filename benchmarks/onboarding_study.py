@@ -3,8 +3,9 @@
 import argparse
 from collections import Counter
 from datetime import datetime, timedelta
-from math import isfinite
+from math import ceil, isfinite
 from pathlib import Path
+from statistics import median
 import sys
 from urllib.parse import urlsplit
 
@@ -26,6 +27,7 @@ MINIMUM_ATTEMPTS = 30
 TIMED_STUDY_SCHEMA = 3
 ARCHITECTURE_STUDY_SCHEMA = 4
 CAPTURE_ISSUES = ("install_unverified", "replay_output_unverified")
+TIMING_PHASES = ("quick_start_to_demo", "demo", "demo_to_replay", "replay", "replay_to_observer_stop", "total")
 
 
 def _architecture(value):
@@ -266,16 +268,25 @@ def _verified_replay_window(root, platform, architecture, row, original, replay)
     return None
 
 
-def _observed_duration(row, frozen_at, original, replay_window, scored_at):
+def _observed_timing(row, frozen_at, original, replay_window, scored_at):
     if frozen_at is None or replay_window is None:
         return None
     try:
         started = _utc(row["started_at"])
         finished = _utc(row["finished_at"])
+        demo_started = _utc(original["started_at"])
+        demo_finished = _utc(original["finished_at"])
         replay_started, replay_finished = replay_window
-        if (frozen_at <= started <= _utc(original["started_at"]) <= replay_started
-                and replay_finished <= finished <= scored_at):
-            return (finished - started).total_seconds()
+        if (frozen_at <= started <= demo_started <= demo_finished <= replay_started
+                <= replay_finished <= finished <= scored_at):
+            return {
+                "quick_start_to_demo": (demo_started - started).total_seconds(),
+                "demo": (demo_finished - demo_started).total_seconds(),
+                "demo_to_replay": (replay_started - demo_finished).total_seconds(),
+                "replay": (replay_finished - replay_started).total_seconds(),
+                "replay_to_observer_stop": (finished - replay_finished).total_seconds(),
+                "total": (finished - started).total_seconds(),
+            }
     except (KeyError, ValueError):
         pass
     return None
@@ -283,30 +294,30 @@ def _observed_duration(row, frozen_at, original, replay_window, scored_at):
 
 def _outcome(root, platform, architecture, row, study, contract_sha, *, observer_recorded, frozen_at, scored_at):
     if row is None:
-        return "missing"
+        return "missing", None
     if row["status"] != "completed":
-        return row["status"]
+        return row["status"], None
     if "capture_issue" in row:
-        return row["capture_issue"]
+        return row["capture_issue"], None
     if row["wheel_sha256"] != study["wheel"]["sha256"]:
-        return "wheel_mismatch"
+        return "wheel_mismatch", None
     if "install_report_sha256" in row:
         if not _installation_matches(root, platform, architecture, row, study):
-            return "install_unverified"
+            return "install_unverified", None
     elif observer_recorded:
-        return "install_unverified"
+        return "install_unverified", None
     run_id = row["run_id"]
     try:
         store = EvidenceStore(private_path(root, f"evidence/{row['participant']}"))
         original = store.read(run_id)["result"]
         replay = store.replay(run_id)
     except (VerifyAnythingError, OSError):
-        return "replay_unverified"
+        return "replay_unverified", None
     if frozen_at is not None:
         started = datetime.fromisoformat(original["started_at"])
         finished = datetime.fromisoformat(original["finished_at"])
         if not frozen_at <= started <= finished:
-            return "receipt_time_unverified"
+            return "receipt_time_unverified", None
     if (
         original["environment"].get("system") != PLATFORMS[platform]
         or original["environment"].get("python") != row["python"]
@@ -314,23 +325,24 @@ def _outcome(root, platform, architecture, row, study, contract_sha, *, observer
         or original["provenance"]["observer"] != "local-directory-snapshot/v1"
         or replay.contract.sha256 != contract_sha or replay.verdict is not Verdict.ACCEPTED
     ):
-        return "replay_unverified"
+        return "replay_unverified", None
     replay_window = None
     if "replay_output_sha256" in row:
         replay_window = _verified_replay_window(root, platform, architecture, row, original, replay)
         if replay_window is None:
-            return "replay_output_unverified"
+            return "replay_output_unverified", None
     elif observer_recorded and frozen_at is not None:
-        return "replay_output_unverified"
+        return "replay_output_unverified", None
     duration = row["elapsed_seconds"]
+    phases = None
     if study["schema_version"] >= TIMED_STUDY_SCHEMA:
-        verified_duration = _observed_duration(row, frozen_at, original, replay_window, scored_at)
-        if verified_duration is None:
-            return "timing_unverified"
-        duration = max(duration, verified_duration)
+        phases = _observed_timing(row, frozen_at, original, replay_window, scored_at)
+        if phases is None:
+            return "timing_unverified", None
+        duration = max(duration, phases["total"])
     if row["assisted"]:
-        return "assisted"
-    return "success" if duration <= DEADLINE_SECONDS else "late"
+        return "assisted", phases
+    return ("success" if duration <= DEADLINE_SECONDS else "late"), phases
 
 
 def _load_study(root, plan, plan_sha):
@@ -355,6 +367,21 @@ def _summary(counts):
     }
 
 
+def _timing_summary(attempts):
+    summaries = {}
+    for outcome in ("success", "late", "assisted"):
+        timings = [timing for status, timing in attempts if status == outcome and timing is not None]
+        if not timings:
+            continue
+        size = len(timings)
+        phases = {}
+        for phase in TIMING_PHASES:
+            seconds = sorted(sample[phase] for sample in timings)
+            phases[phase] = {"p50": median(seconds), "p95": seconds[ceil(size * 0.95) - 1]}
+        summaries[outcome] = {"samples": size, "phases_seconds": phases}
+    return summaries
+
+
 def score(root, *, plan, plan_sha, observations, observations_sha, out):
     study, roster, frozen_at = _load_study(root, plan, plan_sha)
     observer_recorded = study["classification"] == "observer-recorded"
@@ -367,11 +394,12 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
     contract_sha = _demo_contract().sha256
     wheel_sha = study["wheel"]["sha256"]
     scored_at = _utc(now())
-    outcomes = {
+    attempts = {
         participant: _outcome(root, platform, architecture, rows.get(participant), study, contract_sha,
                               observer_recorded=observer_recorded, frozen_at=frozen_at, scored_at=scored_at)
         for participant, (platform, architecture) in roster.items()
     }
+    outcomes = {participant: outcome for participant, (outcome, _) in attempts.items()}
     results = {}
     for platform in PLATFORMS:
         participants = [participant for participant, (enrolled, _) in roster.items() if enrolled == platform]
@@ -385,12 +413,16 @@ def score(root, *, plan, plan_sha, observations, observations_sha, out):
             "numeric_target_met": numeric_target_met,
             "target_met": eligible_for_targets and numeric_target_met,
         }
+        if timing_bound:
+            results[platform]["verified_timing_by_outcome"] = _timing_summary([attempts[p] for p in participants])
         if architecture_bound:
-            results[platform]["by_architecture"] = {
-                architecture: _summary(Counter(outcomes[participant] for participant in participants
-                                               if roster[participant][1] == architecture))
-                for architecture in ARCHITECTURES
-            }
+            by_architecture = {}
+            for architecture in ARCHITECTURES:
+                selected = [attempts[p] for p in participants if roster[p][1] == architecture]
+                by_architecture[architecture] = _summary(Counter(outcome for outcome, _ in selected)) | {
+                    "verified_timing_by_outcome": _timing_summary(selected),
+                }
+            results[platform]["by_architecture"] = by_architecture
     report = {
         "schema_version": 1, "study_id": study["study_id"], "classification": study["classification"],
         "delivery_route": study["delivery_route"], "wheel_sha256": wheel_sha,
