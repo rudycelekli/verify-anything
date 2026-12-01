@@ -306,10 +306,8 @@ def _capture_row(root, original):
     return row
 
 
-def capture_observations(root, *, plan, plan_sha, draft, out):
-    study, roster, _, _, _ = _load_study(root, plan, plan_sha)
-    require("frozen_at" in study, "observation capture requires a frozen study plan")
-    raw = read_json(read_bytes(private_path(root, draft)))
+def _capture_draft(root, payload, roster):
+    raw = read_json(payload)
     require(type(raw) is list, "draft observations must be a list")
     seen = set()
     for row in raw:
@@ -319,8 +317,14 @@ def capture_observations(root, *, plan, plan_sha, draft, out):
                 "duplicate or unregistered observation participant")
         seen.add(participant)
     captured = [_capture_row(root, row) for row in raw]
-    _observations(captured, roster)
-    return write_document(private_path(root, out), captured)
+    return _observations(captured, roster)
+
+
+def capture_observations(root, *, plan, plan_sha, draft, out):
+    study, roster, _, _, _ = _load_study(root, plan, plan_sha)
+    require("frozen_at" in study, "observation capture requires a frozen study plan")
+    captured = _capture_draft(root, read_bytes(private_path(root, draft)), roster)
+    return write_document(private_path(root, out), list(captured.values()))
 
 
 def _installation_matches(root, platform, architecture, row, study, *, path=None):
@@ -485,6 +489,12 @@ def _published_enrollment_head(root, genesis_sha):
     return _read_enrollment_head(private_path(root, f".enrollment-{genesis_sha}/head.json"))
 
 
+def _require_current_head(root, genesis_sha, plan, plan_sha):
+    current = _published_enrollment_head(root, genesis_sha)
+    require(current is None or current == {"path": plan, "sha256": plan_sha},
+            "rolling enrollment plan is stale. Inspect the current head and confirm the separate plan pin")
+
+
 def inspect_plan(root, *, plan, plan_sha):
     study, roster, frozen_at, _, genesis_sha = _load_study(root, plan, plan_sha)
     require(frozen_at is not None, "plan inspection requires a frozen study")
@@ -512,6 +522,58 @@ def inspect_plan(root, *, plan, plan_sha):
             current == {"path": plan, "sha256": plan_sha} if current is not None else None
         ),
         "enrollment": platforms,
+    }
+
+
+def _study_attempts(root, study, roster, rows, frozen_at, enrolled, scored_at):
+    contract_sha = _demo_contract().sha256
+    evaluated = {
+        participant: _outcome(root, platform, architecture, rows.get(participant), study, contract_sha,
+                              observer_recorded=study["classification"] == "observer-recorded",
+                              frozen_at=frozen_at if enrolled is None else enrolled[participant], scored_at=scored_at)
+        for participant, (platform, architecture) in roster.items()
+    }
+    executions = Counter(execution_id for _, _, execution_id in evaluated.values() if execution_id is not None)
+    return {
+        participant: ("evidence_reused", None) if executions[execution_id] > 1 else (outcome, timing)
+        for participant, (outcome, timing, execution_id) in evaluated.items()
+    }
+
+
+def _pending_observation(root, participant):
+    try:
+        if any(private_path(root, path).exists() for path in _participant_files(root, participant)):
+            return "handoff_without_observation"
+    except (VerifyAnythingError, OSError):
+        return "handoff_path_unusable"
+    return "awaiting_session"
+
+
+def inspect_progress(root, *, plan, plan_sha, observer_log=None):
+    """Summarize the frozen roster and draft evidence without publishing study files."""
+    study, roster, frozen_at, enrolled, genesis_sha = _load_study(root, plan, plan_sha)
+    require(frozen_at is not None, "progress inspection requires a frozen study")
+    _require_current_head(root, genesis_sha, plan, plan_sha)
+    inspected_at = _utc(now())
+    payload = read_bytes(private_path(root, observer_log)) if observer_log is not None else None
+    rows = _capture_draft(root, payload, roster) if payload is not None else {}
+    attempts = _study_attempts(root, study, roster, rows, frozen_at, enrolled, inspected_at)
+    platforms = {platform: Counter() for platform in PLATFORMS}
+    for participant, (status, _) in attempts.items():
+        if status == "missing":
+            status = _pending_observation(root, participant)
+        platforms[roster[participant][0]][status] += 1
+    _require_current_head(root, genesis_sha, plan, plan_sha)
+    return {
+        "schema_version": 1, "study_id": study["study_id"], "classification": study["classification"],
+        "plan_sha256": plan_sha, "wheel_sha256": study["wheel"]["sha256"],
+        "observer_log_sha256": sha256(payload) if payload is not None else None,
+        "inspected_at": inspected_at.isoformat(), "independence_verified": False,
+        "platforms": {
+            platform: {"enrolled": counts.total(), "target": study.get("enrollment_targets", {}).get(platform),
+                       "preview_outcomes": dict(counts)}
+            for platform, counts in platforms.items()
+        },
     }
 
 
@@ -557,19 +619,8 @@ def evaluate(root, *, plan, plan_sha, observations, observations_sha, scored_at,
         enrollment = {"enrollment_targets": targets, "enrollment_complete": complete}
         eligible_for_targets = eligible_for_targets and complete
     rows = _observations(_read_pinned(root, observations, observations_sha), roster)
-    contract_sha = _demo_contract().sha256
     wheel_sha = study["wheel"]["sha256"]
-    evaluated = {
-        participant: _outcome(root, platform, architecture, rows.get(participant), study, contract_sha,
-                              observer_recorded=observer_recorded,
-                              frozen_at=frozen_at if enrolled is None else enrolled[participant], scored_at=scored_at)
-        for participant, (platform, architecture) in roster.items()
-    }
-    executions = Counter(execution_id for _, _, execution_id in evaluated.values() if execution_id is not None)
-    attempts = {
-        participant: ("evidence_reused", None) if executions[execution_id] > 1 else (outcome, timing)
-        for participant, (outcome, timing, execution_id) in evaluated.items()
-    }
+    attempts = _study_attempts(root, study, roster, rows, frozen_at, enrolled, scored_at)
     outcomes = {participant: outcome for participant, (outcome, _) in attempts.items()}
     results = {}
     for platform in PLATFORMS:
@@ -595,9 +646,7 @@ def evaluate(root, *, plan, plan_sha, observations, observations_sha, scored_at,
                 }
             results[platform]["by_architecture"] = by_architecture
     if require_current_head:
-        current = _published_enrollment_head(root, genesis_sha)
-        require(current is None or current == {"path": plan, "sha256": plan_sha},
-                "rolling enrollment plan is stale. Inspect the current head and confirm the separate plan pin")
+        _require_current_head(root, genesis_sha, plan, plan_sha)
     return {
         "schema_version": 1, "study_id": study["study_id"], "classification": study["classification"],
         "delivery_route": study["delivery_route"], "wheel_sha256": wheel_sha,
@@ -632,14 +681,19 @@ def main() -> int:
     actions.add_argument("--capture-observations", help="bind a draft observation log to the captured pip and replay files")
     actions.add_argument("--enroll", help="append an array of consented participants to a frozen rolling plan")
     actions.add_argument("--inspect-plan", action="store_true", help="verify plan pins and display enrollment counts")
+    actions.add_argument("--inspect-progress", action="store_true",
+                         help="verify the current plan and preview pending handoffs and observed outcomes")
     parser.add_argument("--protocol", help="private file with the participant instructions and observer protocol")
+    parser.add_argument("--observer-log", help="private draft log for --inspect-progress")
     for name in ("plan", "plan-sha", "observations", "observations-sha"):
         parser.add_argument(f"--{name}")
     args = parser.parse_args()
     scoring = (args.plan, args.plan_sha, args.observations, args.observations_sha)
-    if args.inspect_plan:
+    if args.observer_log is not None and not args.inspect_progress:
+        parser.error("--observer-log requires --inspect-progress")
+    if args.inspect_plan or args.inspect_progress:
         if not all(scoring[:2]) or any(scoring[2:]) or args.protocol or args.out:
-            parser.error("--inspect-plan requires only --root, --plan and --plan-sha")
+            parser.error("inspection requires --root, --plan and --plan-sha without scoring or output flags")
     elif not args.out:
         parser.error("--out is required when writing a study file")
     elif args.freeze_draft:
@@ -656,6 +710,10 @@ def main() -> int:
             report = inspect_plan(root, plan=args.plan, plan_sha=args.plan_sha)
             sys.stdout.buffer.write(canonical_json(report) + b"\n")
             return 1 if report["matches_published_head"] is False else 0
+        if args.inspect_progress:
+            report = inspect_progress(root, plan=args.plan, plan_sha=args.plan_sha, observer_log=args.observer_log)
+            sys.stdout.buffer.write(canonical_json(report) + b"\n")
+            return 0
         if args.freeze_draft:
             print(freeze_plan(root, draft=args.freeze_draft, protocol=args.protocol, out=args.out))
             return 0

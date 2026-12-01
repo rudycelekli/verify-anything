@@ -186,6 +186,15 @@ python -m benchmarks.onboarding_study --root "$study_root" \
   --inspect-plan --plan plan.json --plan-sha "$plan_sha"
 ```
 
+When resuming a study after a handoff or interruption, preview the current roster against the private draft observer log.
+
+```sh
+python -m benchmarks.onboarding_study --root "$study_root" \
+  --inspect-progress --plan plan.json --plan-sha "$plan_sha" --observer-log observer-log.json
+```
+
+Omit `--observer-log` before recording any attempts. The command reports aggregate counts by OS and rejects a stale rolling plan. `awaiting_session` means the plan includes the participant and the study has neither an observation nor a handoff. `handoff_without_observation` means a handoff file or evidence directory is present and the observer still needs to reconcile it with the original session record. Recorded attempts use the scorer's evidence and timing checks in preview mode. The command returns the log hash when supplied, writes no study files, and leaves acceptance to the formal score and independent review.
+
 ### Record the review decision
 
 Have a reviewer inspect the private enrollment and consent records, the frozen plan, observer log, and original evidence. The reviewer writes a private `review.json` with `schema_version: 1`, the exact `report_sha256`, distinct pseudonymous `reviewer` and `observer` identifiers, a UTC `decided_at` timestamp, and a `decision` of `ACCEPT`, `REJECT`, or `DEFER`. The `checks` object records four explicit booleans named `first_use_and_consent`, `preregistration_and_custody`, `timing_and_assistance`, and `reviewer_independent`. Keep the reasoning and identities in the authorized private study record. Log the review hash separately.

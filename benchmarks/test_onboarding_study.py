@@ -15,7 +15,7 @@ from verify_anything.demo import run_demo
 
 from benchmarks.onboarding_intake import intake
 from benchmarks.onboarding_review import CHECKS, record
-from benchmarks.onboarding_study import capture_observations, extend_plan, freeze_plan, inspect_plan, score
+from benchmarks.onboarding_study import capture_observations, extend_plan, freeze_plan, inspect_plan, inspect_progress, score
 from benchmarks.release_studies import write_status
 from benchmarks.reviewer_manifest import write_document
 
@@ -110,6 +110,9 @@ class OnboardingStudyTests(unittest.TestCase):
         source.mkdir()
         with patch("benchmarks.onboarding_study.verify_installed_wheel"):
             plan = freeze_plan(self.root, draft="draft.json", protocol="protocol.md", out="plan.json")
+            progress_inputs = {"plan": "plan.json", "plan_sha": plan}
+            self.assertEqual(inspect_progress(self.root, **progress_inputs)["platforms"][self.platform]["preview_outcomes"],
+                             {"awaiting_session": 1})
             original = self.replay_output(self.attempt("fixture"))
             self.installation("fixture")
             (self.root / "install-reports/fixture.json").rename(source / "install.json")
@@ -147,6 +150,9 @@ class OnboardingStudyTests(unittest.TestCase):
             self.assertTrue(saved.is_dir())
             transferred = source.rename(self.root / "transfer-unavailable")
             pins = intake(self.root, **recovery)
+            unobserved = inspect_progress(self.root, **progress_inputs)
+            self.assertEqual(unobserved["platforms"][self.platform]["preview_outcomes"], {"handoff_without_observation": 1})
+            self.assertNotIn("fixture", repr(unobserved["platforms"]))
             transferred.rename(source)
             self.assertEqual(intake(self.root, **args), pins)
             self.assertEqual([path.name for path in (saved / "evidence").iterdir()], [original["run_id"]])
@@ -158,6 +164,11 @@ class OnboardingStudyTests(unittest.TestCase):
             write_document(self.root / "log.json", [{key: original[key] for key in (
                 "participant", "status", "assisted", "elapsed_seconds", "started_at", "finished_at",
             )}])
+            preview = inspect_progress(self.root, **progress_inputs, observer_log="log.json")
+            self.assertEqual(preview["platforms"][self.platform]["preview_outcomes"], {"success": 1})
+            self.assertEqual(preview["observer_log_sha256"], sha256((self.root / "log.json").read_bytes()))
+            self.assertFalse(preview["independence_verified"])
+            self.assertFalse((self.root / "observations.json").exists())
             observations = capture_observations(self.root, plan="plan.json", plan_sha=plan,
                                                  draft="log.json", out="observations.json")
             score(self.root, plan="plan.json", plan_sha=plan, observations="observations.json",
@@ -279,6 +290,8 @@ class OnboardingStudyTests(unittest.TestCase):
             stale = inspect_plan(self.root, plan="plan-1.json", plan_sha=pin)
             self.assertFalse(stale["matches_published_head"])
             self.assertEqual(stale["published_head"], head)
+            with self.assertRaisesRegex(VerifyAnythingError, "rolling enrollment plan is stale"):
+                inspect_progress(self.root, plan="plan-1.json", plan_sha=pin)
             current = inspect_plan(self.root, plan="plan-2.json", plan_sha=final)
             self.assertTrue(current["matches_published_head"])
             self.assertEqual(current["enrollment"][self.platform]["by_architecture"][self.architecture], 2)

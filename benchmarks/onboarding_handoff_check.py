@@ -10,7 +10,9 @@ from verify_anything import VerifyAnythingError
 from verify_anything.common import read_json
 
 from .onboarding_intake import intake
-from .onboarding_study import PLATFORMS, _architecture, _pinned_bytes, capture_observations, evaluate, freeze_plan, score
+from .onboarding_study import (
+    PLATFORMS, _architecture, _pinned_bytes, capture_observations, evaluate, freeze_plan, inspect_progress, score,
+)
 from .reviewer_manifest import parse_utc, private_root, require, write_document
 from .run import canonical
 
@@ -56,10 +58,16 @@ def exercise_intake(root, plan_sha, source, *, started_at, finished_at, elapsed_
     require(imported == intake(root, **options, participant="fixture"), "recovered handoff changed its hashes")
     bundles = sorted(path.name for path in (root / "intake/fixture/evidence").iterdir())
     require(bundles == [imported["run_id"]], "handoff retained more than its accepted bundle")
+    system = next(label for label, name in PLATFORMS.items() if name == platform.system())
+    before_log = inspect_progress(root, **options)["platforms"][system]["preview_outcomes"]
+    require(before_log == {"handoff_without_observation": 1, "awaiting_session": 1},
+            "progress preview did not find the handoff awaiting an observation")
     write_document(root / "observer-log.json", [{
         "participant": "fixture", "status": "completed", "assisted": False,
         "started_at": started_at, "finished_at": finished_at, "elapsed_seconds": elapsed_seconds,
     }])
+    after_log = inspect_progress(root, **options, observer_log="observer-log.json")["platforms"][system]["preview_outcomes"]
+    require(after_log == {"success": 1, "awaiting_session": 1}, "progress preview differs from the observed replay")
     observations_sha = capture_observations(root, **options, draft="observer-log.json", out="observations.json")
     result = score(root, **options, observations="observations.json", observations_sha=observations_sha, out="results.json")
     outcomes = read_json((root / "results.json").read_bytes())["participant_outcomes"]
@@ -77,6 +85,7 @@ def exercise_intake(root, plan_sha, source, *, started_at, finished_at, elapsed_
         _retain(root, proof)
     return imported | {"score_sha256": result["report_sha256"], "completion_outcome": outcomes["fixture"],
                        "targets_met": result["targets_met"], "retained_bundles": len(bundles),
+                       "progress_preview": {"before_observer_log": before_log, "after_observer_log": after_log},
                        "retry_hashes_match": True, "recovery_hashes_match": True, "wrong_wheel_rejected": True,
                        **({"wrong_route_rejected": True} if wrong_route_url is not None else {})}
 
