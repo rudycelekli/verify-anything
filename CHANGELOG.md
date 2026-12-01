@@ -7,6 +7,7 @@
 - Report contract numbers outside the supported numeric range as invalid contract input through the CLI and SDK.
 - Distinguish missing evidence stores, unknown run IDs, and incomplete bundles during evidence reads and replay.
 - Isolate JSON checks and replay from the application's decimal settings.
+- Apply a consistent integer digit limit to observed JSON files across Python settings.
 
 ## 0.1.0a8
 

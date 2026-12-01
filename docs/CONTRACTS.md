@@ -57,6 +57,8 @@ Use `""` to select the root value. Encode `/` as `~1` and `~` as `~0` inside a k
 
 JSON checks use a fixed decimal context. A number outside the parser's supported numeric range anywhere in the file produces an inconclusive check with `numeric_work_limit`, including outside the selected pointer. An older receipt created under a customized decimal context can report a replay disagreement if that context affected its recorded result.
 
+Observed JSON integer literals may contain up to 4,300 digits, excluding the sign. A larger integer anywhere in the file fails the check with `invalid_json`. Python's integer conversion limit has no effect on this observed-file rule.
+
 ## Observing an operation
 
 If your integration controls the producer lifecycle, use a one-shot session to capture the same staged directory before and after the operation.

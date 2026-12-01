@@ -248,6 +248,38 @@ class VerificationTests(unittest.TestCase):
                     self.assertEqual(store.replay(run_id).checks, original.checks)
                     self.assertFalse(context.flags[InvalidOperation])
 
+    def test_observed_json_integer_digit_limit_is_independent_of_python_settings(self):
+        contract = self.root / "integer-digits.json"
+        contract.write_text(json.dumps(document(
+            declaration("json_pointer_equal", {"path": "out", "pointer": "/status", "expected": "ready"}),
+            declaration("json_pointer_equal", {"path": "out", "pointer": "/value", "expected": 0},
+                        identifier="numeric", mandatory=False),
+        )))
+        evidence = self.root / "evidence"
+
+        def cli(limit, *args):
+            result = subprocess.run(
+                [sys.executable, "-m", "verify_anything", *map(str, args), "--evidence-dir", str(evidence)],
+                env=os.environ | {"PYTHONINTMAXSTRDIGITS": str(limit)}, capture_output=True, check=False, timeout=10,
+            )
+            self.assertEqual(result.stderr, b"")
+            return result.returncode, json.loads(result.stdout)
+
+        invocation = ("verify", contract, "--before", self.before, "--after", self.after)
+        for digits, expected_exit, expected_codes in ((4_300, 0, ["matched", "mismatch"]),
+                                                      (4_301, 1, ["invalid_json", "invalid_json"])):
+            with self.subTest(digits=digits):
+                (self.after / "out").write_text('{"value":-' + "9" * digits + ',"status":"ready"}')
+                observed = []
+                for limit in (640, 4_300, 0):
+                    code, result = cli(limit, *invocation)
+                    self.assertEqual(code, expected_exit)
+                    self.assertEqual([row["code"] for row in result["checks"][-2:]], expected_codes)
+                    observed.append(result)
+                replay_code, replay = cli(640, "replay", observed[-1]["run_id"])
+                self.assertEqual(replay_code, expected_exit)
+                self.assertEqual(replay["checks"], observed[-1]["checks"])
+
     def test_json_pointer_resolves_exact_values_and_distinguishes_missing_from_null(self):
         path = self.after / "out"
         observed = '{"items":[{"a/b":{"~1":0.11},"ok":true}],"":null,"01":2,"é":3,"noise":"ignored"}'

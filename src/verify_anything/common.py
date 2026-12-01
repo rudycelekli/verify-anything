@@ -40,13 +40,14 @@ def _parse_float(text):
     return value
 
 
-def read_json(data, *, parse_float=_parse_float):
+def read_json(data, *, parse_float=_parse_float, parse_int=int):
     try:
         return json.loads(
             data.decode("utf-8") if isinstance(data, bytes) else data,
             object_pairs_hook=_unique_pairs,
             parse_constant=_invalid_constant,
             parse_float=parse_float,
+            parse_int=parse_int,
         )
     except (ValueError, UnicodeError, TypeError, RecursionError) as exc:
         raise VerifyAnythingError(f"invalid JSON: {exc}") from exc
