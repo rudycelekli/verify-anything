@@ -10,7 +10,7 @@ Use a reviewer-owned working directory with mode `0700` outside Git worktrees fo
 
 Preregister the candidate selection and grouping rules, label adjudication, planned comparisons, acceptance thresholds, and verifier artifact fingerprint before the evaluation. Give each independent reviewer separate access to the approved inputs. Collect judgments before revealing the frozen labels or candidate outcomes. Record adjudication, ambiguous labels, exclusions, and any corrections in the private review record. Freeze again under a new suite version when the case set, labels, thresholds, engine version, or inputs change. Preserve prior manifests, evidence, and failures.
 
-The kit checks observed inputs against public fixture IDs, exact before-and-after snapshot pairs, and public contract rule fingerprints. It indexes the generated development cases, authored workflows, evaluator intervention witnesses, and JSON Pointer relations. A known rule fingerprint stays the same when only a contract ID or version changes. Near-duplicates, outside corpora, reviewer independence, confidentiality, and access control require review outside the kit.
+The kit checks observed inputs against public fixture IDs, exact before-and-after snapshot pairs, and public contract rule fingerprints. It indexes the generated development cases, authored workflows, evaluator intervention witnesses, JSON Pointer relations, and the synthetic cross-platform CI handoff panels. A known rule fingerprint stays the same when only a contract ID or version changes. Near-duplicates, outside corpora, reviewer independence, confidentiality, and access control require review outside the kit.
 
 ### Audit declared origins
 
