@@ -15,10 +15,14 @@ from time import perf_counter_ns
 from .onboarding import GitHubWheel, canonical, check_demo, check_demo_replay, child_environment
 
 
+def _shell_blocks(document, heading):
+    section = document.decode("utf-8").split(f"{heading}\n", 1)[1].split("\n## ", 1)[0]
+    return re.findall(r"^\x60{3}sh\n(.*?)^\x60{3}$", section, re.MULTILINE | re.DOTALL)
+
+
 def _commands(document, wheel, *, study_protocol=False):
-    heading = "Participant commands" if study_protocol else "Quick start"
-    section = document.decode("utf-8").split(f"## {heading}\n", 1)[1].split("\n## ", 1)[0]
-    blocks = re.findall(r"^\x60{3}sh\n(.*?)^\x60{3}$", section, re.MULTILINE | re.DOTALL)
+    heading = "## Participant commands" if study_protocol else "## Quick start"
+    blocks = _shell_blocks(document, heading)
     if len(blocks) < 2 or f"{wheel.url}#sha256={wheel.digest}" not in blocks[0]:
         raise ValueError("the documented commands do not match the approved public wheel and replay procedure")
     placeholders = blocks[1].count("RUN_ID")
@@ -44,13 +48,13 @@ def _accepted_demo(output):
     return next(case for case in demo["cases"] if case["verdict"] == "ACCEPTED")
 
 
-def _check_installed_wheel(directory, environment, wheel, venv):
+def _check_installed_wheel(directory, environment, wheel, venv, *, source_url=None):
     provenance = subprocess.check_output([
         directory / venv / "bin/python", "-I", "-c",
         "from importlib.metadata import distribution; print(distribution('verify-anything').read_text('direct_url.json'))",
     ], cwd=directory, env=environment, timeout=30)
     direct = json.loads(provenance)
-    if direct["url"] != wheel.url or direct["archive_info"]["hashes"]["sha256"] != wheel.digest:
+    if direct["url"] != (source_url or wheel.url) or direct["archive_info"]["hashes"]["sha256"] != wheel.digest:
         raise ValueError("the commands did not install the approved public wheel")
 
 
@@ -86,13 +90,40 @@ def _check_install_retry(directory, environment, wheel, install, replay):
             "run_id": accepted["run_id"]}
 
 
-def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_proof=None, check_retry=False):
+def _check_offline_install(directory, environment, document, wheel, offline_wheel, replay):
+    directory.mkdir()
+    blocks = _shell_blocks(document, "### Offline fallback")
+    if not blocks or wheel.name not in blocks[0] or wheel.digest not in blocks[0]:
+        raise ValueError("the offline instructions must pin the approved wheel")
+    install = blocks[0]
+    approved = offline_wheel.read_bytes()
+    if sha256(approved).hexdigest() != wheel.digest:
+        raise ValueError("offline test requires the exact published wheel")
+    path = directory / wheel.name
+    path.write_bytes(approved + b"changed bytes")
+    unavailable = "http://127.0.0.1:1"
+    env = environment | {"https_proxy": unavailable, "http_proxy": unavailable, "all_proxy": unavailable}
+    failed = subprocess.run(["sh", "-c", install], cwd=directory, env=env, capture_output=True, timeout=30)
+    if failed.returncode == 0 or b"Wheel SHA-256 mismatch" not in failed.stderr or (directory / ".venv").exists():
+        raise ValueError("the offline instructions must reject altered bytes before creating an environment")
+    path.write_bytes(approved)
+    output, _ = _run(install, directory, env)
+    accepted = _accepted_demo(output)
+    output, _ = _run(replay, directory, env)
+    check_demo_replay(output, accepted)
+    _check_installed_wheel(directory, env, wheel, ".venv", source_url=path.as_uri())
+    return {"changed_wheel_rejected_before_setup": True, "installed_from_local_file": True,
+            "accepted_replay": True, "run_id": accepted["run_id"]}
+
+
+def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_proof=None, check_retry=False,
+             offline_wheel=None):
     if study_wheel is not None and not study_protocol:
         raise ValueError("a study wheel requires the participant protocol")
     if study_proof is not None and study_wheel is None:
         raise ValueError("retaining study evidence requires an exact study wheel")
-    if check_retry and study_protocol:
-        raise ValueError("retry testing requires the public README")
+    if (check_retry or offline_wheel is not None) and study_protocol:
+        raise ValueError("fallback testing requires the public README")
     install_command, replay_command = _commands(document, wheel, study_protocol=study_protocol)
     captured = {}
     with TemporaryDirectory(prefix="verify-anything-readme-") as work:
@@ -130,6 +161,9 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
         if check_retry:
             captured["install_retry"] = _check_install_retry(directory / "failed-install", environment, wheel,
                                                              install_command, replay_command)
+        if offline_wheel is not None:
+            captured["offline_install"] = _check_offline_install(directory / "offline-install", environment, document,
+                                                                 wheel, offline_wheel, replay_command)
         if study_protocol:
             install_report = directory / "install.json"
             wheel.check_install_report(install_report)
@@ -166,6 +200,7 @@ def main():
     parser.add_argument("--study-wheel", type=Path, help="exact wheel already installed in the observer environment")
     parser.add_argument("--study-proof", type=Path, help="new directory for reproducible synthetic scoring inputs")
     parser.add_argument("--check-retry", action="store_true", help="exercise recovery from a failed wheel download")
+    parser.add_argument("--offline-wheel", type=Path, help="check the documented offline fallback using this exact wheel")
     parser.add_argument("--repository", required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--wheel-sha256", required=True)
@@ -175,7 +210,7 @@ def main():
         document = args.study_protocol or args.readme
         report = exercise(document.read_bytes(), GitHubWheel(args.repository, args.version, args.wheel_sha256),
                           study_protocol=args.study_protocol is not None, study_wheel=args.study_wheel,
-                          study_proof=args.study_proof, check_retry=args.check_retry)
+                          study_proof=args.study_proof, check_retry=args.check_retry, offline_wheel=args.offline_wheel)
         with args.out.open("xb") as handle:
             handle.write(canonical(report) + b"\n")
     except subprocess.CalledProcessError as error:

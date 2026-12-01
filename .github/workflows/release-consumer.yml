@@ -118,10 +118,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          wheel="$RUNNER_TEMP/release-assets/verify_anything-${RELEASE_TAG#v}-py3-none-any.whl"
           python -m benchmarks.public_quick_start --readme README.md --check-retry --repository "$GITHUB_REPOSITORY" \
             --version "${RELEASE_TAG#v}" --wheel-sha256 "$WHEEL_SHA" \
+            --offline-wheel "$wheel" \
             --out "$RUNNER_TEMP/release-results/readme-quick-start.json"
-          wheel="$RUNNER_TEMP/release-assets/verify_anything-${RELEASE_TAG#v}-py3-none-any.whl"
           observer="$RUNNER_TEMP/study-observer"
           python -m venv "$observer"
           "$observer/bin/python" -m pip --isolated --disable-pip-version-check install \
@@ -267,6 +268,9 @@ jobs:
               all(.[]; .manual_run_id_required == false) and
               all(.[]; .install_retry.download_failure_detected and .install_retry.original_environment_preserved and
                 .install_retry.accepted_replay and .install_retry.run_id != .accepted_run_id) and
+              all(.[]; .offline_install.changed_wheel_rejected_before_setup and .offline_install.installed_from_local_file and
+                .offline_install.accepted_replay and .offline_install.run_id != .accepted_run_id and
+                .offline_install.run_id != .install_retry.run_id) and
               (map(.host.system) | sort == ["Darwin", "Linux"])
             ' "$linux/readme-quick-start.json" "$macos/readme-quick-start.json" >/dev/null
             jq -se --arg sha "$WHEEL_SHA" '

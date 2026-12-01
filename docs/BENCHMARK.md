@@ -43,6 +43,8 @@ The published-alpha workflow also runs the literal README install and replay com
 
 The README check also injects a download failure with a missing CA certificate file. It retries in a different virtual environment, verifies an accepted replay against the pinned wheel, and checks that the original environment's files are unchanged. The frozen participant protocol retains its original steps.
 
+The same workflow runs the literal offline fallback with unusable HTTP proxies. It first supplies a modified wheel and checks that the preflight rejects it before creating the environment. It then installs the exact local wheel, validates pip's file origin and digest, and replays the accepted receipt. The `offline_install` result is included in each host's `readme-quick-start.json`.
+
 Set `compare_readme` on an alpha 8 reproduction run to compare the automatic replay with the previous README at `00c5cda`. Each runner executes eight pairs in alternating order, with a fresh environment and the same exact published wheel on every trial. The `readme-comparison.json` artifact retains all trials, README hashes and paired median differences. Automated timing excludes the time a participant would spend finding and copying a run ID. [Published-alpha workflow](../.github/workflows/release-consumer.yml)
 
 All 32 automated trials reached an accepted replay. Automatic run ID selection added a median **19 ms per pair on Linux** and **40 ms per pair on macOS** to the replay step. Median installation and demo time was around 2.9 s on Linux and 2.6 s on macOS for both versions. [Paired trial results](https://github.com/rudycelekli/verify-anything/actions/runs/46655244191) · [Pinned evidence summary](release-evidence/0.1.0a8.json)

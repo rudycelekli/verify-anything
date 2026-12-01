@@ -31,9 +31,31 @@ verify_anything_run_id=$("$verify_anything_env/bin/python" -I -c 'import json, s
 
 If `.venv` already exists, or an interrupted install left it behind, run `export VERIFY_ANYTHING_DEMO_ENV=.venv-retry` and rerun both blocks. Choose a name that does not already exist.
 
-The equivalent module commands start with `python -m verify_anything`. For offline installation, download the wheel and `SHA256SUMS` on a connected machine, verify the wheel against the published checksum, and install it with `python -m pip install --no-index ./verify_anything-0.1.0a8-py3-none-any.whl`. Tell us what happened on your first run, including successful replays and steps where you got stuck. [Release downloads](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8) · [First-use feedback](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml)
+The equivalent module commands start with `python -m verify_anything`. Tell us what happened on your first run, including successful replays and steps where you got stuck. [First-use feedback](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml)
 
-From a checkout, install into a virtual environment and run the included fixtures.
+### Offline fallback
+
+Download the alpha 8 wheel on a connected machine and copy it into your working directory. The following block checks the wheel's SHA-256 before creating the virtual environment, then installs it without a package index or dependencies. Use a new environment name if your first attempt already created `.venv`. [Release downloads](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8)
+
+```sh
+verify_anything_python="${VERIFY_ANYTHING_PYTHON:-python3}"
+verify_anything_env="${VERIFY_ANYTHING_DEMO_ENV:-.venv}"
+verify_anything_wheel=./verify_anything-0.1.0a8-py3-none-any.whl
+verify_anything_sha=fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24
+"$verify_anything_python" -I -c 'import hashlib, sys; sys.exit(0 if hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest() == sys.argv[2] else "Wheel SHA-256 mismatch. Download the alpha 8 wheel again.")' "$verify_anything_wheel" "$verify_anything_sha" &&
+  mkdir -- "$verify_anything_env" &&
+  "$verify_anything_python" -m venv "$verify_anything_env" &&
+  (printf '%s --hash=sha256:%s\n' "$verify_anything_wheel" "$verify_anything_sha" |
+    "$verify_anything_env/bin/python" -m pip --isolated --disable-pip-version-check install --no-index --no-deps --require-hashes -r /dev/stdin) &&
+  "$verify_anything_env/bin/verify-anything" demo --evidence-dir demo-evidence > "$verify_anything_env/demo.json" &&
+  cat "$verify_anything_env/demo.json"
+```
+
+Run the same replay block above to verify the saved receipt offline.
+
+### From a checkout
+
+Install into a virtual environment and run the included fixtures.
 
 ```sh
 python3 -m venv .venv
