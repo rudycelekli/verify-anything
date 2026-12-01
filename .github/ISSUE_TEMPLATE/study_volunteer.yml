@@ -8,7 +8,13 @@ body:
         This is a public sign-up. Share only your volunteer role and operating system.
         Keep contact details, installation reports, raw receipts, and protected cases private.
 
-        If you are volunteering as a first-time user, wait for an observed session before trying the demo.
+        First-time sessions use the packaged demo on Linux or macOS with Python 3.11 or newer. Wait for an observed
+        session before trying it. The observer will explain what is captured and ask for consent before timing starts.
+        Use only the demo's sample data, and stop whenever you need to.
+
+        Independent reviewers should be separate from the verifier's implementation and the production of evaluated
+        outcomes. Arrange an authorized private channel before reviewing protected cases.
+
         If you have already tried it, use the [first-use feedback form](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml).
   - type: dropdown
     id: role
