@@ -10,7 +10,7 @@ from verify_anything.common import digest, fields, read_json, sha256, token
 
 from .reviewer_equivalence import evaluate_equivalence, load_equivalence
 from .reviewer_manifest import (
-    CUSTOM_PROFILE, FAMILIES, SCHEMA, UPPER_GATE, bind_case, exclude_development, freeze, load_frozen, now,
+    CUSTOM_PROFILE, FAMILIES, SCHEMA, UPPER_GATE, bind_case, case_group_conflicts, exclude_development, freeze, load_frozen, now,
     private_path, private_root, read_bytes, require, rules_sha256, write_document,
 )
 from .reviewer_mutations import evaluate_mutations, load_mutations
@@ -222,14 +222,15 @@ def _thresholds_report(manifest: dict, matrix: dict, rows: list[dict]) -> dict:
     )
     maximum_upper = thresholds[UPPER_GATE]
     if maximum_upper is not None:
-        independent_groups = len(invalid) == len({row["template"] for row in invalid})
-        eligible = manifest["independence"] == "independent-cases" and independent_groups
+        independent_groups = len(invalid) == len({row["template"].casefold() for row in invalid})
+        shared_inputs = case_group_conflicts(case for case in manifest["cases"] if case["expected"] == "REJECTED")
+        eligible = manifest["independence"] == "independent-cases" and independent_groups and not shared_inputs
         diagnostic = rates["false_acceptance"]["exact_binomial_if_cases_were_independent"]
         value = diagnostic["upper_one_sided_95"] if eligible and diagnostic else None
         gates[UPPER_GATE] = _gate(
             value, "<=", maximum_upper, observations=len(invalid),
-            detail="Conditional on independently sampled invalid cases and distinct recorded groups",
-        )
+            detail="Requires independently sampled invalid cases, distinct groups and no shared pinned input identities",
+        ) | {"observed_group_conflicts": shared_inputs}
     return gates
 
 

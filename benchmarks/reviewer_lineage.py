@@ -8,7 +8,7 @@ import sys
 from verify_anything import VerifyAnythingError
 from verify_anything.common import digest, fields, read_json, sha256, token
 
-from .reviewer_manifest import load_frozen, private_path, private_root, read_bytes, require, write_document
+from .reviewer_manifest import case_group_conflicts, load_frozen, private_path, private_root, read_bytes, require, write_document
 
 
 SPLITS = ("development", "regression", "protected")
@@ -55,13 +55,15 @@ def audit(root, *, manifest_path, manifest_sha, lineage_path, lineage_sha, outpu
         {"dimension": dimension, "origin": origin, "protected_groups": sorted(groups)}
         for (dimension, origin), groups in sorted(protected_groups.items()) if len(groups) > 1
     ]
+    observed_conflicts = case_group_conflicts(manifest["cases"])
     missing_splits = [split for split in SPLITS if not counts[split]]
     report = {
         "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
         "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "lineage_sha256": lineage_sha,
         "counts": {split: counts[split] for split in SPLITS}, "missing_splits": missing_splits,
         "cross_split_overlaps": overlaps, "protected_group_conflicts": group_conflicts,
-        "declared_separation_checks_passed": not overlaps and not group_conflicts and not missing_splits,
+        "observed_group_conflicts": observed_conflicts,
+        "declared_separation_checks_passed": not (overlaps or group_conflicts or observed_conflicts or missing_splits),
         "independent_origin_verified": False,
     }
     address = write_document(private_path(root, output), report)

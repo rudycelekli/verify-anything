@@ -22,7 +22,7 @@ python -m benchmarks.reviewer_lineage --root "$review_root" \
   --lineage lineage.json --lineage-sha256 "$lineage_sha" --out lineage-report.json
 ```
 
-The audit requires the ledger's protected roster to match the frozen manifest. It reports empty splits, origins shared across splits, and shared protected origins assigned to different dependence groups. Origin tokens compare case-insensitively. The audit checks the declared lineage and the reviewer confirms the provenance and independence of the underlying cases.
+The audit requires the ledger's protected roster to match the frozen manifest. It reports empty splits, origins shared across splits, and shared protected origins assigned to different dependence groups. Origin tokens compare case-insensitively. The audit also flags different groups that reuse a frozen rule fingerprint or the same before-and-after snapshot pair, even when their declared origins differ. The reviewer confirms the provenance and independence of the underlying cases.
 
 ## Draft and freeze
 
@@ -66,7 +66,7 @@ The reviewer records all thresholds in the draft, including positive minimum sam
 }
 ```
 
-These minimum counts are for the three-case synthetic demonstration. Set counts and rate criteria for the real preregistered study. For an exact false-acceptance upper-bound gate, the scorer requires `independence: "independent-cases"` and distinct groups for the known-invalid rows. Otherwise the gate is `NOT_EVALUABLE`. Use `independence: "clustered"` whenever cases share an underlying task, rule, repository, or source.
+These minimum counts are for the three-case synthetic demonstration. Set counts and rate criteria for the real preregistered study. For an exact false-acceptance upper-bound gate, the scorer requires `independence: "independent-cases"`, distinct groups for the known-invalid rows, and no repeated rule fingerprints or snapshot pairs across those groups. Otherwise the gate is `NOT_EVALUABLE` and the observed false-acceptance rate remains in the report. Use `independence: "clustered"` whenever cases share an underlying task, rule, repository, or source.
 
 Freeze validates the contracts using built-in types; pins the exact original contract file SHA-256 and canonical contract SHA-256; binds before and after snapshot digests; and records UTC freeze time and verifier version. The snapshot profile includes observed file contents, modes, paths, and directory entries. Record the returned manifest SHA-256 contemporaneously in a separate reviewer-controlled log. A digest binds to selected bytes. Clock accuracy and the time at which an independent reviewer adopted the manifest depend on that log.
 

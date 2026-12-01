@@ -854,6 +854,39 @@ else:
             self.assertEqual(gate["status"], "FAIL")
             self.assertAlmostEqual(gate["value"], 0.95)
 
+    def test_shared_frozen_inputs_cannot_support_an_exact_independence_claim(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            first = make_case(root, "first", "REJECTED", b"incorrect one")
+            second = make_case(root, "second", "REJECTED", b"incorrect two")
+            declaration = read_json((root / second["contract"]).read_bytes())
+            declaration["id"] = "third-rule"
+            declaration["checks"][0]["params"]["text"] = "a different required marker"
+            third = make_case(root, "third", "REJECTED", b"incorrect two", declaration=declaration)
+            cases = [first, second, third]
+            make_draft(root, cases, independence="independent-cases", design=thresholds(upper=0.7))
+            frozen, index = run_example(root)
+            score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "report.json")
+            report = read_json((root / "report.json").read_bytes())
+            self.assertEqual(report["aggregate"]["rates"]["false_acceptance"]["rate"], 0)
+            gate = report["gates"]["maximum_false_acceptance_upper95"]
+            self.assertEqual((gate["status"], gate["value"], gate["observations"]), ("NOT_EVALUABLE", None, 3))
+            self.assertEqual([conflict["dimension"] for conflict in gate["observed_group_conflicts"]],
+                             ["contract_rules", "snapshot_pair"])
+
+            ledger = [{"id": name, "split": split, "repository": name, "template": name, "rule": name}
+                      for name, split in (("dev", "development"), ("reg", "regression"),
+                                         *((case["id"], "protected") for case in cases))]
+            pin = write_document(root / "lineage.json", {
+                "schema_version": 1, "manifest_sha256": frozen, "cases": ledger,
+            })
+            _, passed = audit(root, manifest_path="manifest.json", manifest_sha=frozen,
+                              lineage_path="lineage.json", lineage_sha=pin, output="lineage-report.json")
+            lineage = read_json((root / "lineage-report.json").read_bytes())
+            self.assertFalse(passed)
+            self.assertFalse(lineage["protected_group_conflicts"])
+            self.assertEqual(lineage["observed_group_conflicts"], gate["observed_group_conflicts"])
+
     def test_revoked_or_tampered_evidence_blocks_scoring(self):
         for mode, message in (("revoked", "revoked"), ("tampered", "digest mismatch")):
             with self.subTest(mode=mode), TemporaryDirectory() as temporary:

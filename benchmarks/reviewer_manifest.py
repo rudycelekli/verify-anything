@@ -1,5 +1,6 @@
 """Private manifest format, input binding and known-development overlap checks."""
 
+from collections import defaultdict
 from datetime import datetime, timezone
 from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, distribution
@@ -255,6 +256,20 @@ def _validate(raw: dict, *, frozen: bool) -> None:
 def rules_sha256(declaration: dict) -> str:
     # Catch public contract reuse even when its public identifier or version was renamed.
     return sha256(canonical({key: value for key, value in declaration.items() if key not in ("id", "version")}))
+
+
+def case_group_conflicts(cases):
+    groups_by_input = defaultdict(set)
+    for case in cases:
+        rule = ("contract_rules", case["contract"]["rules_sha256"])
+        snapshots = ("snapshot_pair", case["before"]["sha256"], case["after"]["sha256"])
+        for identity in (rule, snapshots):
+            groups_by_input[identity].add(case["group"])
+    return [
+        {"dimension": dimension, "input_digests": list(pins), "groups": sorted(groups)}
+        for (dimension, *pins), groups in sorted(groups_by_input.items())
+        if len(groups) > 1
+    ]
 
 
 def paired_inputs(first, second):
