@@ -47,6 +47,14 @@ The published-alpha workflow also runs the literal README install and replay com
 | Evaluator interventions | `ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff` |
 | Paired workflows | `5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72` |
 
+### Alpha 0.1.0a9 candidate at `edf9b55`
+
+This unpublished candidate includes the hosted packet omission check and the command that ties both study decisions to one wheel. The Linux CI wheel and source archive rebuilt byte for byte on Apple silicon. Offline reproduction passed five fresh installs with all three demo replays. Each hosted benchmark matched 300 development labels, 36 workflow labels, and 192 JSON Pointer relations. Both hosted receivers matched all 39 reviewer verdicts, detected all three mutations, accepted all 30 valid alternatives, and rejected the report with one omitted case. [Exact artifact and report hashes](release-evidence/0.1.0a9-edf9b55.json) · [Hosted CI](https://github.com/rudycelekli/verify-anything/actions/runs/46639160490)
+
+The exact wheel passed clean installation and replay on all 16 combinations of Python 3.11 through 3.14 with Linux x86-64, Linux ARM64, macOS Intel and macOS ARM64. Each configuration passed 30 optional interface, signing and portable-evidence tests. The four Intel macOS configurations built the pinned cryptography dependency from source. [Compatibility receipts](https://github.com/rudycelekli/verify-anything/actions/runs/46639608942)
+
+The hosted median from saving demo evidence to the first accepted replay was 161 ms on Linux x86-64 and 239 ms on macOS ARM64, after installation. These five-attempt timings are diagnostic. To rebuild this candidate after CI artifacts expire, use the commands in the following section with the full source revision and artifact digests from this candidate's evidence record.
+
 ### Alpha 0.1.0a9 candidate at `9022199`
 
 The candidate wheel and source archive from the Linux CI build were both reproduced byte for byte from a clean checkout on Apple silicon. The candidate evidence record preserves the artifact digests, hosted Python versions, benchmark report digests, and results after the CI artifacts expire. It describes this exact build of the unpublished candidate. [Candidate evidence record](release-evidence/0.1.0a9-9022199.json) · [Build and benchmark run](https://github.com/rudycelekli/verify-anything/actions/runs/46631577082)
