@@ -1,4 +1,74 @@
 {
+  "additional_install_replay_validation": {
+    "install_replay_matrix": [
+      {
+        "architecture": "aarch64",
+        "attempts_passed": 1,
+        "python": "3.11.18",
+        "runner": "ubuntu-24.04-arm",
+        "source_report_sha256": "fa1ddff3e5955b18caa0898dc39ebbbb1aaffeb125603a782f070b1e7e127326",
+        "system": "Linux"
+      },
+      {
+        "architecture": "aarch64",
+        "attempts_passed": 1,
+        "python": "3.12.16",
+        "runner": "ubuntu-24.04-arm",
+        "source_report_sha256": "a4d8003c115fff08fbf0a1373ebcbe6da3f70b0bd0e3cf3bbbe4dac6bc0ee324",
+        "system": "Linux"
+      },
+      {
+        "architecture": "aarch64",
+        "attempts_passed": 1,
+        "python": "3.13.18",
+        "runner": "ubuntu-24.04-arm",
+        "source_report_sha256": "c932c08cf8c2db335e029621b76a65ce4419bd4c9e5538ad6e3b6be8c4309a5e",
+        "system": "Linux"
+      },
+      {
+        "architecture": "aarch64",
+        "attempts_passed": 1,
+        "python": "3.14.10",
+        "runner": "ubuntu-24.04-arm",
+        "source_report_sha256": "817a89f4d275adc2d1a4ca9ba32bd8e77ad98cba03c244023e93bce7fac5b0a6",
+        "system": "Linux"
+      },
+      {
+        "architecture": "x86_64",
+        "attempts_passed": 1,
+        "python": "3.11.9",
+        "runner": "macos-15-intel",
+        "source_report_sha256": "7f5c6bc09ead9c0fc084dcec7bdda343e96aa4a75e976ca9b83bf8cb5c596756",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "x86_64",
+        "attempts_passed": 1,
+        "python": "3.12.10",
+        "runner": "macos-15-intel",
+        "source_report_sha256": "ed500cd0d994c6143d1efa194ac6aaf82e8c2728d7d8b17b5524e7679da6279c",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "x86_64",
+        "attempts_passed": 1,
+        "python": "3.13.15",
+        "runner": "macos-15-intel",
+        "source_report_sha256": "8aefdaa8a63ab79ff7258a714cab4ca1a98e73b7d1ebf442021468e16a914df6",
+        "system": "Darwin"
+      },
+      {
+        "architecture": "x86_64",
+        "attempts_passed": 1,
+        "python": "3.14.7",
+        "runner": "macos-15-intel",
+        "source_report_sha256": "5b523c163b6f7b5d57a98d86fed22092973cbc869373cb2cba4d2fa378fc322b",
+        "system": "Darwin"
+      }
+    ],
+    "verification_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46592794075",
+    "verification_workflow_revision": "7f178109a1fd2c27849dbe20795280b323870f13"
+  },
   "fixture_manifests_sha256": {
     "development-manifest.json": "efe969584bc010d98cba73a126552cd922878c8991fc5fc51b4594a0b8fc504f",
     "evaluator-manifest.json": "ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff",

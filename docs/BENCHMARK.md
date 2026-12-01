@@ -15,6 +15,8 @@ The published wheel has SHA-256 `fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922
 | Clean-room attempts with all three demo replays, across four Python versions | 8/8 | 8/8 |
 | Median time to save demo evidence and replay the accepted case, after installation on Python 3.12 | 126 ms | 197 ms |
 
+The expanded compatibility run added Linux ARM64 and Intel macOS. Both architectures installed the same public wheel on Python 3.11 through 3.14 and replayed all three demo verdicts. In total, that run passed 24 fresh installations across 16 combinations. The evidence record retains the eight additional platform and interpreter entries. [Expanded compatibility run](https://github.com/rudycelekli/verify-anything/actions/runs/46592794075)
+
 Five additional native macOS attempts exercised signed portable handoff. Each replayed the accepted case in a second clean environment and rejected a different public key. These measurements use synthetic fixtures and a maintainer-operated workflow. Independent onboarding and protected outcomes remain open.
 
 Across the six public workflow groups, the verifier accepted 0 of 18 invalid outcomes and the authored task-visible tests accepted 11 of 18. The difference was −61.1 percentage points, with a descriptive paired group-bootstrap interval of −66.7 to −50.0 points. The verifier and the deterministic reference agreed on all 36 outcomes. The case authors also wrote the visible tests and reference. [Paired comparison method](REVIEWER.md#compare-independent-baselines)

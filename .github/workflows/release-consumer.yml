@@ -148,7 +148,7 @@ jobs:
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+a[0-9]+$ && "$WHEEL_SHA" =~ ^[0-9a-f]{64}$ ]]
           version=${RELEASE_TAG#v}
           wheel="verify_anything-$version-py3-none-any.whl"
-          curl --fail --silent --show-error --location --retry 3 --max-time 30 \
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-max-time 65 --max-time 30 \
             "https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$wheel" \
             --output "$RUNNER_TEMP/$wheel"
           python -m benchmarks.onboarding --wheel "$RUNNER_TEMP/$wheel" --wheel-sha256 "$WHEEL_SHA" \
