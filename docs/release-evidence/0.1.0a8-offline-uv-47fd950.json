@@ -1,0 +1,399 @@
+{
+  "commit": "47fd9502a16d481fb56e374070fd32edd102b9bf",
+  "independent_onboarding_measured": false,
+  "readme_sha256": "ee16ddc7181cc4bdab9f0c445caebb5223b888565d8ec273345f3c63babca16d",
+  "runner_results": {
+    "macos-15": {
+      "artifact_id": 15529535699,
+      "attempt": 1,
+      "report": {
+        "changed_wheel_rejected": true,
+        "existing_environment_preserved": true,
+        "host": {
+          "machine": "arm64",
+          "python": "3.12.10",
+          "system": "Darwin"
+        },
+        "independent_onboarding_measured": false,
+        "installed_payload_matches_wheel": true,
+        "median_first_replay_ms": {
+          "pip": 2101.754479,
+          "uv": 369.247938
+        },
+        "paired_median_uv_minus_pip_ms": -1732.426833,
+        "pairs": 8,
+        "readme_sha256": "ee16ddc7181cc4bdab9f0c445caebb5223b888565d8ec273345f3c63babca16d",
+        "schema_version": 1,
+        "scope": "Automated offline install from a staged wheel through accepted demo replay.",
+        "successful_replays": 16,
+        "trials": [
+          {
+            "order": [
+              "pip",
+              "uv"
+            ],
+            "results": {
+              "pip": {
+                "first_replay_ms": 2080.745333,
+                "install_and_demo_ms": 1971.913,
+                "replay_ms": 108.832333,
+                "run_id": "9f2ff42010fa36969b6d56409d715c972f6b40d6e43c6a897e42d6bcc8d55b67"
+              },
+              "uv": {
+                "first_replay_ms": 549.324625,
+                "install_and_demo_ms": 452.924375,
+                "replay_ms": 96.40025,
+                "run_id": "7f750ca44dedb9911739e8c5b857faf0d284aa91c419c996f7452f0b7050deb0"
+              }
+            }
+          },
+          {
+            "order": [
+              "uv",
+              "pip"
+            ],
+            "results": {
+              "pip": {
+                "first_replay_ms": 2122.763625,
+                "install_and_demo_ms": 2018.900583,
+                "replay_ms": 103.863042,
+                "run_id": "015fadc31c774ab09ff1d31b1e2edf360e89a91ea6ad46cdfb9d67e1a70d9c56"
+              },
+              "uv": {
+                "first_replay_ms": 365.696459,
+                "install_and_demo_ms": 278.05425,
+                "replay_ms": 87.642209,
+                "run_id": "2968b1ed28101c846259324fa699b1a491ee98c72c94e443e409ea9f8f10d6d2"
+              }
+            }
+          },
+          {
+            "order": [
+              "pip",
+              "uv"
+            ],
+            "results": {
+              "pip": {
+                "first_replay_ms": 1987.890124,
+                "install_and_demo_ms": 1891.761541,
+                "replay_ms": 96.128583,
+                "run_id": "2484e0a26860230e2bc3bf5cac195fb2298079ef7c8a0fbd98d550cd99be6fc8"
+              },
+              "uv": {
+                "first_replay_ms": 362.51262499999996,
+                "install_and_demo_ms": 265.866,
+                "replay_ms": 96.646625,
+                "run_id": "ab66ecc921e6ceef9c714f942ba8e2b5c42b7a118b530bfbc9bcc87f2e550d1c"
+              }
+            }
+          },
+          {
+            "order": [
+              "uv",
+              "pip"
+            ],
+            "results": {
+              "pip": {
+                "first_replay_ms": 2060.394209,
+                "install_and_demo_ms": 1956.153792,
+                "replay_ms": 104.240417,
+                "run_id": "0a6190a15b864efb1feefa41e878148500dc2fa9234fb732971c8f0784e925ab"
+              },
+              "uv": {
+                "first_replay_ms": 352.607709,
+                "install_and_demo_ms": 263.77825,
+                "replay_ms": 88.829459,
+                "run_id": "7a12f9a19b19b2d1a0505ce9a59e1b308e694248e2c8df15bf91c8acbd4e70dc"
+              }
+            }
+          },
+          {
+            "order": [
+              "pip",
+              "uv"
+            ],
+            "results": {
+              "pip": {
+                "first_replay_ms": 2074.234375,
+                "install_and_demo_ms": 1970.619,
+                "replay_ms": 103.615375,
+                "run_id": "c9f9cfd4e684a5d9f9ff3c77042645d6441c9f6367b15bd0c660d1bf6fa9bf80"
+              },
+              "uv": {
+                "first_replay_ms": 372.799417,
+                "install_and_demo_ms": 274.802417,
+                "replay_ms": 97.997,
+                "run_id": "5db46a391fe091a7ae7c4cfc2873b711e8f46aa1e829e235324fbe5f365006a0"
+              }
+            }
+          },
+          {
+            "order": [
+              "uv",
+              "pip"
+            ],
+            "results": {
+              "pip": {
+                "first_replay_ms": 5162.615374999999,
+                "install_and_demo_ms": 5035.178042,
+                "replay_ms": 127.437333,
+                "run_id": "d48b18eba0fc6b8187d0406198013baf953070fbad3b1a17a8d3d586169a5c65"
+              },
+              "uv": {
+                "first_replay_ms": 357.28420700000004,
+                "install_and_demo_ms": 264.837916,
+                "replay_ms": 92.446291,
+                "run_id": "90e01c136c61bc8a26257e712be0ffe6e0d6407109a1b78152028590cc62f84a"
+              }
+            }
+          },
+          {
+            "order": [
+              "pip",
+              "uv"
+            ],
+            "results": {
+              "pip": {
+                "first_replay_ms": 2652.555625,
+                "install_and_demo_ms": 2534.980292,
+                "replay_ms": 117.575333,
+                "run_id": "48bb079901743765532fc1fd07c80b2efbe78902022a9b20d1471943a17e8b7d"
+              },
+              "uv": {
+                "first_replay_ms": 454.456207,
+                "install_and_demo_ms": 343.016541,
+                "replay_ms": 111.439666,
+                "run_id": "81527084d8a98f8205b3dd2694290e86f742e2b860c9c4ed0c97e910ec53f493"
+              }
+            }
+          },
+          {
+            "order": [
+              "uv",
+              "pip"
+            ],
+            "results": {
+              "pip": {
+                "first_replay_ms": 2317.898583,
+                "install_and_demo_ms": 2216.33,
+                "replay_ms": 101.568583,
+                "run_id": "e57b95611a776e51dd6caf1a7d39509abedc6ae6ba21009c7aea093046a8c53d"
+              },
+              "uv": {
+                "first_replay_ms": 435.025958,
+                "install_and_demo_ms": 307.553083,
+                "replay_ms": 127.472875,
+                "run_id": "c7da898629eccb8a9c71bc5140b688570dfa3f9d87117e045cbb60349fa49986"
+              }
+            }
+          }
+        ],
+        "uv_version": "uv 0.11.7 (9d177269e 2026-04-15 aarch64-apple-darwin)",
+        "wheel": {
+          "filename": "verify_anything-0.1.0a8-py3-none-any.whl",
+          "sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+          "size_bytes": 48179
+        }
+      },
+      "report_sha256": "358dccff20eb0fe64643ba5f333422d9b95ac603bedeec0c0a1986fffbae987e"
+    },
+    "ubuntu-24.04": {
+      "artifact_id": 15528785502,
+      "attempt": 1,
+      "report": {
+        "changed_wheel_rejected": true,
+        "existing_environment_preserved": true,
+        "host": {
+          "machine": "x86_64",
+          "python": "3.12.16",
+          "system": "Linux"
+        },
+        "independent_onboarding_measured": false,
+        "installed_payload_matches_wheel": true,
+        "median_first_replay_ms": {
+          "pip": 3155.4892165,
+          "uv": 421.516814
+        },
+        "paired_median_uv_minus_pip_ms": -2733.270568,
+        "pairs": 8,
+        "readme_sha256": "ee16ddc7181cc4bdab9f0c445caebb5223b888565d8ec273345f3c63babca16d",
+        "schema_version": 1,
+        "scope": "Automated offline install from a staged wheel through accepted demo replay.",
+        "successful_replays": 16,
+        "trials": [
+          {
+            "order": [
+              "pip",
+              "uv"
+            ],
+            "results": {
+              "pip": {
+                "first_replay_ms": 3153.86677,
+                "install_and_demo_ms": 3052.360597,
+                "replay_ms": 101.506173,
+                "run_id": "4a9a30443f667ccfc1baf755ed210ff3d2cefef04cdd14e92c4a3fd1423dc256"
+              },
+              "uv": {
+                "first_replay_ms": 419.421383,
+                "install_and_demo_ms": 316.781238,
+                "replay_ms": 102.640145,
+                "run_id": "da5ab3c80267ae174d0fee4b7a82da283d145124d9b0ded11c6a58e1945c3645"
+              }
+            }
+          },
+          {
+            "order": [
+              "uv",
+              "pip"
+            ],
+            "results": {
+              "pip": {
+                "first_replay_ms": 3167.877194,
+                "install_and_demo_ms": 3062.023666,
+                "replay_ms": 105.853528,
+                "run_id": "4963ce81711b2a851668a734c3bf1966afd57c0c518e157bed10d792c5f1966c"
+              },
+              "uv": {
+                "first_replay_ms": 415.660797,
+                "install_and_demo_ms": 313.073913,
+                "replay_ms": 102.586884,
+                "run_id": "fcad6f6291567dab36d4a96e25286ad94bd45621b539fa4e832ab146438410dc"
+              }
+            }
+          },
+          {
+            "order": [
+              "pip",
+              "uv"
+            ],
+            "results": {
+              "pip": {
+                "first_replay_ms": 3147.6017,
+                "install_and_demo_ms": 3044.781816,
+                "replay_ms": 102.819884,
+                "run_id": "4a57c420ee83d0299d13e5b11744521e7d577ac57edca9ef5e2f23550e2b7d8a"
+              },
+              "uv": {
+                "first_replay_ms": 421.406288,
+                "install_and_demo_ms": 314.761309,
+                "replay_ms": 106.644979,
+                "run_id": "257a662d1bd4d125f6e233f6e3ad110fd4be8b006fcb5464e151366e2281c4e9"
+              }
+            }
+          },
+          {
+            "order": [
+              "uv",
+              "pip"
+            ],
+            "results": {
+              "pip": {
+                "first_replay_ms": 3147.079576,
+                "install_and_demo_ms": 3044.844281,
+                "replay_ms": 102.235295,
+                "run_id": "6bf406992235b14e17f8c8d4bea12094303e16324ce524d42629a7dd237d683b"
+              },
+              "uv": {
+                "first_replay_ms": 422.997458,
+                "install_and_demo_ms": 320.029472,
+                "replay_ms": 102.967986,
+                "run_id": "227f4aae7c901ecaa8ef72a6bccfdf468ac134c2b22619126717936855eed81f"
+              }
+            }
+          },
+          {
+            "order": [
+              "pip",
+              "uv"
+            ],
+            "results": {
+              "pip": {
+                "first_replay_ms": 3241.270653,
+                "install_and_demo_ms": 3133.580574,
+                "replay_ms": 107.690079,
+                "run_id": "d0ed971f7b4e9f57620721f89371f6f4af64977e023c644ef1cf21b198a5aecd"
+              },
+              "uv": {
+                "first_replay_ms": 443.53009299999997,
+                "install_and_demo_ms": 333.343399,
+                "replay_ms": 110.186694,
+                "run_id": "0bdaa6eb3a589b46cee70f3768c14764822cecf4318f8aa93ca821e0b8d10d69"
+              }
+            }
+          },
+          {
+            "order": [
+              "uv",
+              "pip"
+            ],
+            "results": {
+              "pip": {
+                "first_replay_ms": 3168.3303069999997,
+                "install_and_demo_ms": 3067.207423,
+                "replay_ms": 101.122884,
+                "run_id": "a54a0f423e9cc68d2e637249a884869fb6ed9c9d12b0817035010595cb3171f1"
+              },
+              "uv": {
+                "first_replay_ms": 436.234558,
+                "install_and_demo_ms": 327.886242,
+                "replay_ms": 108.348316,
+                "run_id": "fed81078b26f3446a65fa953be8cf13df59df7d477dff55c49b5ae5bb3f42b59"
+              }
+            }
+          },
+          {
+            "order": [
+              "pip",
+              "uv"
+            ],
+            "results": {
+              "pip": {
+                "first_replay_ms": 3146.666396,
+                "install_and_demo_ms": 3040.747465,
+                "replay_ms": 105.918931,
+                "run_id": "29d6736385fbb9270c176cfdeb1b6e40b94931e9660f5fa2a876d95a264b3018"
+              },
+              "uv": {
+                "first_replay_ms": 421.62734,
+                "install_and_demo_ms": 316.79343,
+                "replay_ms": 104.83391,
+                "run_id": "f0e8e36509244712853ae1dabf3ccd58cf7b23a13665e6269671318ed8c23fd6"
+              }
+            }
+          },
+          {
+            "order": [
+              "uv",
+              "pip"
+            ],
+            "results": {
+              "pip": {
+                "first_replay_ms": 3157.111663,
+                "install_and_demo_ms": 3052.826051,
+                "replay_ms": 104.285612,
+                "run_id": "09fe83f6304aec3d07ae6cdc092a7611f9d1e5936ff901838be2467f50845c21"
+              },
+              "uv": {
+                "first_replay_ms": 416.978749,
+                "install_and_demo_ms": 313.212164,
+                "replay_ms": 103.766585,
+                "run_id": "198c056e22901e0c919d822bdc05ec6aa5b2207920df8c3d5c5a7511b2015407"
+              }
+            }
+          }
+        ],
+        "uv_version": "uv 0.11.7 (x86_64-unknown-linux-gnu)",
+        "wheel": {
+          "filename": "verify_anything-0.1.0a8-py3-none-any.whl",
+          "sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+          "size_bytes": 48179
+        }
+      },
+      "report_sha256": "f2263dd8b940754e67a79b3a652c51f7dd9b89a10721f79064e6e493a403567d"
+    }
+  },
+  "schema_version": 1,
+  "scope": "Hosted paired comparison of README offline installers through accepted replay",
+  "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+  "workflow_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46723043709"
+}

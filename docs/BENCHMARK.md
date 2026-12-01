@@ -151,6 +151,37 @@ python -m benchmarks.public_install_latency \
   --out alpha8-replayed-latency.json
 ```
 
+#### Offline setup with an existing wheel
+
+The optional [uv quick start](../README.md#offline-install-with-uv) reached a verified demo replay in a median **0.42 s on Linux** and **0.37 s on macOS**. The README's pip fallback took **3.16 s** and **2.10 s**, respectively. Each hosted runner completed eight paired trials in alternating order, for 32 accepted replays in total. [Retained trial data](release-evidence/0.1.0a8-offline-uv-47fd950.json) · [GitHub Actions run](https://github.com/rudycelekli/verify-anything/actions/runs/46723043709)
+
+![Individual offline installation and verified replay timings, with medians for pip and uv on Linux and macOS.](images/alpha8-offline-install.png)
+
+| Hosted runner | Pairs | pip median | uv median | Median saved per pair |
+| --- | ---: | ---: | ---: | ---: |
+| Linux x86-64 | 8 | 3.16 s | 0.42 s | 2.73 s |
+| macOS ARM64 | 8 | 2.10 s | 0.37 s | 1.73 s |
+
+Both instructions rejected a modified wheel before environment creation and preserved an existing environment. The runner confirmed that installed package files matched the published wheel and that every trial replayed its own receipt. Timing starts with the README setup command and ends with replay. It excludes wheel staging, obtaining uv, the independent byte comparison, and participant time. The frozen first-use protocol is unchanged.
+
+Reproduce from a checkout using the published alpha 8 wheel, Python 3.11 or later, and uv 0.11.7. The pinned JSON retains each observation, the GitHub artifact IDs, and the report hashes.
+
+```sh
+python -m benchmarks.offline_install_comparison \
+  --readme README.md --repository rudycelekli/verify-anything --version 0.1.0a8 \
+  --wheel verify_anything-0.1.0a8-py3-none-any.whl \
+  --wheel-sha256 fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24 \
+  --pairs 8 --out offline-install-comparison.json
+```
+
+Regenerate the figure from the retained data with Matplotlib 3.10.8.
+
+```sh
+python -m benchmarks.plot_offline_installs \
+  --evidence docs/release-evidence/0.1.0a8-offline-uv-47fd950.json \
+  --out docs/images/alpha8-offline-install.png
+```
+
 ### Batch contract comparison
 
 One CSV rule change was tested across 32 requested runs. The candidate compared 30 synthetic alpha 8 receipts and recorded two unavailable runs, one revoked and one missing. Ten changed from accepted to rejected, ten changed from rejected to accepted, and ten stayed rejected. All five Apple silicon CLI runs produced identical JSON without the original input directories. The median was 103 ms including process startup. [Exact candidate evidence](release-evidence/0.1.0a9-bd1378e.json)
