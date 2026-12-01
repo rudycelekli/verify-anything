@@ -1,0 +1,44 @@
+{
+  "build": {
+    "distributions_match_local_rebuild": true,
+    "jobs_passed": 13,
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46704097844"
+  },
+  "clean_control": {
+    "cases_per_host": 39,
+    "release_qualified": false,
+    "thresholds_met": true
+  },
+  "distributions": {
+    "verify_anything-0.1.0a9-py3-none-any.whl": {
+      "sha256": "91d38efad1a48225c37b80d7594f8a1667f2476664563c63e6254b1117724b26"
+    },
+    "verify_anything-0.1.0a9.tar.gz": {
+      "sha256": "36a65a3edbc36222ed53022da47497b0608ecda73366bf827b3a7de60758bd01"
+    }
+  },
+  "platforms": {
+    "macos-15": {
+      "artifact_id": 15517589732,
+      "control_sha256": "93e66306477c113bc201d6b43544fa3be63d88f6753d40687be5dc3bc53d4312",
+      "handoff_archive_sha256": "6a46ff04f2190eeb2712455e28f6a13835cc70acdb816328fabfe2b72c5bea37",
+      "primary_score_sha256": "7814f4b9ddebacc2ab010c5b69b8c1bc3e687123ee52576bd9bedd520920568e",
+      "receipt_index_sha256": "5e72d3f0a94bd00673f630a141928c4ae49659cedfecad5305b15eb4aaa53c19",
+      "score_created_after_withdrawal": false,
+      "withdrawal_detected": true
+    },
+    "ubuntu-24.04": {
+      "artifact_id": 15518320038,
+      "control_sha256": "893c9a85cae0af51648cd321e10bbe324497606ac97d8d6bea345cecb16f91ab",
+      "handoff_archive_sha256": "4841e4ee272c5288445213309ab32b61eff3ebd100258515a446a9bc03251637",
+      "primary_score_sha256": "9e27a3a424cc104d53c68edda79eea2a4fc3427140ff2173ce5d370b40a0be7e",
+      "receipt_index_sha256": "b0920bb3ab5eb83e092df1e66eb8b5da3ae846666639a974401b9ca48f221e81",
+      "score_created_after_withdrawal": false,
+      "withdrawal_detected": true
+    }
+  },
+  "schema_version": 1,
+  "scope": "Synthetic validation of late evidence withdrawal in one unpublished candidate.",
+  "source_revision": "5826c7cdfb60b3afbe3d2f2b84f96e38bc788aa3",
+  "version": "0.1.0a9"
+}

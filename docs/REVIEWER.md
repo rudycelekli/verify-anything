@@ -96,6 +96,8 @@ For standalone scoring, transfer the whole evidence store, including its revocat
 
 Scoring and packet verification recheck the ledgers after the replay and report comparisons. A withdrawal recorded during a later replay or report check stops the affected score or review decision before it is written. If an operator withdraws evidence after publication, replay the affected packet again before relying on it.
 
+The hosted alpha9 candidate checks replayed 39 synthetic receipts per host. On Linux and macOS, the installed wheel produced a score for the clean set and blocked score creation when a later replay withdrew an earlier receipt. [Candidate benchmark evidence](release-evidence/0.1.0a9-5826c7c-late-withdrawal.json).
+
 The scorer returns 0 when the preregistered thresholds are met, 1 when any gate fails or cannot be evaluated, and 2 when intake or replay fails. A reviewer-held suite needs both the mutation and valid-alternative panels below for its thresholds to pass. A missing panel leaves its gates `NOT_EVALUABLE`. Every report leaves `release_qualified` false pending independent adjudication, representative competitor baselines, security and reproducibility checks, and release approval.
 
 For V-06, the scorer checks the original receipts for every accepted replay. The completeness section gives the accepted denominator, complete receipts, and IDs of any incomplete cases. The audited fields include contract and snapshot digests, checker versions and outcomes, environment identity, provenance, and run timestamps. The target is 100%. A run with zero accepted receipts is unevaluable for this gate. Missing or corrupt stored evidence still blocks scoring during replay.
