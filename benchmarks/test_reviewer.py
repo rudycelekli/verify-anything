@@ -19,6 +19,7 @@ from benchmarks.reviewer import run_cases, score
 from benchmarks.reviewer_cost import score_cost
 from benchmarks.reviewer_lineage import audit
 from benchmarks.reviewer_manifest import freeze, load_frozen, private_root, write_document
+from benchmarks.reviewer_packet import assemble
 from benchmarks.reviewer_repeatability import repeat
 from benchmarks.run import canonical, write_tree
 
@@ -94,6 +95,29 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_review_packet_reports_missing_sections_and_rejects_mixed_receipt_indexes(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            frozen, index = run_example(root)
+            candidate = score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "candidate.json")
+            candidate_ref = ("candidate", "candidate.json", candidate["report_sha256"])
+            options = dict(manifest_path="manifest.json", manifest_sha=frozen)
+            address, complete = assemble(root, **options, reports=[candidate_ref], output="packet.json")
+            payload = (root / "packet.json").read_bytes()
+            report = read_json(payload)
+            self.assertEqual(address, sha256(payload))
+            self.assertFalse(complete)
+            self.assertEqual(report["missing_reports"], ["lineage", "comparison", "repeatability", "cost"])
+            self.assertFalse(report["release_qualified"])
+            foreign = write_document(root / "cost.json", {
+                "schema_version": 1, "classification": "synthetic-validation", "manifest_sha256": frozen,
+                "receipt_index_sha256": "a" * 64, "routine_cost_target": "NOT_EVALUABLE",
+            })
+            with self.assertRaisesRegex(VerifyAnythingError, "different verified executions"):
+                assemble(root, **options, reports=[candidate_ref, ("cost", "cost.json", foreign)], output="mixed.json")
+            self.assertFalse((root / "mixed.json").exists())
+
     def test_receipt_completeness_gate_reports_missing_evidence_and_empty_denominator(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)
