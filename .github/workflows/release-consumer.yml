@@ -15,6 +15,10 @@ on:
         description: Approved source archive SHA-256
         required: true
         type: string
+      check_readme:
+        description: Exercise the current README quick start (disable for older releases)
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -105,6 +109,14 @@ jobs:
             printf '%s\n' "$RELEASE_TAG" > "$results/release-tag.txt"
           fi
           exit "$status"
+      - name: Run the literal public README commands
+        if: inputs.check_readme
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m benchmarks.public_quick_start --readme README.md --repository "$GITHUB_REPOSITORY" \
+            --version "${RELEASE_TAG#v}" --wheel-sha256 "$WHEEL_SHA" \
+            --out "$RUNNER_TEMP/release-results/readme-quick-start.json"
       - name: Retain published-release evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -171,6 +183,7 @@ jobs:
           path: ${{ runner.temp }}/release-platforms
       - name: Check artifact and fixture agreement
         env:
+          CHECK_README: ${{ inputs.check_readme }}
           RELEASE_TAG: ${{ inputs.tag }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           WHEEL_SHA: ${{ inputs.wheel_sha }}
@@ -193,6 +206,13 @@ jobs:
               '.core_wheel.sha256 == $sha and .passed == true and (.attempts | length == 5 and all(.[]; .passed == true))' \
               "$os/onboarding-report.json" >/dev/null
           done
+          if [[ "$CHECK_README" == true ]]; then
+            jq -se --arg sha "$WHEEL_SHA" '
+              length == 2 and all(.[]; .passed and .existing_environment_preserved and .wheel.sha256 == $sha) and
+              (.[0].readme_sha256 == .[1].readme_sha256) and
+              (map(.host.system) | sort == ["Darwin", "Linux"])
+            ' "$linux/readme-quick-start.json" "$macos/readme-quick-start.json" >/dev/null
+          fi
           version=${RELEASE_TAG#v}
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/verify_anything-$version-py3-none-any.whl"
           rows="$RUNNER_TEMP/public-install-rows.jsonl"

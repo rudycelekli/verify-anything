@@ -39,6 +39,8 @@ A maintainer-operated macOS rehearsal using those two release downloads matched 
 
 Maintainers can run the [published-alpha workflow](../.github/workflows/release-consumer.yml) with the release tag and both approved hashes. It rebuilds the hash-pinned source archive on Linux x86-64 and macOS ARM64 using its locked build requirements and release commit timestamp. Each runner compares the rebuilt wheel byte for byte and repeats the offline benchmark under Python 3.12. The separate direct-download matrix installs the published wheel from GitHub on all 16 combinations of Python 3.11 through 3.14, Linux x86-64, Linux ARM64, macOS Intel, and macOS ARM64. The comparison job verifies each pip report's URL, hash, interpreter, and architecture. Its `published-direct-install-summary` artifact gives one automated start-to-first-replay timing per configuration. Keep these single-run timings separate from the five-attempt offline measurements and independent human timings.
 
+The published-alpha workflow also runs the literal README install and replay commands on Linux x86-64 and Apple silicon. It checks the installed wheel's public URL and digest, confirms an existing environment is preserved, and records the README hash and separate timings in `readme-quick-start.json` for each host. When reproducing a historical release whose pin differs from the current README, set the workflow's `check_readme` input to false.
+
 | Manifest | SHA-256 |
 | --- | --- |
 | Development | `efe969584bc010d98cba73a126552cd922878c8991fc5fc51b4594a0b8fc504f` |
