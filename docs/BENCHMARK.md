@@ -192,6 +192,33 @@ python -m benchmarks.plot_offline_installs \
   --out docs/images/alpha8-offline-install.png
 ```
 
+#### Standalone offline demo
+
+The alpha 8 release includes a standalone ZIP with the approved wheel, its license, a checksum manifest, and the install and replay script. Take the ZIP to a Linux or macOS machine with Python 3.11 or newer, venv, and pip. Verify the archive hash before extracting it, then review and run the script. [Offline demo ZIP](https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify-anything-0.1.0a8-offline-demo.zip)
+
+```sh
+archive=verify-anything-0.1.0a8-offline-demo.zip
+printf '%s  %s\n' 30aa427067ff3e3c7918803e822330d000bb08ce3b2708c4e2eb9ea504043501 "$archive" |
+  shasum -a 256 -c &&
+  mkdir verify-anything-offline-demo &&
+  python3 -m zipfile -e "$archive" verify-anything-offline-demo &&
+  (cd verify-anything-offline-demo && shasum -a 256 -c SHA256SUMS && sh run-demo.sh)
+```
+
+The script uses the included wheel and leaves the demo and replay JSON in `.venv`. If your default Python is older, set `VERIFY_ANYTHING_PYTHON` to an installed Python 3.11 or newer before running the script.
+
+Hosted Linux and macOS produced byte-identical ZIP files. Each runner replayed the accepted receipt, rejected a modified wheel before setup, and preserved an existing environment. The single timed run on each host took 2.56 s on Linux and 2.75 s on macOS from script launch through replay. These timings exclude downloading and extracting the ZIP. The public download matched the hosted ZIP byte for byte. [Pinned archive and runner results](release-evidence/0.1.0a8-offline-demo-1016698.json)
+
+To rebuild the archive, use the published wheel and the source revision recorded with the benchmark. The builder runs the demo from outside the checkout before it writes the ZIP and report.
+
+```sh
+python -m benchmarks.offline_demo_bundle --readme README.md --license LICENSE \
+  --repository rudycelekli/verify-anything --version 0.1.0a8 \
+  --wheel verify_anything-0.1.0a8-py3-none-any.whl \
+  --wheel-sha256 fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24 \
+  --archive rebuilt-offline-demo.zip --report offline-demo-report.json
+```
+
 ### Batch contract comparison
 
 One CSV rule change was tested across 32 requested runs. The candidate compared 30 synthetic alpha 8 receipts and recorded two unavailable runs, one revoked and one missing. Ten changed from accepted to rejected, ten changed from rejected to accepted, and ten stayed rejected. All five Apple silicon CLI runs produced identical JSON without the original input directories. The median was 103 ms including process startup. [Exact candidate evidence](release-evidence/0.1.0a9-bd1378e.json)
