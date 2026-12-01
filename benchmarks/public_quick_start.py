@@ -67,7 +67,7 @@ def _check_installed_wheel(directory, environment, wheel, venv, *, source_url=No
     return direct["url"]
 
 
-def _download_control(directory, environment, *, altered=False):
+def _pip_failure_environment(directory, environment):
     driver = directory / "python"
     # Inject the certificate failure via real pip's command line. The runner
     # starts as the bootstrap interpreter, then instruments the new venv.
@@ -102,6 +102,15 @@ if args[:4] == ["-I", "-m", "pip", "--isolated"] and "install" in args:
 os.execv(python, [str(python), *args])
 ''', encoding="utf-8")
     driver.chmod(0o700)
+    trace = directory / "pip-attempts.jsonl"
+    return trace, environment | {
+        "VERIFY_ANYTHING_PYTHON": str(driver),
+        "VERIFY_ANYTHING_RETRY_TRACE": str(trace),
+    }
+
+
+def _download_control(directory, environment, *, altered=False):
+    pip_trace, environment = _pip_failure_environment(directory, environment)
     curl = which("curl", path=environment["PATH"])
     if curl is None:
         raise ValueError("curl is required to check the documented release recovery")
@@ -120,12 +129,9 @@ else:
     os.execv(os.environ["VERIFY_ANYTHING_REAL_CURL"], [os.environ["VERIFY_ANYTHING_REAL_CURL"], *args])
 ''', encoding="utf-8")
     asset_driver.chmod(0o700)
-    pip_trace = directory / "pip-attempts.jsonl"
     asset_trace = directory / "asset-request.json"
     return pip_trace, asset_trace, environment | {
         "PATH": f"{directory}:{environment['PATH']}",
-        "VERIFY_ANYTHING_PYTHON": str(driver),
-        "VERIFY_ANYTHING_RETRY_TRACE": str(pip_trace),
         "VERIFY_ANYTHING_ASSET_TRACE": str(asset_trace),
         "VERIFY_ANYTHING_REAL_CURL": curl,
         "VERIFY_ANYTHING_ALTER_ASSET": "yes" if altered else "no",
@@ -249,7 +255,7 @@ def _check_offline_install(directory, environment, document, wheel, offline_whee
 
 
 def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_proof=None, check_retry=False,
-             offline_wheel=None, supplied_wheel=False, check_module_isolation=False):
+             offline_wheel=None, supplied_wheel=False, check_module_isolation=False, check_study_retry=False):
     if study_wheel is not None and not study_protocol:
         raise ValueError("a study wheel requires the participant protocol")
     if study_proof is not None and study_wheel is None:
@@ -258,6 +264,8 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
         raise ValueError("fallback testing requires the public README")
     if supplied_wheel and study_wheel is None:
         raise ValueError("a supplied-wheel study requires the exact installed study wheel")
+    if check_study_retry and (study_wheel is None or supplied_wheel):
+        raise ValueError("study retry testing requires the exact public-download study wheel")
     install_command, replay_command = _commands(document, wheel, study_protocol=study_protocol,
                                                 supplied_wheel=supplied_wheel)
     captured = {}
@@ -287,17 +295,25 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
             study_pin = prepare(observer, wheel, study_wheel, document, supplied_wheel=supplied_wheel)
         started_at = datetime.now(timezone.utc).isoformat()
         study_started = perf_counter_ns()
-        if check_retry or check_module_isolation:
+        if check_retry or check_module_isolation or check_study_retry:
             run_environment = _with_shadowed_module(directory, environment)
             captured["shadowed_module_ignored"] = True
         else:
             run_environment = environment
-        if check_retry:
+        if check_retry or check_study_retry:
             run_environment = _with_custom_pip_settings(directory, run_environment)
+        if check_study_retry:
+            pip_trace, run_environment = _pip_failure_environment(directory, run_environment)
         output, install_ms = _run(install_command, directory, run_environment)
-        if check_retry:
+        if check_retry or check_study_retry:
             _require_default_pip_target(directory)
             captured["custom_pip_settings_ignored"] = True
+        if check_study_retry:
+            attempts = [json.loads(line) for line in pip_trace.read_bytes().splitlines()]
+            pin = f"{wheel.url}#sha256={wheel.digest}"
+            if len(attempts) != 2 or any(pin not in args for args in attempts):
+                raise ValueError("participant protocol must retry once with the same URL and hash pin")
+            captured["study_retry"] = {"induced_failure": True, "pip_attempts": len(attempts), "same_pinned_url": True}
         accepted = _accepted_demo(output)
         manual_run_id = "RUN_ID" in replay_command
         if manual_run_id:
@@ -360,6 +376,7 @@ def main():
     parser.add_argument("--study-proof", type=Path, help="new directory for reproducible synthetic scoring inputs")
     parser.add_argument("--supplied-wheel-study", action="store_true", help="rehearse an offline participant protocol")
     parser.add_argument("--check-retry", action="store_true", help="exercise recovery from a failed wheel download")
+    parser.add_argument("--check-study-retry", action="store_true", help="force one failed install in a public-download trial")
     parser.add_argument("--check-module-isolation", action="store_true", help="exercise commands with a shadow module on PYTHONPATH")
     parser.add_argument("--offline-wheel", type=Path, help="check the documented offline fallback using this exact wheel")
     parser.add_argument("--repository", required=True)
@@ -372,7 +389,8 @@ def main():
         report = exercise(document.read_bytes(), GitHubWheel(args.repository, args.version, args.wheel_sha256),
                           study_protocol=args.study_protocol is not None, study_wheel=args.study_wheel,
                           study_proof=args.study_proof, check_retry=args.check_retry, offline_wheel=args.offline_wheel,
-                          supplied_wheel=args.supplied_wheel_study, check_module_isolation=args.check_module_isolation)
+                          supplied_wheel=args.supplied_wheel_study, check_module_isolation=args.check_module_isolation,
+                          check_study_retry=args.check_study_retry)
         with args.out.open("xb") as handle:
             handle.write(canonical(report) + b"\n")
     except subprocess.CalledProcessError as error:

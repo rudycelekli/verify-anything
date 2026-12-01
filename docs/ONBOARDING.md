@@ -83,7 +83,7 @@ Create a directory outside Git worktrees owned by the observer and accessible on
 }
 ```
 
-For the public GitHub route, use the exact release URL from the quick start without its SHA-256 fragment. The pip command still includes the fragment. An index route uses the approved file URL reported by pip with `is_direct` set to `false`. Use a separate frozen plan for each public source. For `supplied-wheel`, omit `public_source`. Pip must report a direct install from a local wheel file. [pip installation report format](https://pip.pypa.io/en/stable/reference/installation-report/)
+For the public GitHub route, use the exact release URL from the quick start without its SHA-256 fragment. The pip command still includes the fragment. The current public-download protocol retries once on the same pinned URL within the timed attempt. It keeps the study bound to one install source. An index route uses the approved file URL reported by pip with `is_direct` set to `false`. Use a separate frozen plan for each public source. For `supplied-wheel`, omit `public_source`. Pip must report a direct install from a local wheel file. [pip installation report format](https://pip.pypa.io/en/stable/reference/installation-report/)
 
 Record the architecture of the Python interpreter the participant will use. Before the timed attempt, the observer can run `python -c "import platform; print(platform.machine())"` with that interpreter. Use `x86_64` for Intel and AMD 64-bit Python and `arm64` for 64-bit ARM Python, including interpreters that report `aarch64`. On an Apple silicon Mac, an Intel Python running under Rosetta belongs in the `x86_64` group.
 

@@ -133,7 +133,7 @@ jobs:
             --no-index --no-deps "$wheel"
           "$observer/bin/python" -m benchmarks.public_quick_start --study-protocol docs/FIRST_USE_PROTOCOL.md \
             --repository "$GITHUB_REPOSITORY" --version "${RELEASE_TAG#v}" --wheel-sha256 "$WHEEL_SHA" \
-            --study-wheel "$wheel" --check-module-isolation \
+            --study-wheel "$wheel" --check-module-isolation --check-study-retry \
             --study-proof "$RUNNER_TEMP/release-results/participant-handoff-proof" \
             --out "$RUNNER_TEMP/release-results/participant-protocol.json"
           "$observer/bin/python" -m benchmarks.public_quick_start --study-protocol docs/OFFLINE_FIRST_USE_PROTOCOL.md \
@@ -317,6 +317,8 @@ jobs:
             jq -se --arg sha "$WHEEL_SHA" '
               length == 2 and all(.[]; .passed and .existing_environment_preserved and .wheel.sha256 == $sha and
                 .scope == "automated-participant-protocol" and .manual_run_id_required == true and .shadowed_module_ignored == true and
+                .custom_pip_settings_ignored and .study_retry.induced_failure and .study_retry.pip_attempts == 2 and
+                .study_retry.same_pinned_url and
                 (.install_report_sha256 | test("^[0-9a-f]{64}$")) and
                 (.replay_output_sha256 | test("^[0-9a-f]{64}$")) and
                 .handoff.install_report_sha256 == .install_report_sha256 and
