@@ -9,6 +9,7 @@ from itertools import chain
 import os
 from pathlib import Path, PurePosixPath
 import stat
+from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
 
 import verify_anything
@@ -144,6 +145,22 @@ def write_document(path: Path, document: dict) -> str:
         handle.flush()
         os.fsync(handle.fileno())
     return sha256(data)
+
+
+def replace_document(path: Path, document: dict):
+    with TemporaryDirectory(prefix=".record-write-", dir=path.parent) as temporary:
+        staged = Path(temporary) / "record.json"
+        write_document(staged, document)
+        os.replace(staged, path)
+    sync_directory(path.parent)
+
+
+def sync_directory(path: Path):
+    directory = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
 
 
 def _thresholds(value, profile) -> None:

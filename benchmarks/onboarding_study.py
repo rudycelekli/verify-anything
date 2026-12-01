@@ -3,7 +3,9 @@
 import argparse
 from collections import Counter
 from datetime import datetime
+from fcntl import LOCK_EX, LOCK_NB, flock
 from math import ceil, isfinite
+import os
 from pathlib import Path
 from statistics import median
 import sys
@@ -14,8 +16,8 @@ from verify_anything.common import canonical_json, digest, fields, read_json, sh
 from verify_anything.demo import _demo_contract
 
 from .reviewer_manifest import (
-    now, private_path, private_root, read_bytes, require, require_untracked_root,
-    verify_installed_wheel, write_document,
+    now, private_path, private_root, read_bytes, replace_document, require, require_untracked_root,
+    sync_directory, verify_installed_wheel, write_document,
 )
 from .reviewer_manifest import parse_utc as _utc
 from .run import binomial_diagnostic
@@ -137,7 +139,7 @@ def _preregistration(root, study):
     return frozen_at
 
 
-def _rolling_enrollment(root, study, frozen_at):
+def _rolling_enrollment(root, study, frozen_at, plan_sha):
     enrolled = {}
     policy_fields = ("study_id", "classification", "delivery_route", "wheel", "protocol", "enrollment_targets")
     policy = {key: study[key] for key in policy_fields}
@@ -155,24 +157,64 @@ def _rolling_enrollment(root, study, frozen_at):
         require(parent_frozen < frozen_at and len(prior) < len(roster) and roster[:len(prior)] == prior,
                 "rolling enrollment must append to the previous roster in chronological order")
         enrolled.update((row["participant"], frozen_at) for row in roster[len(prior):])
-        study, frozen_at = parent, parent_frozen
+        study, frozen_at, plan_sha = parent, parent_frozen, reference["sha256"]
     enrolled.update((row["participant"], frozen_at) for row in study["roster"])
-    return enrolled
+    return enrolled, plan_sha
+
+
+def _same_extension(path, expected, parent_frozen):
+    payload = read_bytes(path)
+    existing = read_json(payload)
+    _plan(existing, frozen=True)
+    require({key: value for key, value in existing.items() if key != "frozen_at"} == expected
+            and parent_frozen < _utc(existing["frozen_at"]) <= _utc(now()),
+            "enrollment output exists with different inputs")
+    return sha256(payload)
 
 
 def extend_plan(root, *, plan, plan_sha, additions, out):
-    study, _, frozen_at, _ = _load_study(root, plan, plan_sha)
-    require(study["schema_version"] == ROLLING_STUDY_SCHEMA and frozen_at is not None,
+    study, _, frozen_at, _, genesis_sha = _load_study(root, plan, plan_sha)
+    require(genesis_sha is not None and frozen_at is not None,
             "enrollment extension requires a frozen schema version 5 plan")
     new = read_json(read_bytes(private_path(root, additions)))
     require(type(new) is list and new, "enrollment additions must be a nonempty roster array")
-    instant = now()
-    require(frozen_at < _utc(instant), "new enrollment time must follow the previous plan")
-    extended = study | {
-        "roster": study["roster"] + new, "frozen_at": instant, "parent_plan": {"path": plan, "sha256": plan_sha},
-    }
-    _plan(extended, frozen=True)
-    return write_document(private_path(root, out), extended)
+    previous = {"path": plan, "sha256": plan_sha}
+    extension = study | {"roster": study["roster"] + new, "parent_plan": previous}
+    extension.pop("frozen_at")
+    destination = private_path(root, out)
+    state = private_path(root, f".enrollment-{genesis_sha}")
+    state.mkdir(mode=0o700, exist_ok=True)
+    private_root(state)
+    lock = os.open(private_path(state, "enrollment.lock"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    try:
+        try:
+            flock(lock, LOCK_EX | LOCK_NB)
+        except BlockingIOError:
+            require(False, "another enrollment update is in progress")
+        head = private_path(state, "head.json")
+        if head.exists():
+            current = read_json(read_bytes(head))
+            fields(current, ("path", "sha256"))
+            require(digest(current["sha256"]) and type(current["path"]) is str, "invalid enrollment head")
+            if current != previous:
+                require(current["path"] == out, f"enrollment parent is stale. Use {current['path']} as the next parent")
+                recovered = _same_extension(destination, extension, frozen_at)
+                require(recovered == current["sha256"], "published enrollment differs from its head")
+                return recovered
+        if destination.exists():
+            pin = _same_extension(destination, extension, frozen_at)
+        else:
+            instant = now()
+            require(frozen_at < _utc(instant), "new enrollment time must follow the previous plan")
+            extended = extension | {"frozen_at": instant}
+            _plan(extended, frozen=True)
+            pin = write_document(destination, extended)
+        sync_directory(destination.parent)
+        replace_document(head, {"path": out, "sha256": pin})
+        sync_directory(root)
+        return pin
+    finally:
+        os.close(lock)
 
 
 def _observations(raw, roster):
@@ -243,7 +285,7 @@ def _capture_row(root, original):
 
 
 def capture_observations(root, *, plan, plan_sha, draft, out):
-    study, roster, _, _ = _load_study(root, plan, plan_sha)
+    study, roster, _, _, _ = _load_study(root, plan, plan_sha)
     require("frozen_at" in study, "observation capture requires a frozen study plan")
     raw = read_json(read_bytes(private_path(root, draft)))
     require(type(raw) is list, "draft observations must be a list")
@@ -398,11 +440,11 @@ def _load_study(root, plan, plan_sha):
         require_untracked_root(root)
     frozen_at = _preregistration(root, study) if frozen else None
     verify_installed_wheel(root, study["wheel"])
-    enrolled = None
+    enrolled, genesis_sha = None, None
     if study["schema_version"] == ROLLING_STUDY_SCHEMA:
         require(frozen_at is not None, "rolling enrollment requires a frozen plan")
-        enrolled = _rolling_enrollment(root, study, frozen_at)
-    return study, roster, frozen_at, enrolled
+        enrolled, genesis_sha = _rolling_enrollment(root, study, frozen_at, plan_sha)
+    return study, roster, frozen_at, enrolled, genesis_sha
 
 
 def _summary(counts):
@@ -432,7 +474,7 @@ def _timing_summary(attempts):
 
 
 def evaluate(root, *, plan, plan_sha, observations, observations_sha, scored_at):
-    study, roster, frozen_at, enrolled = _load_study(root, plan, plan_sha)
+    study, roster, frozen_at, enrolled, _ = _load_study(root, plan, plan_sha)
     observer_recorded = study["classification"] == "observer-recorded"
     delivery_bound = study["schema_version"] >= 2
     timing_bound = study["schema_version"] >= TIMED_STUDY_SCHEMA

@@ -3,21 +3,12 @@
 from contextlib import contextmanager
 from fcntl import LOCK_EX, LOCK_NB, flock
 import os
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from verify_anything.common import fields, read_json, sha256
 
 from .protected_comparison import _observation
-from .reviewer_manifest import private_path, private_root, read_bytes, require, write_document
+from .reviewer_manifest import private_path, private_root, read_bytes, replace_document, require
 from .run import canonical
-
-
-def _save(path, document):
-    with TemporaryDirectory(prefix=".checkpoint-write-", dir=path.parent) as temporary:
-        staged = Path(temporary) / "record.json"
-        write_document(staged, document)
-        os.replace(staged, path)
 
 
 @contextmanager
@@ -34,9 +25,10 @@ def checkpoint(directory, identity):
         if record.exists():
             require(read_json(read_bytes(record)) == identity, "baseline checkpoint identity differs from this run")
         else:
-            require(all(item.name == "run.lock" or item.name.startswith(".checkpoint-write-") for item in root.iterdir()),
+            require(all(item.name == "run.lock" or item.name.startswith((".checkpoint-write-", ".record-write-"))
+                        for item in root.iterdir()),
                     "checkpoint directory is not empty")
-            _save(record, identity)
+            replace_document(record, identity)
         yield Attempts(root, sha256(canonical(identity)))
     finally:
         os.close(lock)
@@ -62,7 +54,7 @@ class Attempts:
             require(previous["state"] == "started" and "observation" not in previous, "invalid checkpoint state")
             result = {"verdict": "ERROR", "error_kind": "interrupted", "elapsed_ns": 0}
         else:
-            _save(path, identity | {"state": "started"})
+            replace_document(path, identity | {"state": "started"})
             result = _observation(execute())
-        _save(path, identity | {"state": "complete", "observation": result})
+        replace_document(path, identity | {"state": "complete", "observation": result})
         return result

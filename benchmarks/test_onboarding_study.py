@@ -152,6 +152,36 @@ class OnboardingStudyTests(unittest.TestCase):
                               observations_sha=observations, out="invalid.json")
             self.assertFalse((self.root / "invalid.json").exists())
 
+    def test_rolling_enrollment_refuses_stale_parents_and_recovers_an_unpublished_plan(self):
+        write_document(self.root / "draft.json", {
+            "schema_version": 5, "study_id": "enrollment-recovery", "classification": "synthetic-validation",
+            "delivery_route": "supplied-wheel", "wheel": {"path": "test.whl", "sha256": self.wheel_sha},
+            "enrollment_targets": {"Linux": 30, "macOS": 30}, "roster": [],
+        })
+        (self.root / "protocol.md").write_bytes(b"Enrollment recovery test instructions")
+        for name in ("first", "second"):
+            write_document(self.root / f"{name}.json", [
+                {"participant": name, "platform": self.platform, "architecture": self.architecture},
+            ])
+        with patch("benchmarks.onboarding_study.verify_installed_wheel"):
+            initial = freeze_plan(self.root, draft="draft.json", protocol="protocol.md", out="plan-0.json")
+            options = dict(plan="plan-0.json", plan_sha=initial, additions="first.json", out="plan-1.json")
+            with patch("benchmarks.onboarding_study.replace_document", side_effect=OSError("interrupted publish")):
+                with self.assertRaisesRegex(OSError, "interrupted publish"):
+                    extend_plan(self.root, **options)
+            original = (self.root / "plan-1.json").read_bytes()
+            pin = extend_plan(self.root, **options)
+            self.assertEqual(pin, sha256(original))
+            self.assertEqual(extend_plan(self.root, **options), pin)
+            with self.assertRaisesRegex(VerifyAnythingError, "parent is stale"):
+                extend_plan(self.root, **(options | {"additions": "second.json", "out": "fork.json"}))
+            self.assertFalse((self.root / "fork.json").exists())
+            final = extend_plan(self.root, plan="plan-1.json", plan_sha=pin, additions="second.json", out="plan-2.json")
+            head = read_json((self.root / f".enrollment-{initial}/head.json").read_bytes())
+            self.assertEqual(head, {"path": "plan-2.json", "sha256": final})
+            self.assertEqual([row["participant"] for row in read_json((self.root / "plan-2.json").read_bytes())["roster"]],
+                             ["first", "second"])
+
     def test_complete_synthetic_cohort_cannot_set_observed_targets_met(self):
         roster = [
             {"participant": f"{system.lower()}-{index:02}", "platform": label}
