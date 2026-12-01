@@ -351,7 +351,8 @@ def paired_comparison(rows: list[dict], baseline: str) -> dict:
         "baseline_only_matches_expected": situations[False, True],
         "neither_matches_expected": situations[False, False],
         "rate_delta_verify_anything_minus_baseline": {
-            metric: rate(*candidate[metric]) - rate(*other[metric]) for metric in METRICS
+            metric: rate(*candidate[metric]) - rate(*other[metric]) if candidate[metric][1] else None
+            for metric in METRICS
         },
     }
 

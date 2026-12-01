@@ -11,8 +11,9 @@ from verify_anything import Contract, EvidenceStore, VerifyAnythingError, __vers
 from verify_anything.common import read_json, sha256
 
 from benchmarks.corpus import generate_cases
+from benchmarks.protected_comparison import BASELINES, compare, prepare_plan
 from benchmarks.reviewer import run_cases, score
-from benchmarks.reviewer_manifest import freeze, private_root, write_document
+from benchmarks.reviewer_manifest import freeze, load_frozen, private_root, write_document
 from benchmarks.run import write_tree
 
 
@@ -87,6 +88,49 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_paired_comparison_uses_opaque_cases_and_keeps_baseline_errors(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            manifest_sha, index_sha = run_example(root)
+            candidate = score(root, "manifest.json", manifest_sha, "evidence", "receipts.json", index_sha, "review.json")
+            manifest = load_frozen(root, "manifest.json", manifest_sha)
+            pins = {"implementation_sha256": "1" * 64, "protocol_sha256": "2" * 64}
+            write_document(root / "methods.json", {method: pins for method in BASELINES})
+            plan_sha = prepare_plan(root, manifest, manifest_sha, "methods.json", "plan.json")
+            plan = read_json((root / "plan.json").read_bytes())
+            originals = {case["contract"]["sha256"]: case for case in manifest["cases"]}
+            self.assertEqual(len({row["id"] for row in plan["cases"]}), 3)
+            self.assertTrue(all(set(row) == {"id", "input_sha256", "input"} for row in plan["cases"]))
+            self.assertFalse({row["id"] for row in plan["cases"]} & {case["id"] for case in manifest["cases"]})
+            baselines = []
+            for method in BASELINES:
+                rows = []
+                for row in plan["cases"]:
+                    label = originals[row["input"]["contract"]]["expected"]
+                    verdict = {"task_tests": "ACCEPTED", "independent_reference": label, "model_judge": "ERROR"}[method]
+                    rows.append({"id": row["id"], "input_sha256": row["input_sha256"],
+                                 "verdict": verdict, "elapsed_ns": 10})
+                envelope = {"schema_version": 1, "plan_sha256": plan_sha,
+                            "method": method, **pins, "observations": rows}
+                filename = f"{method}.json"
+                baselines.append((filename, write_document(root / filename, envelope)))
+            options = dict(manifest=manifest, manifest_sha=manifest_sha, plan_path="plan.json", plan_sha=plan_sha,
+                           candidate_path="review.json", candidate_sha=candidate["report_sha256"], output="paired.json")
+            wrong = write_document(root / "wrong.json", {**envelope, "protocol_sha256": "0" * 64})
+            with self.assertRaisesRegex(VerifyAnythingError, "preregistered pin"):
+                compare(root, **options, baselines=baselines[:-1] + [("wrong.json", wrong)])
+            missing = write_document(root / "missing.json", {**envelope, "observations": rows[:-1]})
+            with self.assertRaisesRegex(VerifyAnythingError, "omits cases"):
+                compare(root, **options, baselines=baselines[:-1] + [("missing.json", missing)])
+            compare(root, **options, baselines=baselines)
+            report = read_json((root / "paired.json").read_bytes())
+            self.assertEqual(report["case_count"], 3)
+            self.assertEqual(report["paired"]["independent_reference"]["both_match_expected"], 3)
+            self.assertEqual(report["paired"]["task_tests"]["verify_anything_only_matches_expected"], 2)
+            self.assertTrue(all(row["ERROR"] == 1 for row in report["methods"]["model_judge"]["confusion"].values()))
+            self.assertFalse(report["release_qualified"])
+
     def test_protected_freeze_requires_an_exact_wheel_pin(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)

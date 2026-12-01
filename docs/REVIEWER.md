@@ -78,6 +78,32 @@ For standalone scoring, transfer the whole evidence store, including its revocat
 
 The scorer returns 0 when the preregistered thresholds are met, 1 when any gate fails or cannot be evaluated, and 2 when intake or replay fails. A qualified local exercise has a verified case set and report. Every report leaves `release_qualified` false pending independent adjudication, representative competitor baselines, security and reproducibility checks, and release approval.
 
+## Compare independent baselines
+
+Before comparisons run, prepare `methods.json` with exactly three keys: `task_tests`, `independent_reference`, and `model_judge`. Each value contains `implementation_sha256` and `protocol_sha256`. Pin the source, executable or model identity and the instructions that control its inputs, execution settings, and decisions. Log the plan's returned hash before giving the authorized operators their inputs.
+
+```sh
+python -m benchmarks.protected_comparison --root "$review_root" \
+  --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+  plan --methods methods.json --out comparison-plan.json
+```
+
+The plan contains shuffled opaque case IDs and contract, before, and after digests. It omits labels, group names, original IDs, and file paths. Share the plan and the approved inputs staged under the opaque IDs. Leave the full manifest and reference labels with the reviewer. Review the input contents for label leakage before any transfer. Each operator verifies the input digests against the plan and records a result for every case, including failed executions.
+
+Each baseline report is a JSON object with `schema_version: 1`, `plan_sha256`, `method`, the two method hashes, and `observations`. Each observation has `id`, `input_sha256` from the corresponding plan entry, `verdict` (`ACCEPTED`, `REJECTED`, `INCONCLUSIVE`, or `ERROR`), and integer `elapsed_ns`. Freeze the report files and record their hashes before scoring.
+
+```sh
+python -m benchmarks.protected_comparison --root "$review_root" \
+  --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+  compare --plan comparison-plan.json --plan-sha256 "$plan_sha" \
+  --candidate report.json --candidate-sha256 "$reviewer_report_sha" \
+  --baseline task-tests.json "$task_tests_sha" \
+  --baseline reference.json "$reference_sha" \
+  --baseline model.json "$model_sha" --out comparison-report.json
+```
+
+The resulting private report pairs each method against Verify Anything, retains errors in the denominators, and reports agreement, disagreement, and per-metric deltas. The reviewer still verifies method provenance, information parity, operator independence, and costs before making a promotion decision.
+
 ## Reading the report
 
 The private report includes a three-label confusion matrix with inconclusive and error columns, aggregate and family/risk slices, and content-addressed evidence references. False acceptance includes every known-invalid case in the denominator, including abstentions. The scorer also reports false rejection, conclusive coverage, valid acceptance recall, and abstention on deliberately unverifiable outcomes. It vetoes any acceptance of a critical invalid or mandatory-evidence-unavailable outcome, regardless of the aggregate false acceptance rate.

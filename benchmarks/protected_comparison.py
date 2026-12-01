@@ -1,0 +1,175 @@
+"""Join independently pinned baseline outcomes to reviewer-only verdict labels."""
+
+import argparse
+from pathlib import Path
+import re
+from secrets import SystemRandom, token_hex
+import sys
+
+from verify_anything.common import digest, fields, read_json, sha256
+
+from .reviewer import METHOD
+from .reviewer_manifest import load_frozen, private_path, private_root, read_bytes, require, write_document
+from .run import canonical, paired_comparison, summary
+
+
+BASELINES = ("task_tests", "independent_reference", "model_judge")
+VERDICTS = ("ACCEPTED", "REJECTED", "INCONCLUSIVE", "ERROR")
+METHOD_PINS = ("implementation_sha256", "protocol_sha256")
+
+
+def _read(root, path, identity):
+    require(digest(identity), "a pinned SHA-256 is required")
+    payload = read_bytes(private_path(root, path))
+    require(sha256(payload) == identity, "comparison document SHA-256 differs from its pin")
+    return read_json(payload)
+
+
+def _methods(document):
+    fields(document, BASELINES)
+    for pins in document.values():
+        fields(pins, METHOD_PINS)
+        require(all(digest(pins[name]) for name in METHOD_PINS), "invalid baseline method SHA-256")
+    return document
+
+
+def _input_pins(case):
+    return {name: case[name]["sha256"] for name in ("contract", "before", "after")}
+
+
+def _case_pins(manifest):
+    return {sha256(canonical(_input_pins(case))): case for case in manifest["cases"]}
+
+
+def prepare_plan(root, manifest, manifest_sha, methods, output):
+    cases = []
+    for input_sha, case in _case_pins(manifest).items():
+        cases.append({"id": token_hex(16), "input_sha256": input_sha, "input": _input_pins(case)})
+    SystemRandom().shuffle(cases)
+    return write_document(private_path(root, output), {
+        "schema_version": 1, "manifest_sha256": manifest_sha,
+        "methods": _methods(read_json(read_bytes(private_path(root, methods)))), "cases": cases,
+    })
+
+
+def _plan_cases(plan, manifest, manifest_sha):
+    fields(plan, ("schema_version", "manifest_sha256", "methods", "cases"))
+    require(type(plan["schema_version"]) is int and plan["schema_version"] == 1
+            and plan["manifest_sha256"] == manifest_sha, "comparison plan refers to a different manifest")
+    _methods(plan["methods"])
+    originals = _case_pins(manifest)
+    identifiers = {}
+    require(type(plan["cases"]) is list, "comparison plan cases must be a list")
+    for row in plan["cases"]:
+        fields(row, ("id", "input_sha256", "input"))
+        identifier, input_sha = row["id"], row["input_sha256"]
+        require(type(identifier) is str and re.fullmatch(r"[0-9a-f]{32}", identifier)
+                and identifier not in identifiers, "invalid or repeated comparison ID")
+        require(digest(input_sha) and input_sha in originals, "unknown or repeated comparison input")
+        original = originals.pop(input_sha)
+        require(row["input"] == _input_pins(original), "comparison input differs from the frozen case")
+        identifiers[identifier] = (original, input_sha)
+    require(not originals, "comparison plan omits frozen cases")
+    return identifiers
+
+
+def _observation(row):
+    verdict, elapsed = row["verdict"], row["elapsed_ns"]
+    require(verdict in VERDICTS and type(elapsed) is int and elapsed >= 0, "invalid observed verdict or duration")
+    return {"verdict": verdict, "elapsed_ns": elapsed}
+
+
+def _baseline(document, plan, plan_sha, cases):
+    fields(document, ("schema_version", "plan_sha256", "method", *METHOD_PINS, "observations"))
+    require(type(document["schema_version"]) is int and document["schema_version"] == 1
+            and document["plan_sha256"] == plan_sha, "baseline refers to a different comparison plan")
+    method = document["method"]
+    require(method in BASELINES, "unknown baseline method")
+    require(all(document[name] == plan["methods"][method][name] for name in METHOD_PINS),
+            "baseline implementation or protocol differs from its preregistered pin")
+    require(type(document["observations"]) is list, "baseline observations must be a list")
+    rows = {}
+    for row in document["observations"]:
+        fields(row, ("id", "input_sha256", "verdict", "elapsed_ns"))
+        identifier = row["id"]
+        require(type(identifier) is str and identifier in cases and identifier not in rows,
+                "unknown or repeated baseline case")
+        require(row["input_sha256"] == cases[identifier][1], "baseline input identity differs")
+        rows[identifier] = _observation(row)
+    require(rows.keys() == cases.keys(), "baseline omits cases from the comparison plan")
+    return method, rows
+
+
+def compare(root, *, manifest, manifest_sha, plan_path, plan_sha, candidate_path, candidate_sha, baselines, output):
+    plan = _read(root, plan_path, plan_sha)
+    cases = _plan_cases(plan, manifest, manifest_sha)
+    candidate = _read(root, candidate_path, candidate_sha)
+    require(type(candidate) is dict and type(candidate.get("observations")) is list, "invalid reviewer report")
+    require(candidate.get("manifest_sha256") == manifest_sha and
+            candidate.get("wheel_sha256") == manifest.get("wheel", {}).get("sha256"),
+            "reviewer report uses a different manifest or wheel")
+    candidate_rows = {row["id"]: row for row in candidate["observations"]}
+    require(len(candidate_rows) == len(candidate["observations"]) and
+            candidate_rows.keys() == {case["id"] for case, _ in cases.values()},
+            "reviewer report cases differ from the comparison plan")
+    methods = {}
+    for path, identity in baselines:
+        method, rows = _baseline(_read(root, path, identity), plan, plan_sha, cases)
+        require(method not in methods, "repeated baseline method")
+        methods[method] = (identity, rows)
+    require(methods.keys() == set(BASELINES), "a baseline report is required for each preregistered method")
+
+    rows = []
+    for identifier, (case, _) in cases.items():
+        candidate_row = candidate_rows[case["id"]]
+        require(candidate_row["expected"] == case["expected"], "reviewer report label differs from frozen case")
+        rows.append({
+            "id": identifier, "expected": case["expected"], "template": case["group"], "risk": case["risk"],
+            "methods": {"verify_anything": _observation(candidate_row["methods"][METHOD]),
+                        **{name: values[identifier] for name, (_, values) in methods.items()}},
+        })
+    report = {
+        "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
+        "plan_sha256": plan_sha, "reviewer_report_sha256": candidate_sha,
+        "wheel_sha256": candidate.get("wheel_sha256"),
+        "baseline_sha256": {name: identity for name, (identity, _) in methods.items()},
+        "case_count": len(rows),
+        "methods": {name: summary(rows, name, bootstrap=1000) for name in ("verify_anything", *BASELINES)},
+        "paired": {name: paired_comparison(rows, name) for name in BASELINES},
+        "observations": rows, "release_qualified": False,
+    }
+    return write_document(private_path(root, output), report)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", required=True, type=Path)
+    parser.add_argument("--manifest", required=True)
+    parser.add_argument("--manifest-sha256", required=True)
+    commands = parser.add_subparsers(dest="command", required=True)
+    prepare = commands.add_parser("plan")
+    prepare.add_argument("--methods", required=True)
+    prepare.add_argument("--out", required=True)
+    scoring = commands.add_parser("compare")
+    for name in ("plan", "plan-sha256", "candidate", "candidate-sha256", "out"):
+        scoring.add_argument(f"--{name}", required=True)
+    scoring.add_argument("--baseline", action="append", nargs=2, required=True, metavar=("PATH", "SHA256"))
+    args = parser.parse_args()
+    try:
+        root = private_root(args.root)
+        manifest = load_frozen(root, args.manifest, args.manifest_sha256)
+        if args.command == "plan":
+            address = prepare_plan(root, manifest, args.manifest_sha256, args.methods, args.out)
+        else:
+            address = compare(root, manifest=manifest, manifest_sha=args.manifest_sha256,
+                              plan_path=args.plan, plan_sha=args.plan_sha256, candidate_path=args.candidate,
+                              candidate_sha=args.candidate_sha256, baselines=args.baseline, output=args.out)
+        print(address)
+        return 0
+    except (KeyError, TypeError, ValueError, OSError) as error:
+        print(f"protected comparison: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
