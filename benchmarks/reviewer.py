@@ -297,6 +297,14 @@ def _gate(value, comparison: str, threshold, *, observations=None, detail=None) 
     }
 
 
+def invalid_independence(manifest):
+    invalid = [case for case in manifest["cases"] if case["expected"] == "REJECTED"]
+    groups = {case["group"].casefold() for case in invalid}
+    conflicts = case_group_conflicts(invalid)
+    eligible = manifest["independence"] == "independent-cases" and len(groups) == len(invalid) and not conflicts
+    return eligible, conflicts
+
+
 def _thresholds_report(manifest: dict, matrix: dict, rows: list[dict]) -> dict:
     definitions = candidate_gate_specs(manifest)
     rates = matrix["rates"]
@@ -325,9 +333,7 @@ def _thresholds_report(manifest: dict, matrix: dict, rows: list[dict]) -> dict:
         *definitions["zero_unverifiable_acceptance"], observations=unknown,
     )
     if UPPER_GATE in definitions:
-        independent_groups = len(invalid) == len({row["template"].casefold() for row in invalid})
-        shared_inputs = case_group_conflicts(case for case in manifest["cases"] if case["expected"] == "REJECTED")
-        eligible = manifest["independence"] == "independent-cases" and independent_groups and not shared_inputs
+        eligible, shared_inputs = invalid_independence(manifest)
         diagnostic = rates["false_acceptance"]["exact_binomial_if_cases_were_independent"]
         value = diagnostic["upper_one_sided_95"] if eligible and diagnostic else None
         gates[UPPER_GATE] = _gate(

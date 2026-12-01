@@ -115,13 +115,18 @@ def bind_cost_plan(root, report, manifest, manifest_sha, path, pin):
                 "routine cost observations differ from the planned cases")
 
 
-def build_cost_report(root, *, manifest, manifest_sha, index_path, index_sha, evidence_path,
-                      plan_path, plan_sha, basis_path, ledger_path, ledger_sha):
+def load_cost_inputs(root, manifest, manifest_sha, plan_path, plan_sha, basis_path):
     plan = _pinned(root, plan_path, plan_sha)
     panel = _panel(plan, manifest, manifest_sha)
     basis = read_bytes(private_path(root, basis_path))
     require(basis.strip() and sha256(basis) == plan["accounting_basis_sha256"],
             "cost accounting basis differs from the frozen plan")
+    return plan, panel
+
+
+def build_cost_report(root, *, manifest, manifest_sha, index_path, index_sha, evidence_path,
+                      plan_path, plan_sha, basis_path, ledger_path, ledger_sha):
+    plan, panel = load_cost_inputs(root, manifest, manifest_sha, plan_path, plan_sha, basis_path)
     index, _ = _load_index(root, index_path, index_sha, manifest_sha, manifest)
     ledger = _pinned(root, ledger_path, ledger_sha)
     measurements = _measurements(ledger, plan_sha, index, set(plan["case_ids"]))

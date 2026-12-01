@@ -82,6 +82,25 @@ python -c 'from benchmarks.reviewer_manifest import reviewer_kit_sha256; print(r
 
 ## Run and score
 
+### Check the study before running it
+
+Run a read-only preflight after freezing the manifest and preparing the six study inputs described below. Supply the hashes from the reviewer's separate log. The command checks the installed wheel, reviewer sources, frozen case inputs, lineage, panel coverage, blinded comparison plan, and accounting basis. It also reports insufficient frozen label counts and whether the specified false-acceptance bound would be unattainable even with zero false acceptances under the declared independent-case design.
+
+```sh
+python -m benchmarks.reviewer_preflight --root "$review_root" \
+  --manifest manifest.json --manifest-sha256 "$manifest_sha" \
+  --lineage lineage.json "$lineage_sha" \
+  --mutation mutations.json "$mutation_sha" \
+  --equivalence equivalents.json "$equivalence_sha" \
+  --comparison comparison-plan.json "$plan_sha" \
+  --repeatability panel.json "$panel_sha" \
+  --cost cost-plan.json "$cost_plan_sha" --accounting-basis accounting.md
+```
+
+Exit 0 means the supplied design passed the technical checks. Exit 1 prints aggregate counts and outstanding design requirements, including missing plans. Exit 2 means the kit could not validate an input. The command creates no receipts and runs no baselines. The reviewer still establishes sampling, provenance, independence, label quality, and the authority to proceed.
+
+### Execute the frozen study
+
 Operate from the repository root with the approved wheel installed. The source-checkout option `PYTHONPATH=src` is available for unpinned synthetic validation. All command paths other than the private root are relative to that root. The manifest and evidence remain separate from candidate trees. Output files use exclusive creation.
 
 ```sh

@@ -105,6 +105,20 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_preflight_surfaces_unattainable_upper_bound_before_execution(self):
+        from benchmarks.reviewer_preflight import build_preflight
+
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root, design=thresholds() | {"maximum_false_acceptance_upper95": 0.02})
+            frozen = freeze(root, "draft.json", "manifest.json")
+            report = build_preflight(root, manifest_path="manifest.json", manifest_sha=frozen, refs={})
+            self.assertFalse(report["preflight_passed"])
+            self.assertAlmostEqual(report["best_case_false_acceptance_upper95_if_independent"], 0.95)
+            self.assertIn("false_acceptance_bound_requires_independent_invalid_cases", report["blockers"])
+            self.assertIn("false_acceptance_bound_unreachable_with_frozen_sample", report["blockers"])
+            self.assertEqual(sorted(item.name for item in root.iterdir()), ["draft.json", "inputs", "manifest.json"])
+
     def test_frozen_kit_drift_blocks_execution_and_legacy_remains_replayable(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)

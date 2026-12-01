@@ -253,6 +253,13 @@ jobs:
           reports="$RUNNER_TEMP/benchmark-reports"
           review="$reports/reviewer-handoff"
           test -s "$review/primary-score.json"
+          jq -e '.case_count == 39 and .preflight_passed and (.validated_plan_sha256 | length == 6)
+            and .classification == "synthetic-validation" and .release_qualified == false' \
+            "$review/preflight-report.json" >/dev/null
+          jq -e '.missing_comparison == ["missing_comparison"] and
+            .underpowered_equivalence == ["too_few_valid_alternatives_planned","too_few_equivalence_families_planned"] and
+            .evidence_created_before_preflight == false' "$review/preflight-controls.json" >/dev/null
+          cp "$review/preflight-report.json" "$review/preflight-controls.json" "$reports/"
           tar -czf "$reports/reviewer-reproduction.tar.gz" -C "$review" .
           mv "$review" "$RUNNER_TEMP/reviewer-reproduction"
           (

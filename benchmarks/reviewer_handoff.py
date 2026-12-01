@@ -8,11 +8,14 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from verify_anything import EvidenceStore, VerifyAnythingError
-from verify_anything.common import read_json
+from verify_anything.common import read_json, sha256
 
+from .protected_comparison import BASELINES, prepare_plan
 from .reviewer import run_cases, score
 from .reviewer_handoff_cases import handoff_panels
-from .reviewer_manifest import freeze, private_root, require, verify_installed_wheel, write_document
+from .reviewer_manifest import freeze, load_frozen, private_root, require, verify_installed_wheel, write_bytes, write_document
+from .reviewer_preflight import build_preflight
+from .reviewer_repeatability import PANEL_SIZE
 from .run import canonical, write_tree
 
 
@@ -43,6 +46,56 @@ def _late_withdrawal_control(root, manifest_sha, index_sha, panels):
             else:
                 require(False, "late withdrawal was missed")
     write_document(root / "late-withdrawal-control.json", outcome)
+
+
+def _preflight(root, cases, manifest_sha, mutation_sha, equivalence_sha):
+    def pinned(path, document):
+        return path, write_document(root / path, document)
+
+    header = {"schema_version": 1, "manifest_sha256": manifest_sha}
+    protected = [{"id": case["id"], "split": "protected"} |
+                 dict.fromkeys(("repository", "template", "rule"), case["group"]) for case in cases]
+    other = [{"id": f"origin-{split}", "split": split} |
+             dict.fromkeys(("repository", "template", "rule"), f"origin-{split}") for split in ("development", "regression")]
+    method_pins = {name: {"implementation_sha256": sha256(name.encode()), "protocol_sha256": sha256(b"synthetic")}
+                   for name in BASELINES}
+    write_document(root / "preflight-methods.json", method_pins)
+    manifest = load_frozen(root, "manifest.json", manifest_sha)
+    comparison = prepare_plan(root, manifest, manifest_sha, "preflight-methods.json", "preflight-comparison.json")
+    basis = b"Synthetic accounting basis for preflight validation."
+    write_bytes(root / "preflight-accounting.md", basis)
+    refs = {
+        "lineage": pinned("preflight-lineage.json", header | {"cases": [*other, *protected]}),
+        "mutation": ("mutation.json", mutation_sha),
+        "equivalence": ("equivalence.json", equivalence_sha),
+        "comparison": ("preflight-comparison.json", comparison),
+        "repeatability": pinned("preflight-repeatability.json", header | {"case_ids": [case["id"] for case in cases[:PANEL_SIZE]]}),
+        "cost": pinned("preflight-cost.json", header | {"case_ids": [cases[0]["id"]], "currency": "USD",
+                                                       "accounting_basis_sha256": sha256(basis)}),
+    }
+    report = build_preflight(root, manifest_path="manifest.json", manifest_sha=manifest_sha,
+                             refs=refs, accounting_basis="preflight-accounting.md")
+    require(report["preflight_passed"], f"synthetic reviewer preflight blocked: {report['blockers']}")
+    incomplete = build_preflight(root, manifest_path="manifest.json", manifest_sha=manifest_sha,
+                                 refs={role: pin for role, pin in refs.items() if role != "comparison"},
+                                 accounting_basis="preflight-accounting.md")
+    require(not incomplete["preflight_passed"] and incomplete["blockers"] == ["missing_comparison"],
+            "preflight did not identify the missing comparison plan")
+    equivalence = read_json((root / "equivalence.json").read_bytes())
+    smaller = pinned("preflight-small-equivalence.json", equivalence | {"pairs": equivalence["pairs"][:1]})
+    underpowered = build_preflight(root, manifest_path="manifest.json", manifest_sha=manifest_sha,
+                                   refs=refs | {"equivalence": smaller}, accounting_basis="preflight-accounting.md")
+    require(not underpowered["preflight_passed"] and underpowered["blockers"] == [
+        "too_few_valid_alternatives_planned", "too_few_equivalence_families_planned",
+    ], "preflight did not identify insufficient valid-alternative coverage")
+    require(not (root / "primary-evidence").exists(), "preflight was checked after evidence creation")
+    write_document(root / "preflight-report.json", report)
+    write_document(root / "preflight-controls.json", {
+        "manifest_sha256": manifest_sha,
+        "missing_comparison": incomplete["blockers"],
+        "underpowered_equivalence": underpowered["blockers"],
+        "evidence_created_before_preflight": False,
+    })
 
 
 def qualify(wheel: Path, wheel_sha: str, output: Path) -> dict:
@@ -85,6 +138,7 @@ def qualify(wheel: Path, wheel_sha: str, output: Path) -> dict:
     header = {"schema_version": 1, "manifest_sha256": manifest_sha, "adjudicator": "synthetic-handoff"}
     mutation_sha = write_document(root / "mutation.json", header | {"pairs": mutants})
     equivalence_sha = write_document(root / "equivalence.json", header | {"pairs": alternatives})
+    _preflight(root, cases, manifest_sha, mutation_sha, equivalence_sha)
     panels = dict(mutation_plan="mutation.json", mutation_plan_sha=mutation_sha,
                   equivalence_plan="equivalence.json", equivalence_plan_sha=equivalence_sha)
     index_sha = run_cases(root, "manifest.json", manifest_sha, "primary-evidence", "primary.json", **panels)
