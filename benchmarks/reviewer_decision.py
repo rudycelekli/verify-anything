@@ -57,7 +57,13 @@ def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path
     for entry in plan_refs.values():
         fields(entry, ("path", "sha256"))
     plans = [(role, entry["path"], entry["sha256"]) for role, entry in plan_refs.items()]
-    rebuilt = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports, plans=plans)
+    ledger_refs = packet.get("label_ledgers", [])
+    require(type(ledger_refs) is list, "invalid reference ledger references")
+    for entry in ledger_refs:
+        fields(entry, ("path", "sha256"))
+    ledgers = [(entry["path"], entry["sha256"]) for entry in ledger_refs]
+    rebuilt = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports, plans=plans,
+                           ledgers=ledgers)
     require(canonical_json(rebuilt) == canonical_json(packet), "review packet differs from its pinned reports")
 
     earliest = parse_utc(manifest["frozen_at"])

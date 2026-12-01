@@ -527,9 +527,15 @@ class ReviewerKitTests(unittest.TestCase):
                 )
                 self.assertEqual(status, "NOT_EVALUABLE")
                 reports += [("labels", "labels.json", label_pin), ("reproduction", "reproduction.json", repro_pin)]
-                _, complete = assemble(root, **options, reports=reports, output="complete.json")
+                _, complete = assemble(root, **options, reports=reports, output="missing-ledgers.json")
+                self.assertTrue(complete)
+                self.assertEqual(read_json((root / "missing-ledgers.json").read_bytes())["unresolved_reports"]["labels"],
+                                 "NOT_EVALUABLE")
+                label_inputs = {"plans": [("labels", "plan.json", plan_sha)], "ledgers": ledgers}
+                _, complete = assemble(root, **options, **label_inputs, reports=reports, output="complete.json")
                 self.assertTrue(complete)
                 packet = read_json((root / "complete.json").read_bytes())
+                self.assertEqual(packet["reports"]["labels"]["status"], "PASS")
                 self.assertEqual(packet["unresolved_reports"],
                                  {"candidate": "NOT_EVALUABLE", "comparison": "NOT_EVALUABLE",
                                   "reproduction": "NOT_EVALUABLE", "repeatability": "NOT_EVALUABLE",
@@ -570,6 +576,17 @@ class ReviewerKitTests(unittest.TestCase):
                 edited_pin = write_document(root / "edited-labels.json", audit_report | {"label_review_passed": False})
                 with self.assertRaisesRegex(VerifyAnythingError, "dispositions disagree"):
                     assemble(root, **options, reports=[("labels", "edited-labels.json", edited_pin)], output="bad.json")
+                altered = audit_report["observations"][0]
+                altered["reviewer_labels"]["one"] = "UNRESOLVED"
+                changed_pin = write_document(root / "changed-vote.json", audit_report)
+                with self.assertRaisesRegex(VerifyAnythingError, "differs from the blinded plan and original reviewer ledgers"):
+                    assemble(root, **options, **label_inputs, reports=[("labels", "changed-vote.json", changed_pin)],
+                             output="bad.json")
+                ledger = root / ledgers[0][0]
+                ledger.write_bytes(ledger.read_bytes() + b"\n")
+                with self.assertRaisesRegex(VerifyAnythingError, "SHA-256 differs from its pin"):
+                    record_review(root, **arguments, review_path="decision.json", review_sha=review_pin,
+                                  output="bad-review.json")
 
     def test_two_environment_reproduction_replays_fresh_receipts_and_pins_primary_run(self):
         with TemporaryDirectory() as temporary:

@@ -37,7 +37,7 @@ def _disposition(votes, expected):
     return "match" if votes[0] == expected else "frozen_label_conflict"
 
 
-def audit(root, *, manifest, manifest_sha, plan_path, plan_sha, ledgers, out):
+def build_audit(root, *, manifest, manifest_sha, plan_path, plan_sha, ledgers):
     plan = _read(root, plan_path, plan_sha)
     cases = _plan_cases(plan, manifest, manifest_sha)
     reviewer_ids, votes, pins = set(), {}, {}
@@ -58,7 +58,7 @@ def audit(root, *, manifest, manifest_sha, plan_path, plan_sha, ledgers, out):
         })
     dispositions = Counter(row["disposition"] for row in observations)
     passed = dispositions["match"] == len(cases)
-    result = {
+    return {
         "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
         "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "plan_sha256": plan_sha,
         "reviewer_ledger_sha256": pins, "case_count": len(cases), "dispositions": dict(dispositions),
@@ -66,7 +66,11 @@ def audit(root, *, manifest, manifest_sha, plan_path, plan_sha, ledgers, out):
                                           if row["risk"] == "critical" and row["disposition"] != "match"],
         "label_review_passed": passed, "reviewer_independence_verified": False, "observations": observations,
     }
-    return write_document(private_path(root, out), result), passed
+
+
+def audit(root, *, out, **inputs):
+    result = build_audit(root, **inputs)
+    return write_document(private_path(root, out), result), result["label_review_passed"]
 
 
 def main():
