@@ -52,6 +52,34 @@
   },
   "readme_sha256": "dd9479c7ab44776ae263f093d75a3f5b7ec00bb20c1c71514bbf976aff1ccb93",
   "release": "v0.1.0a8",
+  "release_notes_refresh": {
+    "assets": [
+      {
+        "digest": "sha256:5a55c6877436c4def9774c7485a0e9ab19742f9abfeccab36abdb58281f11b9e",
+        "id": 815683610,
+        "name": "SHA256SUMS",
+        "size": 204
+      },
+      {
+        "digest": "sha256:fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+        "id": 815683608,
+        "name": "verify_anything-0.1.0a8-py3-none-any.whl",
+        "size": 48179
+      },
+      {
+        "digest": "sha256:6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb",
+        "id": 815683603,
+        "name": "verify_anything-0.1.0a8.tar.gz",
+        "size": 212484
+      }
+    ],
+    "guide_revision": "d3b8f63e076c9a07654ba940265c3e65d5830b3d",
+    "notes_sha256": "ff1c1aa9934f1814bfac5e181d369fce8e88efdf7a24ad9c7a705de6a9269745",
+    "prior_notes_sha256": "ddad53d89b77a1ac181e4f129e6ab67a63cd733db2f20c91c9d1a0cf2ef89baf",
+    "public_guide_and_volunteer_links_verified": true,
+    "release_url": "https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8",
+    "tag_sha": "b0e1ba26c8e2064ce141186ad9004df875312048"
+  },
   "revision": "d3b8f63e076c9a07654ba940265c3e65d5830b3d",
   "schema_version": 1,
   "scope": "Synthetic exhaustion of all online recovery paths followed by verified offline replay.",

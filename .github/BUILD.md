@@ -68,6 +68,8 @@ Keep the inventory, scan time, advisory reports, and tool version together. Conf
 
 Create a public GitHub prerelease for the exact `main` commit that passed the release CI run. Attach the tested wheel, source distribution, and `SHA256SUMS` from that run. Keep the source commit, release tag, and CI run ID together in the release record.
 
+When install instructions improve after publication, link the release notes to the README revision exercised against the published wheel. Verify the rendered links on the public release page and check the original tag and asset digests. [Alpha 8 release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8) · [Installation evidence](../docs/release-evidence/0.1.0a8-offline-after-exhaustion-d3b8f63.json)
+
 Use `mode=verify-candidate` to check the CI distributions before creating the GitHub release, or `mode=verify-release` to also verify the published GitHub assets. Both modes retain their evidence and skip the PyPI upload. Supply a `qualification_run` to bind a successful compatibility audit to the exact CI run, source revision, wheel, and audited source archive. The audit must contain all 16 clean install and replay results. Its optional-interface results remain visible, including unavailable configurations.
 
 ```sh
