@@ -1,0 +1,64 @@
+{
+  "auditor_revision": "644ce5e68d51a9ebad07c080191c8eca65ce7015",
+  "draft_alpha_9": {
+    "real_metadata_controls_rejected_before_output": [
+      "wrong-digest",
+      "missing-wheel",
+      "wrong-target"
+    ],
+    "report": {
+      "assets": {
+        "SHA256SUMS": {
+          "sha256": "cddc8516a2ec47fe7e4810447946d08eccb218dd97ec34edf52dacb18716371f",
+          "size_bytes": 204
+        },
+        "verify_anything-0.1.0a9-py3-none-any.whl": {
+          "sha256": "dc1d0907f1d67ac78358ac676737e16568448ac7e266d14defb1b13cd397d961",
+          "size_bytes": 56207
+        },
+        "verify_anything-0.1.0a9.tar.gz": {
+          "sha256": "463b467722adee0928d099394ec8e8fd9ba19a296b615a54ba361fa11d43d9aa",
+          "size_bytes": 750482
+        }
+      },
+      "draft": true,
+      "schema_version": 1,
+      "source_commit": "6af980d093f10ba8388b011d1854e322f90d7f07",
+      "tag": "v0.1.0a9"
+    },
+    "report_sha256": "d8ec6e17d00be2189745f4beb3e51137af268969d831b4d22bbed432fc216a06",
+    "source_ci_run": 46745155347
+  },
+  "published_alpha_8": {
+    "artifact_id": 15542067753,
+    "jobs": {
+      "Verify the public PyPI install": "skipped",
+      "prepare": "success",
+      "publish": "skipped"
+    },
+    "report": {
+      "assets": {
+        "SHA256SUMS": {
+          "sha256": "5a55c6877436c4def9774c7485a0e9ab19742f9abfeccab36abdb58281f11b9e",
+          "size_bytes": 204
+        },
+        "verify_anything-0.1.0a8-py3-none-any.whl": {
+          "sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+          "size_bytes": 48179
+        },
+        "verify_anything-0.1.0a8.tar.gz": {
+          "sha256": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb",
+          "size_bytes": 212484
+        }
+      },
+      "draft": false,
+      "schema_version": 1,
+      "source_commit": "b0e1ba26c8e2064ce141186ad9004df875312048",
+      "tag": "v0.1.0a8"
+    },
+    "report_sha256": "06c58bc660f9b44f96b1b43e58fdbbccc3ebb74ffe9514c84cc22e1befa46103",
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46748319850",
+    "source_ci_run": 46571966345
+  },
+  "schema_version": 1
+}
