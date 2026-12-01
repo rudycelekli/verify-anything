@@ -71,6 +71,8 @@ The handoff also includes one portable Ed25519 bundle. The receiver checks the e
 
 The upgrade check repeats the handoff in both directions using evidence produced by the published `0.1.0a8` wheel and replayed by the exact candidate wheel. Each report records both wheel digests and checks both engine versions against the original and replayed results. The store retains the same revocation and corruption controls. The signed example also tests the receiver's policy and a wrong key. The benchmark covers the packaged demo's evidence and signature formats. [Hosted workflow](../.github/workflows/ci.yml)
 
+The rollback check installs the pinned public wheel over the candidate in the same receiver environment. It replays the candidate's original evidence from the other operating system and repeats the signed, revocation, and corruption checks. The `rollback-handoff-report.json` receipt records the candidate producer and public-alpha receiver digests. [Hosted workflow](../.github/workflows/ci.yml)
+
 ## Reproduce the run
 
 From the repository root with Python 3.11 or newer and the package installed:

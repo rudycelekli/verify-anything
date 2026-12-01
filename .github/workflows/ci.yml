@@ -229,6 +229,7 @@ jobs:
           "$baseline/bin/python" -m benchmarks.demo_handoff produce "$handoff"
           "$baseline/bin/python" -m benchmarks.demo_handoff sign "$handoff"
           printf '%s  %s\n' "$BASELINE_WHEEL_SHA" "$wheel" > "$handoff/wheel-pin.txt"
+          cp "$baseline_dist/$wheel" "$handoff/"
       - name: Retain benchmark reports and manifests
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -314,6 +315,16 @@ jobs:
             | jq --arg source_sha "$BASELINE_WHEEL_SHA" --arg receiver_sha "$wheel_sha" \
                 '. + {source_wheel_sha256: $source_sha, receiver_wheel_sha256: $receiver_sha}' \
             | tee "$RUNNER_TEMP/upgrade-handoff-report.json"
+          baseline_wheel="verify_anything-$BASELINE_RELEASE-py3-none-any.whl"
+          (cd "$baseline" && shasum -a 256 -c wheel-pin.txt)
+          "$consumer/bin/python" -m pip --isolated --disable-pip-version-check install \
+            --no-index --no-deps --no-cache-dir "$baseline/$baseline_wheel"
+          "$consumer/bin/python" -m benchmarks.demo_handoff replay "$sender/demo-handoff" \
+            --source-system "$SOURCE_SYSTEM" --source-version "$version" --receiver-version "$BASELINE_RELEASE" \
+            --require-revocation --require-signature \
+            | jq --arg source_sha "$wheel_sha" --arg receiver_sha "$BASELINE_WHEEL_SHA" \
+                '. + {source_wheel_sha256: $source_sha, receiver_wheel_sha256: $receiver_sha}' \
+            | tee "$RUNNER_TEMP/rollback-handoff-report.json"
       - name: Retain the handoff result
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -321,6 +332,7 @@ jobs:
           path: |
             ${{ runner.temp }}/demo-handoff-report.json
             ${{ runner.temp }}/upgrade-handoff-report.json
+            ${{ runner.temp }}/rollback-handoff-report.json
             ${{ runner.temp }}/replay-requirements.txt
           if-no-files-found: error
           retention-days: 30
