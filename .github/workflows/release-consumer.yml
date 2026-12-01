@@ -302,11 +302,11 @@ jobs:
               length == 2 and all(.[]; .passed and .existing_environment_preserved and .wheel.sha256 == $sha) and
               (.[0].readme_sha256 == .[1].readme_sha256) and
               all(.[]; .manual_run_id_required == false and .shadowed_module_ignored == true) and
-              all(.[]; .transient_install_retry.initial_failure_detected and .transient_install_retry.pip_attempts == 2 and
+              all(.[]; .custom_pip_settings_ignored == true and .transient_install_retry.initial_failure_detected and .transient_install_retry.pip_attempts == 2 and
                 .transient_install_retry.accepted_replay and .transient_install_retry.run_id != .accepted_run_id) and
               all(.[]; .install_retry.download_failure_detected and .install_retry.original_environment_preserved and
                 .install_retry.accepted_replay and .install_retry.run_id != .accepted_run_id) and
-              all(.[]; .offline_install.changed_wheel_rejected_before_setup and .offline_install.installed_from_local_file and
+              all(.[]; .offline_install.custom_pip_settings_ignored == true and .offline_install.changed_wheel_rejected_before_setup and .offline_install.installed_from_local_file and
                 .offline_install.accepted_replay and .offline_install.shadowed_module_ignored == true and
                 .offline_install.run_id != .accepted_run_id and
                 .offline_install.run_id != .install_retry.run_id) and

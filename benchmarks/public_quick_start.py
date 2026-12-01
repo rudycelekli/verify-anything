@@ -63,24 +63,52 @@ def _check_installed_wheel(directory, environment, wheel, venv, *, source_url=No
         raise ValueError("the commands did not install the approved public wheel")
 
 
-def _check_transient_install_retry(directory, environment, wheel, install, replay):
-    directory.mkdir()
-    trace = directory / "pip-attempts.jsonl"
-    # Apply the certificate failure only to the first real pip install process.
-    (directory / "sitecustomize.py").write_text('''\
+def _pip_failure_environment(directory, environment, failures):
+    driver = directory / "python"
+    # Inject the certificate failure via real pip's command line. The runner
+    # starts as the bootstrap interpreter, then instruments the new venv.
+    driver.write_text(f"#!{sys.executable}\n" + r'''
 import json
 import os
 from pathlib import Path
+from shlex import quote
+import subprocess
 import sys
 
-if sys.orig_argv[1:4] == ["-m", "pip", "install"]:
+args = sys.argv[1:]
+if args[0] != "--venv-interpreter":
+    status = subprocess.call([sys.executable, *args])
+    if status == 0 and args[:3] == ["-I", "-m", "venv"]:
+        python = Path(args[3]) / "bin/python"
+        python.rename(python.with_name("python-real"))
+        launcher = quote(str(Path(sys.argv[0]).resolve()))
+        python.write_text(f'#!/bin/sh\nexec {launcher} --venv-interpreter "$0" "$@"\n')
+        python.chmod(0o700)
+    raise SystemExit(status)
+
+python = Path(args[1]).with_name("python-real")
+args = args[2:]
+if args[:4] == ["-I", "-m", "pip", "--isolated"] and "install" in args:
     trace = Path(os.environ["VERIFY_ANYTHING_RETRY_TRACE"])
-    if not trace.exists():
-        os.environ["PIP_CERT"] = str(trace.with_name("missing-ca.pem"))
+    attempts = len(trace.read_bytes().splitlines()) if trace.exists() else 0
     with trace.open("a", encoding="utf-8") as stream:
-        stream.write(json.dumps(sys.orig_argv[4:]) + "\\n")
+        stream.write(json.dumps(args) + "\n")
+    if attempts < int(os.environ["VERIFY_ANYTHING_PIP_FAILURES"]):
+        args += ["--retries", "0", "--cert", str(trace.with_name("missing-ca.pem"))]
+os.execv(python, [str(python), *args])
 ''', encoding="utf-8")
-    hooked = environment | {"PYTHONPATH": str(directory), "VERIFY_ANYTHING_RETRY_TRACE": str(trace), "PIP_RETRIES": "0"}
+    driver.chmod(0o700)
+    trace = directory / "pip-attempts.jsonl"
+    return trace, environment | {
+        "VERIFY_ANYTHING_PYTHON": str(driver),
+        "VERIFY_ANYTHING_RETRY_TRACE": str(trace),
+        "VERIFY_ANYTHING_PIP_FAILURES": str(failures),
+    }
+
+
+def _check_transient_install_retry(directory, environment, wheel, install, replay):
+    directory.mkdir()
+    trace, hooked = _pip_failure_environment(directory, environment, 1)
     result = subprocess.run(["sh", "-c", install], cwd=directory, env=hooked, capture_output=True,
                             check=True, timeout=120)
     attempts = [json.loads(line) for line in trace.read_bytes().splitlines()]
@@ -98,11 +126,10 @@ if sys.orig_argv[1:4] == ["-m", "pip", "install"]:
 
 def _check_install_retry(directory, environment, wheel, install, replay):
     directory.mkdir()
-    failed = subprocess.run(
-        ["sh", "-c", install], cwd=directory,
-        env=environment | {"PIP_CERT": str(directory / "missing-ca.pem"), "PIP_RETRIES": "0"},
-        capture_output=True, timeout=120,
-    )
+    trace, hooked = _pip_failure_environment(directory, environment, 2)
+    failed = subprocess.run(["sh", "-c", install], cwd=directory, env=hooked, capture_output=True, timeout=120)
+    if len(trace.read_bytes().splitlines()) != 2:
+        raise ValueError("README must stop after two failed pip attempts")
     previous = directory / ".venv/pyvenv.cfg"
     evidence = directory / "demo-evidence"
     if (failed.returncode == 0 or b"missing-ca.pem" not in failed.stderr
@@ -139,6 +166,21 @@ def _with_shadowed_module(directory, environment):
     return environment | {"PYTHONPATH": str(shadow)}
 
 
+def _with_custom_pip_settings(directory, environment):
+    config = directory / "pip.conf"
+    config.write_text(f"[install]\ntarget = {directory / 'configured-target'}\n", encoding="utf-8")
+    for module in ("pip", "venv"):
+        (Path(environment["PYTHONPATH"]) / f"{module}.py").write_text(
+            f'raise RuntimeError("unexpected {module} import from PYTHONPATH")\n', encoding="utf-8"
+        )
+    return environment | {"PIP_CONFIG_FILE": str(config), "PIP_TARGET": str(directory / "environment-target")}
+
+
+def _require_default_pip_target(directory):
+    if any((directory / target).exists() for target in ("environment-target", "configured-target")):
+        raise ValueError("the documented install used a caller-supplied pip target")
+
+
 def _check_offline_install(directory, environment, document, wheel, offline_wheel, replay):
     directory.mkdir()
     blocks = _shell_blocks(document, "### Offline fallback")
@@ -149,7 +191,7 @@ def _check_offline_install(directory, environment, document, wheel, offline_whee
     if sha256(approved).hexdigest() != wheel.digest:
         raise ValueError("offline test requires the exact published wheel")
     path = directory / wheel.name
-    env = _with_shadowed_module(directory, environment | OFFLINE_PROXIES)
+    env = _with_custom_pip_settings(directory, _with_shadowed_module(directory, environment | OFFLINE_PROXIES))
     missing = subprocess.run(["sh", "-c", install], cwd=directory, env=env, capture_output=True, timeout=30)
     if missing.returncode == 0 or b"Wheel not found" not in missing.stderr or (directory / ".venv").exists():
         raise ValueError("the offline instructions must report a missing wheel before creating an environment")
@@ -163,7 +205,8 @@ def _check_offline_install(directory, environment, document, wheel, offline_whee
     output, _ = _run(replay, directory, env)
     check_demo_replay(output, accepted)
     _check_installed_wheel(directory, env, wheel, ".venv", source_url=path.as_uri())
-    return {"missing_wheel_reported_before_setup": True, "changed_wheel_rejected_before_setup": True,
+    _require_default_pip_target(directory)
+    return {"custom_pip_settings_ignored": True, "missing_wheel_reported_before_setup": True, "changed_wheel_rejected_before_setup": True,
             "installed_from_local_file": True, "shadowed_module_ignored": True,
             "accepted_replay": True, "run_id": accepted["run_id"]}
 
@@ -212,7 +255,12 @@ def exercise(document, wheel, *, study_protocol=False, study_wheel=None, study_p
             captured["shadowed_module_ignored"] = True
         else:
             run_environment = environment
+        if check_retry:
+            run_environment = _with_custom_pip_settings(directory, run_environment)
         output, install_ms = _run(install_command, directory, run_environment)
+        if check_retry:
+            _require_default_pip_target(directory)
+            captured["custom_pip_settings_ignored"] = True
         accepted = _accepted_demo(output)
         manual_run_id = "RUN_ID" in replay_command
         if manual_run_id:

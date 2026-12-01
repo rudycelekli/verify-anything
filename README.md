@@ -18,12 +18,12 @@ Run this in a fresh working directory on Linux or macOS with Python 3.11 or newe
 verify_anything_python="${VERIFY_ANYTHING_PYTHON:-python3}"
 verify_anything_env="${VERIFY_ANYTHING_DEMO_ENV:-.venv}"
 verify_anything_url='https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify_anything-0.1.0a8-py3-none-any.whl#sha256=fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24'
-"$verify_anything_python" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else f"Python {sys.version.split()[0]} is too old. Select Python 3.11 or newer with VERIFY_ANYTHING_PYTHON.")' &&
+"$verify_anything_python" -I -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else f"Python {sys.version.split()[0]} is too old. Select Python 3.11 or newer with VERIFY_ANYTHING_PYTHON.")' &&
   mkdir -- "$verify_anything_env" &&
-  "$verify_anything_python" -m venv "$verify_anything_env" &&
-  ("$verify_anything_env/bin/python" -m pip install --no-deps --no-cache-dir "$verify_anything_url" || {
+  "$verify_anything_python" -I -m venv "$verify_anything_env" &&
+  (PIP_CONFIG_FILE=/dev/null "$verify_anything_env/bin/python" -I -m pip --isolated --disable-pip-version-check install --no-index --no-deps --no-cache-dir "$verify_anything_url" || {
     printf '%s\n' 'The wheel install failed. Retrying once with the same SHA-256 pin.' >&2
-    "$verify_anything_env/bin/python" -m pip install --no-deps --no-cache-dir --force-reinstall "$verify_anything_url"
+    PIP_CONFIG_FILE=/dev/null "$verify_anything_env/bin/python" -I -m pip --isolated --disable-pip-version-check install --no-index --no-deps --no-cache-dir --force-reinstall "$verify_anything_url"
   }) &&
   "$verify_anything_env/bin/python" -I -m verify_anything demo --evidence-dir "$verify_anything_env/demo-evidence" > "$verify_anything_env/demo.json" &&
   cat "$verify_anything_env/demo.json"
@@ -39,7 +39,7 @@ verify_anything_run_id=$("$verify_anything_env/bin/python" -I -c 'import json, s
 
 If the pip command fails, the quick start reruns it once with the same wheel hash. If `.venv` already exists or the retry fails, run `export VERIFY_ANYTHING_DEMO_ENV=.venv-retry` and rerun both blocks, or use the offline fallback below. Choose an environment name that does not already exist. Each environment holds its own demo JSON and replay evidence.
 
-The demo and replay commands use Python's isolated mode so they load the verifier from the fresh environment even when `PYTHONPATH` points to another checkout. Tell us what happened on your first run, including successful replays and steps where you got stuck. [First-use feedback](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml)
+The install ignores pip configuration and installs only the pinned wheel into the fresh environment. The demo and replay commands use Python's isolated mode so they load the verifier from the fresh environment even when `PYTHONPATH` points to another checkout. Tell us what happened on your first run, including successful replays and steps where you got stuck. [First-use feedback](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml)
 
 ### Offline fallback
 
@@ -50,13 +50,13 @@ verify_anything_python="${VERIFY_ANYTHING_PYTHON:-python3}"
 verify_anything_env="${VERIFY_ANYTHING_DEMO_ENV:-.venv}"
 verify_anything_wheel=./verify_anything-0.1.0a8-py3-none-any.whl
 verify_anything_sha=fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24
-"$verify_anything_python" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else f"Python {sys.version.split()[0]} is too old. Select Python 3.11 or newer with VERIFY_ANYTHING_PYTHON.")' &&
+"$verify_anything_python" -I -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else f"Python {sys.version.split()[0]} is too old. Select Python 3.11 or newer with VERIFY_ANYTHING_PYTHON.")' &&
   ([ -f "$verify_anything_wheel" ] || { printf '%s\n' "Wheel not found at $verify_anything_wheel. Copy the alpha 8 wheel into this directory." >&2; exit 1; }) &&
   "$verify_anything_python" -I -c 'import hashlib, sys; sys.exit(0 if hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest() == sys.argv[2] else "Wheel SHA-256 mismatch. Download the alpha 8 wheel again.")' "$verify_anything_wheel" "$verify_anything_sha" &&
   mkdir -- "$verify_anything_env" &&
-  "$verify_anything_python" -m venv "$verify_anything_env" &&
+  "$verify_anything_python" -I -m venv "$verify_anything_env" &&
   (printf '%s --hash=sha256:%s\n' "$verify_anything_wheel" "$verify_anything_sha" |
-    "$verify_anything_env/bin/python" -m pip --isolated --disable-pip-version-check install --no-index --no-deps --require-hashes -r /dev/stdin) &&
+    PIP_CONFIG_FILE=/dev/null "$verify_anything_env/bin/python" -I -m pip --isolated --disable-pip-version-check install --no-index --no-deps --require-hashes -r /dev/stdin) &&
   "$verify_anything_env/bin/python" -I -m verify_anything demo --evidence-dir "$verify_anything_env/demo-evidence" > "$verify_anything_env/demo.json" &&
   cat "$verify_anything_env/demo.json"
 ```
