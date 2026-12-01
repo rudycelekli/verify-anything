@@ -152,7 +152,7 @@ def _paired_report(rows, baseline):
     }
 
 
-def compare(root, *, manifest, manifest_sha, plan_path, plan_sha, candidate_path, candidate_sha, baselines, output):
+def build_comparison(root, *, manifest, manifest_sha, plan_path, plan_sha, candidate_path, candidate_sha, baselines):
     plan = _read(root, plan_path, plan_sha)
     cases = _plan_cases(plan, manifest, manifest_sha)
     candidate = _read(root, candidate_path, candidate_sha)
@@ -180,7 +180,7 @@ def compare(root, *, manifest, manifest_sha, plan_path, plan_sha, candidate_path
             "methods": {"verify_anything": _observation(candidate_row["methods"][METHOD]),
                         **{name: values[identifier] for name, (_, values) in methods.items()}},
         })
-    report = {
+    return {
         "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
         "plan_sha256": plan_sha, "reviewer_report_sha256": candidate_sha,
         "wheel_sha256": candidate.get("wheel_sha256"),
@@ -190,7 +190,10 @@ def compare(root, *, manifest, manifest_sha, plan_path, plan_sha, candidate_path
         "paired": {name: _paired_report(rows, name) for name in BASELINES},
         "observations": rows, "release_qualified": False,
     }
-    return write_document(private_path(root, output), report)
+
+
+def compare(root, *, output, **inputs):
+    return write_document(private_path(root, output), build_comparison(root, **inputs))
 
 
 def main():

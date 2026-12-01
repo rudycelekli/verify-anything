@@ -26,6 +26,14 @@ def _read_pinned(root, path, pin, description):
     return document
 
 
+def _source_references(packet, key):
+    references = packet.get(key, [])
+    require(type(references) is list, f"invalid {key} references")
+    for entry in references:
+        fields(entry, ("path", "sha256"))
+    return [(entry["path"], entry["sha256"]) for entry in references]
+
+
 def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path, review_sha):
     packet = _read_pinned(root, packet_path, packet_sha, "review packet")
     review = _read_pinned(root, review_path, review_sha, "review declaration")
@@ -57,13 +65,9 @@ def evaluate_review(root, *, manifest_path, packet_path, packet_sha, review_path
     for entry in plan_refs.values():
         fields(entry, ("path", "sha256"))
     plans = [(role, entry["path"], entry["sha256"]) for role, entry in plan_refs.items()]
-    ledger_refs = packet.get("label_ledgers", [])
-    require(type(ledger_refs) is list, "invalid reference ledger references")
-    for entry in ledger_refs:
-        fields(entry, ("path", "sha256"))
-    ledgers = [(entry["path"], entry["sha256"]) for entry in ledger_refs]
     rebuilt = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports, plans=plans,
-                           ledgers=ledgers)
+                           ledgers=_source_references(packet, "label_ledgers"),
+                           baselines=_source_references(packet, "baseline_results"))
     require(canonical_json(rebuilt) == canonical_json(packet), "review packet differs from its pinned reports")
 
     earliest = parse_utc(manifest["frozen_at"])
@@ -110,7 +114,7 @@ def main():
                                review_sha=args.review_sha256, output=args.out)
         print(pin)
         return 0 if accepted else 1
-    except (ValueError, OSError) as error:
+    except (KeyError, TypeError, ValueError, OSError) as error:
         print(f"reviewer decision: {error}", file=sys.stderr)
         return 2
 

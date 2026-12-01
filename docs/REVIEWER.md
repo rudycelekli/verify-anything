@@ -254,6 +254,9 @@ python -m benchmarks.reviewer_packet --root "$review_root" \
   --report cost cost-report.json "$cost_report_sha" \
   --plan labels comparison-plan.json "$plan_sha" \
   --ledger first-labels.json "$first_sha" --ledger second-labels.json "$second_sha" \
+  --plan comparison comparison-plan.json "$plan_sha" \
+  --baseline task-tests.json "$task_tests_sha" --baseline reference.json "$reference_sha" \
+  --baseline model.json "$model_sha" \
   --plan repeatability panel.json "$panel_sha" \
   --plan cost cost-plan.json "$cost_plan_sha"
 ```
@@ -263,6 +266,8 @@ The command returns 0 when every required report is present, 1 when the packet i
 Supply the separately logged cost-plan and repeatability-panel hashes with `--plan`. Both reports must cover exactly the cases in those plans. The cost report must also match the frozen currency and accounting-basis hash. A reviewer-held packet without a plan reference cannot pass that assessment. Reassemble earlier packets with their original plans before recording a new decision.
 
 For the label assessment, supply the blinded comparison plan as `--plan labels` and each original vote ledger as `--ledger`, using the separately logged hashes. Packet assembly and decision replay both recompute the audit from these sources and require it to match the full report. For reviewer-held evaluation, a label report without those sources is unevaluable. Keep the plan and vote ledgers in the private review directory.
+
+For the comparison assessment, pass the same blinded plan as `--plan comparison` and each sealed baseline result as `--baseline`. Packet assembly and decision replay reconstruct the full comparison from the original baseline results and the pinned candidate report. A reviewer-held comparison without the original inputs is unevaluable. Reassemble earlier packets with the original inputs before recording a new decision.
 
 Packet assembly also recomputes reproduction agreement from the declared case rows. Those rows must cover the frozen roster and use distinct receipt IDs for the two runs. When both the candidate and reproduction reports are present, the primary receipts, verdicts and environments must match the candidate report.
 

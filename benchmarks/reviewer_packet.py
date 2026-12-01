@@ -8,7 +8,7 @@ import sys
 from verify_anything import VerifyAnythingError
 from verify_anything.common import canonical_json, digest, fields, read_json, sha256
 
-from .protected_comparison import BASELINES
+from .protected_comparison import BASELINES, build_comparison
 from .reviewer import METHOD, PANEL_GATES, PANEL_GATE_SPECS, _gate, candidate_gate_specs
 from .reviewer_cost import assess_cost_report, bind_cost_plan
 from .reviewer_labels import build_audit
@@ -184,8 +184,8 @@ def _bind_reproduction_rows(reproduction, candidate, protected):
                 "reproduction primary observation used different candidate evidence")
 
 
-def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=()):
-    ledgers = tuple(ledgers)
+def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=(), baselines=()):
+    ledgers, baselines = tuple(ledgers), tuple(baselines)
     loaded, entries = {}, {}
     for role, path, pin in reports:
         require(role in (*REPORTS, LABEL_REPORT, REPRODUCTION_REPORT) and role not in loaded,
@@ -195,7 +195,8 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=())
         loaded[role] = report
     plan_entries = {}
     for role, path, pin in plans:
-        require(role in (*STUDY_PLANS, LABEL_REPORT) and role not in plan_entries, "unknown or repeated study plan role")
+        require(role in (*STUDY_PLANS, LABEL_REPORT, "comparison") and role not in plan_entries,
+                "unknown or repeated study plan role")
         require(role in loaded, "study plan requires its corresponding report")
         if role in STUDY_PLANS:
             STUDY_PLANS[role](root, loaded[role], manifest, manifest_sha, path, pin)
@@ -208,10 +209,24 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=())
                 "label report differs from the blinded plan and original reviewer ledgers")
     else:
         require(not ledgers, "reference ledgers require the blinded label plan")
+    comparison_plan = plan_entries.get("comparison")
+    if comparison_plan is not None:
+        require("candidate" in entries, "comparison replay requires its candidate report")
+        candidate = entries["candidate"]
+        comparison = build_comparison(root, manifest=manifest, manifest_sha=manifest_sha,
+                                      plan_path=comparison_plan["path"], plan_sha=comparison_plan["sha256"],
+                                      candidate_path=candidate["path"], candidate_sha=candidate["sha256"],
+                                      baselines=baselines)
+        require(canonical_json(comparison) == canonical_json(loaded["comparison"]),
+                "comparison report differs from the blinded plan and original baseline results")
+    else:
+        require(not baselines, "baseline results require the blinded comparison plan")
     if manifest["classification"] == "reviewer-held":
         for role in ({*STUDY_PLANS, LABEL_REPORT} & entries.keys()) - plan_entries.keys():
             if entries[role]["status"] == "PASS":
                 entries[role]["status"] = "NOT_EVALUABLE"
+        if comparison_plan is None and "comparison" in entries:
+            entries["comparison"]["status"] = "NOT_EVALUABLE"
     if "candidate" in loaded:
         if "cost" in loaded:
             _bind_cost_rows(loaded["cost"], loaded["candidate"])
@@ -235,13 +250,14 @@ def build_packet(root, *, manifest, manifest_sha, reports, plans=(), ledgers=())
         "review_packet_complete": not missing, "unresolved_reports": unresolved, "release_qualified": False,
         **({"plans": plan_entries} if plan_entries else {}),
         **({"label_ledgers": [{"path": path, "sha256": pin} for path, pin in ledgers]} if ledgers else {}),
+        **({"baseline_results": [{"path": path, "sha256": pin} for path, pin in baselines]} if baselines else {}),
     }
 
 
-def assemble(root, *, manifest_path, manifest_sha, reports, output, plans=(), ledgers=()):
+def assemble(root, *, manifest_path, manifest_sha, reports, output, plans=(), ledgers=(), baselines=()):
     manifest = load_frozen(root, manifest_path, manifest_sha)
     document = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports, plans=plans,
-                            ledgers=ledgers)
+                            ledgers=ledgers, baselines=baselines)
     address = write_document(private_path(root, output), document)
     return address, document["review_packet_complete"]
 
@@ -254,14 +270,15 @@ def main():
     parser.add_argument("--report", action="append", nargs=3, default=[], metavar=("ROLE", "PATH", "SHA256"))
     parser.add_argument("--plan", action="append", nargs=3, default=[], metavar=("ROLE", "PATH", "SHA256"))
     parser.add_argument("--ledger", action="append", nargs=2, default=[], metavar=("PATH", "SHA256"))
+    parser.add_argument("--baseline", action="append", nargs=2, default=[], metavar=("PATH", "SHA256"))
     args = parser.parse_args()
     try:
         address, complete = assemble(private_root(args.root), manifest_path=args.manifest,
                                      manifest_sha=args.manifest_sha256, reports=args.report, output=args.out,
-                                     plans=args.plan, ledgers=args.ledger)
+                                     plans=args.plan, ledgers=args.ledger, baselines=args.baseline)
         print(address)
         return 0 if complete else 1
-    except (VerifyAnythingError, OSError) as error:
+    except (KeyError, TypeError, VerifyAnythingError, OSError) as error:
         print(f"reviewer packet: {error}", file=sys.stderr)
         return 2
 

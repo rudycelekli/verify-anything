@@ -532,7 +532,9 @@ class ReviewerKitTests(unittest.TestCase):
                 self.assertEqual(read_json((root / "missing-ledgers.json").read_bytes())["unresolved_reports"]["labels"],
                                  "NOT_EVALUABLE")
                 label_inputs = {"plans": [("labels", "plan.json", plan_sha)], "ledgers": ledgers}
-                _, complete = assemble(root, **options, **label_inputs, reports=reports, output="complete.json")
+                evidence_inputs = label_inputs | {"plans": [*label_inputs["plans"], ("comparison", "plan.json", plan_sha)],
+                                                 "baselines": baseline_refs}
+                _, complete = assemble(root, **options, **evidence_inputs, reports=reports, output="complete.json")
                 self.assertTrue(complete)
                 packet = read_json((root / "complete.json").read_bytes())
                 self.assertEqual(packet["reports"]["labels"]["status"], "PASS")
@@ -572,6 +574,23 @@ class ReviewerKitTests(unittest.TestCase):
                                   packet_sha=edited_packet, review_path="edited-decision.json",
                                   review_sha=edited_review, output="bad-review.json")
                 self.assertFalse((root / "bad-review.json").exists())
+                edited_comparison = read_json((root / "comparison.json").read_bytes())
+                edited_comparison["methods"]["model_judge"]["execution"]["verdicts_returned"] = len(labels)
+                edited_comparison_pin = write_document(root / "edited-comparison.json", edited_comparison)
+                edited_reports = [reports[0], ("comparison", "edited-comparison.json", edited_comparison_pin)]
+                assemble(root, **options, reports=edited_reports, output="missing-baselines.json")
+                self.assertEqual(read_json((root / "missing-baselines.json").read_bytes())["unresolved_reports"]["comparison"],
+                                 "NOT_EVALUABLE")
+                with self.assertRaisesRegex(VerifyAnythingError, "differs from the blinded plan and original baseline results"):
+                    assemble(root, **options, reports=edited_reports, plans=[("comparison", "plan.json", plan_sha)],
+                             baselines=baseline_refs, output="bad.json")
+                baseline = root / baseline_refs[0][0]
+                original_baseline = baseline.read_bytes()
+                baseline.write_bytes(original_baseline + b"\n")
+                with self.assertRaisesRegex(VerifyAnythingError, "SHA-256 differs from its pin"):
+                    record_review(root, **arguments, review_path="decision.json", review_sha=review_pin,
+                                  output="bad-review.json")
+                baseline.write_bytes(original_baseline)
                 audit_report = read_json((root / "labels.json").read_bytes())
                 edited_pin = write_document(root / "edited-labels.json", audit_report | {"label_review_passed": False})
                 with self.assertRaisesRegex(VerifyAnythingError, "dispositions disagree"):
