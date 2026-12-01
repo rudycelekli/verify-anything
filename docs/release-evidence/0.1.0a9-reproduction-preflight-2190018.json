@@ -1,0 +1,135 @@
+{
+  "case_replays_inspected": 156,
+  "ci_distributions_sha256": {
+    "verify_anything-0.1.0a9-py3-none-any.whl": "9c684cf7a9446b787ef5f34df064d3da0b3bd15bb6e95d7bfb409a6354cc9c28",
+    "verify_anything-0.1.0a9.tar.gz": "1f3ec8fb1ab1b0f09aa5c256523532e25115446cdf4127a21373db6b9c11e300"
+  },
+  "local_controls": {
+    "cases": 39,
+    "unverified_panels_exit": 1,
+    "valid_run_exit": 0,
+    "wheel_sha256": "dc1d0907f1d67ac78358ac676737e16568448ac7e266d14defb1b13cd397d961",
+    "wrong_panel_pin_exit": 2
+  },
+  "platforms": {
+    "macos-15": {
+      "artifact_id": 15541819247,
+      "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46750946640/job/143015139247",
+      "runs": {
+        "primary": {
+          "case_count": 39,
+          "classification": "synthetic-validation",
+          "environment_sha256": [
+            "0de2091a01c01698245e8c78e8785427d554fbb1babd4af022b97dc977c49a2d"
+          ],
+          "manifest_sha256": "08bbae2f6d653b744feb6a54ba981b8d51f42ccd313449a3d3d20e02c7ef36da",
+          "operator": "synthetic-sender",
+          "operator_independence_verified": false,
+          "ready_for_comparison": true,
+          "receipt_index_sha256": "cddd074170618070b9ef5acbd9d4bbabc1460c6fe35c4e6d1286ff6f40091c4d",
+          "recorded_panel_sha256": {
+            "equivalence": "8c4cd8d1d86cef547aa37729ac65ea1870c8af7136dbd078ed1a04a696559324",
+            "mutation": "305af277540cb1534ddb3c2cba6a818c67a2d5767573c4c4f2dd88ee0df6b08d"
+          },
+          "replay_disagreements": 0,
+          "report_sha256": "55798ebca26d2e4d335fbef86d1bb103aaba6037758f18370936bb99565f270b",
+          "required_panels_verified": true,
+          "schema_version": 1,
+          "verified_panel_sha256": {
+            "equivalence": "8c4cd8d1d86cef547aa37729ac65ea1870c8af7136dbd078ed1a04a696559324",
+            "mutation": "305af277540cb1534ddb3c2cba6a818c67a2d5767573c4c4f2dd88ee0df6b08d"
+          },
+          "wheel_sha256": "9c684cf7a9446b787ef5f34df064d3da0b3bd15bb6e95d7bfb409a6354cc9c28"
+        },
+        "replica": {
+          "case_count": 39,
+          "classification": "synthetic-validation",
+          "environment_sha256": [
+            "e57f7b81f578587a011df0b3d14e134b31a1a7f4a4c5903cef1eb1f33890fdb0"
+          ],
+          "manifest_sha256": "08bbae2f6d653b744feb6a54ba981b8d51f42ccd313449a3d3d20e02c7ef36da",
+          "operator": "synthetic-receiver",
+          "operator_independence_verified": false,
+          "ready_for_comparison": true,
+          "receipt_index_sha256": "2e7757bba6b0a905e06099d3f9333cb3b5e8bd1e8cf9b540be9d48247abac127",
+          "recorded_panel_sha256": {
+            "equivalence": "8c4cd8d1d86cef547aa37729ac65ea1870c8af7136dbd078ed1a04a696559324",
+            "mutation": "305af277540cb1534ddb3c2cba6a818c67a2d5767573c4c4f2dd88ee0df6b08d"
+          },
+          "replay_disagreements": 0,
+          "report_sha256": "08366267ffe99b31f46e35ee331803447c5981e0d688669833117611994c27ca",
+          "required_panels_verified": true,
+          "schema_version": 1,
+          "verified_panel_sha256": {
+            "equivalence": "8c4cd8d1d86cef547aa37729ac65ea1870c8af7136dbd078ed1a04a696559324",
+            "mutation": "305af277540cb1534ddb3c2cba6a818c67a2d5767573c4c4f2dd88ee0df6b08d"
+          },
+          "wheel_sha256": "9c684cf7a9446b787ef5f34df064d3da0b3bd15bb6e95d7bfb409a6354cc9c28"
+        }
+      },
+      "two_run_report_sha256": "4bd79c99375ebbb719b77369781694d2ade28f19e598ca3f31f43b2019015038"
+    },
+    "ubuntu-24.04": {
+      "artifact_id": 15543256643,
+      "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46750946640/job/143015139524",
+      "runs": {
+        "primary": {
+          "case_count": 39,
+          "classification": "synthetic-validation",
+          "environment_sha256": [
+            "e57f7b81f578587a011df0b3d14e134b31a1a7f4a4c5903cef1eb1f33890fdb0"
+          ],
+          "manifest_sha256": "2ddd017ed8fa521d4e825fc65bcee75ceac44d26dfd5d9e1dbcc7fbb4a80d8e3",
+          "operator": "synthetic-sender",
+          "operator_independence_verified": false,
+          "ready_for_comparison": true,
+          "receipt_index_sha256": "8278ed6ca251ac829a04705ccedd0d67965512cc09faf4eef3ff94f5a8a7504f",
+          "recorded_panel_sha256": {
+            "equivalence": "efa46ea1f60b74ec6465e1a4a8089462b408b6848a1b3da1e200f6c1a15b8ecd",
+            "mutation": "0bdba671be0856b744763b97c6a60751c3722b1bdc5a19b92b257dc259bbb519"
+          },
+          "replay_disagreements": 0,
+          "report_sha256": "fa796602675c445f3c6796344331e4d95de1fb723fcd841e77815ec7eb5bd599",
+          "required_panels_verified": true,
+          "schema_version": 1,
+          "verified_panel_sha256": {
+            "equivalence": "efa46ea1f60b74ec6465e1a4a8089462b408b6848a1b3da1e200f6c1a15b8ecd",
+            "mutation": "0bdba671be0856b744763b97c6a60751c3722b1bdc5a19b92b257dc259bbb519"
+          },
+          "wheel_sha256": "9c684cf7a9446b787ef5f34df064d3da0b3bd15bb6e95d7bfb409a6354cc9c28"
+        },
+        "replica": {
+          "case_count": 39,
+          "classification": "synthetic-validation",
+          "environment_sha256": [
+            "e7e663907b0e31e5366ed9a3aedf29ec2588f37881c1729f5fb9947920fb4fa3"
+          ],
+          "manifest_sha256": "2ddd017ed8fa521d4e825fc65bcee75ceac44d26dfd5d9e1dbcc7fbb4a80d8e3",
+          "operator": "synthetic-receiver",
+          "operator_independence_verified": false,
+          "ready_for_comparison": true,
+          "receipt_index_sha256": "8b18ff0a935bc27ca9deed81622ea8d267d34bc0ba006967937dca130aa1305b",
+          "recorded_panel_sha256": {
+            "equivalence": "efa46ea1f60b74ec6465e1a4a8089462b408b6848a1b3da1e200f6c1a15b8ecd",
+            "mutation": "0bdba671be0856b744763b97c6a60751c3722b1bdc5a19b92b257dc259bbb519"
+          },
+          "replay_disagreements": 0,
+          "report_sha256": "e7dd996d62e5c2a04491aee148e82bed92511add4e971fb16873b83376e6be8d",
+          "required_panels_verified": true,
+          "schema_version": 1,
+          "verified_panel_sha256": {
+            "equivalence": "efa46ea1f60b74ec6465e1a4a8089462b408b6848a1b3da1e200f6c1a15b8ecd",
+            "mutation": "0bdba671be0856b744763b97c6a60751c3722b1bdc5a19b92b257dc259bbb519"
+          },
+          "wheel_sha256": "9c684cf7a9446b787ef5f34df064d3da0b3bd15bb6e95d7bfb409a6354cc9c28"
+        }
+      },
+      "two_run_report_sha256": "29a1680b2e676c892d8617117fd1a39097e1bc5d8f9983c3681fbed7db5e918b"
+    }
+  },
+  "protected_evaluation_performed": false,
+  "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46750946640",
+  "schema_version": 1,
+  "scope": "Synthetic single-run reproduction preflight across Linux and macOS.",
+  "source_revision": "21900188f90243187fbf9a8f261240013c82a632"
+}

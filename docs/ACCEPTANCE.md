@@ -2,7 +2,7 @@
 
 **Decision as of December 1, 2026**
 
-Engineering alpha 0.1.0a8 is public on GitHub under Apache-2.0. The exact released wheel passed hosted Linux and macOS development benchmarks and five automated clean-room install and replay attempts on each operating system. Independent onboarding, protected evaluation, specification approval, MVP promotion, research v1 qualification, and package-index publication remain pending. [Exact-wheel results](BENCHMARK.md#exact-wheel-results)
+Engineering alphas 0.1.0a8 and 0.1.0a9 are public on GitHub under Apache-2.0. The exact alpha 9 wheel passed clean install and replay in 16 hosted Linux and macOS configurations. The frozen first-use study remains on alpha 8. Independent onboarding, protected evaluation, specification approval, MVP promotion, research v1 qualification, and package-index publication remain pending. [Current release status and next steps](PUBLIC_RELEASE.md) · [Exact-wheel results](BENCHMARK.md#exact-wheel-results)
 
 This record maps the source acceptance specification to evidence collected in the implementation workspace. Outcomes from generated fixtures are development measurements. The corpus shares ten templates and its labels and checks are visible to producers. The acceptance thresholds remain proposals for the independent reviewer.
 

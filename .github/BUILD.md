@@ -88,10 +88,10 @@ Use `mode=verify-candidate` to check the CI distributions before creating the Gi
 
 ```sh
 gh workflow run pypi-publish.yml --repo rudycelekli/verify-anything --ref main \
-  -f tag=v0.1.0a9 -f ci_run=46745155347 -f qualification_run=46745673019 -f mode=verify-candidate
+  -f tag=v0.1.0a9 -f ci_run=46745155347 -f qualification_run=46745673019 -f mode=verify-release
 ```
 
-The alpha 9 preflight matched the distribution hashes and full compatibility audit for build `6af980d`. Its PyPI upload and public-install jobs were skipped. [Exact candidate and preflight evidence](../docs/release-evidence/0.1.0a9-6af980d-candidate-qualification.json)
+The alpha 9 preflight matched the published GitHub assets, CI distribution hashes, and full compatibility audit for build `6af980d`. Its PyPI upload and public-install jobs were skipped. [Approved build evidence](../docs/release-evidence/0.1.0a9-6af980d-candidate-qualification.json) · [Published release preflight](https://github.com/rudycelekli/verify-anything/actions/runs/46751480861)
 
 Earlier hosted checks accepted the matching alpha 9 audit, rejected it against a different successful build, and matched the published alpha 8 GitHub files to their verified build. All three checks skipped the PyPI jobs. [Preflight runs and artifact hashes](../docs/release-evidence/pypi-preflight-9873f7c.json)
 
@@ -99,7 +99,7 @@ For the first PyPI upload, a maintainer with a verified PyPI account must regist
 
 ```sh
 gh workflow run pypi-publish.yml --repo rudycelekli/verify-anything --ref main \
-  -f tag=v0.1.0a7 -f ci_run=46529647087 -f mode=publish
+  -f tag=v0.1.0a9 -f ci_run=46745155347 -f qualification_run=46745673019 -f mode=publish
 ```
 
 Replace the tag and CI run ID when publishing a later alpha. The workflow compares the GitHub release files byte for byte with the CI distributions before uploading. Its final job checks that PyPI lists both hashes, installs the exact wheel in a fresh environment using the public index, and checks the three demo verdicts. Starting with `0.1.0a8`, it saves evidence and replays each verdict, checking the original run ID, mandatory checks, and exit status. If PyPI rejects the publisher identity, check the pending publisher settings before retrying. If the upload succeeds and only the final verification job fails, rerun failed jobs to repeat verification without uploading the version again. [Publishing workflow](workflows/pypi-publish.yml)

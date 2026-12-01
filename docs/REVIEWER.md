@@ -150,6 +150,8 @@ python -m benchmarks.reviewer_reproduction --root "$review_root" \
 
 Exit 0 means the run replayed consistently in one recorded execution environment and the required panels matched. Exit 1 reports why a readable run is unready, including replay disagreements, mixed environments, or panels that remain unverified. Exit 2 indicates invalid evidence such as a mismatched digest or a withdrawn receipt. The summary includes counts and environment hashes. The two-run comparison checks agreement and execution identity reuse across the runs.
 
+Hosted Linux and macOS each inspected both sides of a 39-case synthetic handoff. All 156 indexed replays passed inspection across the two directions. A local control with the qualified alpha 9 wheel refused a wrong panel pin and reported an unready run when the panel references were omitted. [Preflight results and artifact hashes](release-evidence/0.1.0a9-reproduction-preflight-2190018.json)
+
 ```sh
 python -m benchmarks.reviewer_reproduction --root "$review_root" \
   --manifest manifest.json --manifest-sha256 "$manifest_sha" \
