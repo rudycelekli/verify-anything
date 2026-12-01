@@ -266,9 +266,7 @@ def _snapshot_archive(payload, limits):
             parent = entries.get(path.rsplit("/", 1)[0])
             if parent is None or parent.data is not None:
                 raise _CandidateFailure("candidate_output_incomplete")
-    snapshot = Snapshot(entries)
-    canonical_json(snapshot.manifest())
-    return snapshot
+    return Snapshot(entries)
 
 
 def _container_options(label, environment):

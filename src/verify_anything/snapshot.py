@@ -1,6 +1,6 @@
 """Bounded, descriptor-relative reads of quiescent local directory trees."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import os
 from pathlib import Path
 import stat
@@ -18,12 +18,18 @@ class ObservationError(VerifyAnythingError):
 class Entry:
     mode: int
     data: bytes | None
+    sha256: str | None = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self):
+        if self.data is not None and not isinstance(self.data, bytes):
+            raise TypeError("snapshot file contents must be immutable bytes")
+        object.__setattr__(self, "sha256", sha256(self.data) if self.data is not None else None)
 
     def receipt(self):
         return {
             "kind": "directory" if self.data is None else "file",
             "mode": self.mode,
-            **({"sha256": sha256(self.data), "size": len(self.data)} if self.data is not None else {}),
+            **({"sha256": self.sha256, "size": len(self.data)} if self.data is not None else {}),
         }
 
 
@@ -33,9 +39,11 @@ class Snapshot:
 
     entries: Mapping[str, Entry]
     root_identity: tuple[int, int] | None = None
+    sha256: str = field(init=False, repr=False, compare=False)
 
     def __post_init__(self):
         object.__setattr__(self, "entries", MappingProxyType(dict(self.entries)))
+        object.__setattr__(self, "sha256", sha256(canonical_json(self.manifest())))
 
     def read(self, path: str) -> bytes | None:
         entry = self.entries.get(path)
@@ -43,10 +51,6 @@ class Snapshot:
 
     def manifest(self):
         return {path: entry.receipt() for path, entry in sorted(self.entries.items())}
-
-    @property
-    def sha256(self):
-        return sha256(canonical_json(self.manifest()))
 
 
 def _identity(info):
@@ -131,9 +135,7 @@ def capture(root: Path, limits: dict) -> Snapshot:
                 raise ObservationError("snapshot root or entries changed during observation")
         finally:
             os.close(descriptor)
-        snapshot = Snapshot(entries, (initial.st_dev, initial.st_ino))
-        canonical_json(snapshot.manifest())
-        return snapshot
+        return Snapshot(entries, (initial.st_dev, initial.st_ino))
     except ObservationError:
         raise
     except (OSError, VerifyAnythingError) as exc:

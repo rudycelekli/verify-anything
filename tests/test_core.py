@@ -18,7 +18,7 @@ from verify_anything import (
     VerifyAnythingError, verify,
 )
 from verify_anything.engine import CheckResult, _verdict
-from verify_anything.common import sha256
+from verify_anything.common import canonical_json, sha256
 from verify_anything.snapshot import ObservationError, capture
 
 
@@ -136,6 +136,32 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(result.unavailable_paths, ("receipt",))
         (self.after / "out").unlink()
         self.assertIs(self.evaluate(required, evidence=("receipt",)).verdict, Verdict.REJECTED)
+
+    def test_snapshot_digests_match_canonical_receipts_through_storage_and_replay(self):
+        (self.after / "out").write_bytes(b"")
+        (self.after / "directory").mkdir()
+        declaration_hash = sha256(b"")
+        result = self.evaluate(
+            declaration("sha256", {"path": "out", "digest": declaration_hash}),
+            declaration("sha256", {"path": "directory", "digest": declaration_hash},
+                        identifier="directory", mandatory=False),
+            allowed=("out", "directory"),
+        )
+        self.assertIs(result.verdict, Verdict.ACCEPTED)
+        self.assertIs(result.checks[-1].status, CheckStatus.FAIL)
+        store = EvidenceStore(self.root / "store")
+        run_id = store.write(result)
+        record = store.read(run_id)
+        expected = {
+            name: sha256(canonical_json(manifest)) for name, manifest in record["snapshots"].items()
+        }
+        self.assertEqual(record["snapshots"]["after"]["out"]["sha256"], declaration_hash)
+        self.assertEqual(record["result"]["snapshots"], expected)
+        self.assertEqual(result.to_dict()["snapshots"], expected)
+        result.after.manifest()["out"]["sha256"] = "0" * 64
+        replay = store.replay(run_id)
+        self.assertEqual(replay.to_dict()["snapshots"], expected)
+        self.assertEqual(replay.checks, result.checks)
 
     def test_missing_reference_and_optional_failure(self):
         (self.after / "out").write_text("example")

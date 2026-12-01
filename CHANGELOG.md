@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Reuse snapshot digests across result serialization and evidence storage while preserving existing manifest and replay formats.
+
 ## 0.1.0a7
 
 - Added `python -m verify_anything` as an entry point for the installed CLI and demo.

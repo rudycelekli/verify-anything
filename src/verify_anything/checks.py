@@ -7,7 +7,7 @@ from enum import StrEnum
 import re
 from typing import Callable, Mapping
 
-from .common import VerifyAnythingError, digest, fields, read_json, relative_path, sha256, token
+from .common import VerifyAnythingError, digest, fields, read_json, relative_path, token
 from .snapshot import Snapshot
 
 
@@ -88,8 +88,8 @@ def _sha_validate(params):
 
 
 def _sha(context, params):
-    data = context.after.read(params["path"])
-    return _compare(data is not None and sha256(data) == params["digest"])
+    entry = context.after.entries.get(params["path"])
+    return _compare(entry is not None and entry.sha256 == params["digest"])
 
 
 def _text_validate(params):

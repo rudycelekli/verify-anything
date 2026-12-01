@@ -294,7 +294,7 @@ class EvidenceStore:
             for entry in snapshot.entries.values():
                 if entry.data is None:
                     continue
-                identity = sha256(entry.data)
+                identity = entry.sha256
                 if identity not in seen:
                     _write_file(blobs, identity, entry.data)
                     seen.add(identity)
