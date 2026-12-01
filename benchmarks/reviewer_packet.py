@@ -7,6 +7,7 @@ import sys
 from verify_anything import VerifyAnythingError
 from verify_anything.common import digest, read_json, sha256
 
+from .protected_comparison import BASELINES
 from .reviewer import PANEL_GATES
 from .reviewer_manifest import (
     ACCEPTANCE_PROFILES, CUSTOM_PROFILE, load_frozen, private_path, private_root, read_bytes, require, write_document,
@@ -14,7 +15,26 @@ from .reviewer_manifest import (
 
 
 REPORTS = ("lineage", "candidate", "comparison", "repeatability", "cost")
-OPTIONAL_REPORTS = ("labels",)
+LABEL_REPORT = "labels"
+
+
+def _comparison_status(report, size):
+    methods = report.get("methods")
+    pins = report.get("baseline_sha256")
+    require(digest(report.get("plan_sha256")) and type(methods) is dict
+            and type(pins) is dict and pins.keys() == set(BASELINES)
+            and all(digest(pin) for pin in pins.values())
+            and report["paired"].keys() == pins.keys(),
+            "protected comparison lacks a pinned result for each baseline")
+    returned = []
+    for name in BASELINES:
+        method = methods.get(name)
+        execution = method.get("execution") if type(method) is dict else None
+        require(type(execution) is dict and type(execution.get("cases")) is int and execution["cases"] == size
+                and type(execution.get("verdicts_returned")) is int and 0 <= execution["verdicts_returned"] <= size,
+                f"protected comparison has invalid execution counts for {name}")
+        returned.append(execution["verdicts_returned"])
+    return "RECORDED" if all(returned) else "NOT_EVALUABLE"
 
 
 def _load_report(root, path, pin, manifest, manifest_sha, role):
@@ -40,9 +60,23 @@ def _status(role, report, manifest):
     if role == "labels":
         require(digest(report.get("plan_sha256")), "label report lacks the blinded plan identity")
         result = report.get("label_review_passed")
+        if manifest["classification"] == "reviewer-held":
+            pins = report.get("reviewer_ledger_sha256")
+            require(type(pins) is dict and len({key.casefold() for key in pins}) >= 2
+                    and all(digest(pin) for pin in pins.values()),
+                    "protected label audit requires two distinct pinned reviewer ledgers")
+            dispositions = report.get("dispositions")
+            require(type(dispositions) is dict and set(dispositions) <= {
+                "match", "unresolved", "reviewer_disagreement", "frozen_label_conflict",
+            } and all(type(count) is int and count > 0 for count in dispositions.values())
+                    and sum(dispositions.values()) == len(manifest["cases"])
+                    and result is (dispositions.get("match") == len(manifest["cases"])),
+                    "protected label audit dispositions disagree with the frozen suite or pass status")
     elif role == "comparison":
         require(digest(report.get("reviewer_report_sha256")) and type(report.get("paired")) is dict,
                 "comparison report lacks its candidate identity or paired results")
+        if manifest["classification"] == "reviewer-held":
+            return _comparison_status(report, len(manifest["cases"]))
         return "RECORDED"
     elif role == "cost":
         status = report.get("routine_cost_target")
@@ -86,7 +120,7 @@ def assemble(root, *, manifest_path, manifest_sha, reports, output):
     manifest = load_frozen(root, manifest_path, manifest_sha)
     loaded, entries = {}, {}
     for role, path, pin in reports:
-        require(role in (*REPORTS, *OPTIONAL_REPORTS) and role not in loaded, "unknown or repeated evaluation report role")
+        require(role in (*REPORTS, LABEL_REPORT) and role not in loaded, "unknown or repeated evaluation report role")
         report = _load_report(root, path, pin, manifest, manifest_sha, role)
         entries[role] = {"path": path, "sha256": pin, "status": _status(role, report, manifest)}
         loaded[role] = report
@@ -100,12 +134,15 @@ def assemble(root, *, manifest_path, manifest_sha, reports, output):
     if "labels" in loaded and "comparison" in loaded:
         require(loaded["labels"]["plan_sha256"] == loaded["comparison"].get("plan_sha256"),
                 "label and comparison reports use different blinded plans")
-    missing = [role for role in REPORTS if role not in entries]
+    required = (*REPORTS, LABEL_REPORT) if manifest["classification"] == "reviewer-held" else REPORTS
+    missing = [role for role in required if role not in entries]
+    unresolved = {role: entry["status"] for role, entry in entries.items()
+                  if entry["status"] in ("FAIL", "NOT_EVALUABLE")}
     document = {
         "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
         "acceptance_profile": manifest.get("acceptance_profile", CUSTOM_PROFILE),
         "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "reports": entries, "missing_reports": missing,
-        "review_packet_complete": not missing, "release_qualified": False,
+        "review_packet_complete": not missing, "unresolved_reports": unresolved, "release_qualified": False,
     }
     address = write_document(private_path(root, output), document)
     return address, document["review_packet_complete"]

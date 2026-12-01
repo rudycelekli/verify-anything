@@ -392,6 +392,73 @@ class ReviewerKitTests(unittest.TestCase):
                 packet = read_json((root / "packet.json").read_bytes())
                 self.assertEqual(packet["reports"]["candidate"]["status"], "NOT_EVALUABLE")
 
+    def test_protected_packet_requires_blind_labels_and_exposes_baseline_without_verdicts(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            draft = read_json((root / "draft.json").read_bytes()) | {
+                "classification": "reviewer-held", "wheel": {"path": "example.whl", "sha256": "a" * 64},
+            }
+            write_document(root / "held.json", draft)
+            with patch("benchmarks.reviewer_manifest.verify_installed_wheel"):
+                frozen = freeze(root, "held.json", "manifest.json")
+                index = run_cases(root, "manifest.json", frozen, "evidence", "receipts.json")
+                candidate = score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "candidate.json")
+                manifest = load_frozen(root, "manifest.json", frozen)
+                method_pins = {"implementation_sha256": "1" * 64, "protocol_sha256": "2" * 64}
+                write_document(root / "methods.json", {method: method_pins for method in BASELINES})
+                plan_sha = prepare_plan(root, manifest, frozen, "methods.json", "plan.json")
+                plan = read_json((root / "plan.json").read_bytes())
+                originals = {case["contract"]["sha256"]: case["expected"] for case in manifest["cases"]}
+                labels = [{"id": row["id"], "label": originals[row["input"]["contract"]]} for row in plan["cases"]]
+                ledgers = [(name, write_document(root / name, {
+                    "schema_version": 1, "reviewer": reviewer, "plan_sha256": plan_sha, "labels": labels,
+                })) for name, reviewer in (("one.json", "one"), ("two.json", "two"))]
+                label_pin, passed = audit_labels(root, manifest=manifest, manifest_sha=frozen, plan_path="plan.json",
+                                                 plan_sha=plan_sha, ledgers=ledgers, out="labels.json")
+                self.assertTrue(passed)
+                baseline_refs = []
+                for method in BASELINES:
+                    observations = [{"id": row["id"], "input_sha256": row["input_sha256"], "elapsed_ns": 1,
+                                     "verdict": "ERROR" if method == "model_judge" else label["label"]}
+                                    for row, label in zip(plan["cases"], labels, strict=True)]
+                    path = f"{method}.json"
+                    pin = write_document(root / path, {
+                        "schema_version": 1, "plan_sha256": plan_sha, "method": method,
+                        **method_pins, "observations": observations,
+                    })
+                    baseline_refs.append((path, pin))
+                paired = compare(root, manifest=manifest, manifest_sha=frozen, plan_path="plan.json", plan_sha=plan_sha,
+                                 candidate_path="candidate.json", candidate_sha=candidate["report_sha256"],
+                                 baselines=baseline_refs, output="comparison.json")
+                reports = [("candidate", "candidate.json", candidate["report_sha256"]),
+                           ("comparison", "comparison.json", paired)]
+                header = {"schema_version": 1, "classification": "reviewer-held", "manifest_sha256": frozen,
+                          "wheel_sha256": draft["wheel"]["sha256"]}
+                for role, fields in {
+                    "lineage": {"declared_separation_checks_passed": True},
+                    "repeatability": {"repeatability_target_met": True},
+                    "cost": {"routine_cost_target": "PASS", "receipt_index_sha256": index},
+                }.items():
+                    path = f"{role}.json"
+                    reports.append((role, path, write_document(root / path, header | fields)))
+                options = dict(manifest_path="manifest.json", manifest_sha=frozen)
+                _, complete = assemble(root, **options, reports=reports, output="missing-labels.json")
+                self.assertFalse(complete)
+                packet = read_json((root / "missing-labels.json").read_bytes())
+                self.assertEqual(packet["missing_reports"], ["labels"])
+                _, complete = assemble(root, **options, reports=reports + [("labels", "labels.json", label_pin)],
+                                       output="complete.json")
+                self.assertTrue(complete)
+                packet = read_json((root / "complete.json").read_bytes())
+                self.assertEqual(packet["unresolved_reports"],
+                                 {"candidate": "NOT_EVALUABLE", "comparison": "NOT_EVALUABLE"})
+                self.assertFalse(packet["release_qualified"])
+                audit_report = read_json((root / "labels.json").read_bytes())
+                edited_pin = write_document(root / "edited-labels.json", audit_report | {"label_review_passed": False})
+                with self.assertRaisesRegex(VerifyAnythingError, "dispositions disagree"):
+                    assemble(root, **options, reports=[("labels", "edited-labels.json", edited_pin)], output="bad.json")
+
     def test_repeatability_keeps_stable_wrong_verdict_separate_from_label_agreement(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)

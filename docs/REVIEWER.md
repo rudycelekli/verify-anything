@@ -222,19 +222,20 @@ Clopper–Pearson intervals in the report are conditional on independent samplin
 
 ### Assemble the review packet
 
-Use the separately logged report hashes to assemble a private index for the independent reviewer. The index links the lineage audit, candidate score, paired comparison, repeatability report, and routine cost report to the same frozen manifest and exact wheel. It verifies that the comparison uses that candidate score and the cost report uses the same receipt index as the candidate.
+Use the separately logged report hashes to assemble a private index for the independent reviewer. The index links the lineage audit, blind label audit, candidate score, paired comparison, repeatability report, and routine cost report to the same frozen manifest and exact wheel. It checks that the comparison uses that candidate score and blinded plan, and that the cost report uses the same receipt index as the candidate. Synthetic rehearsals may omit the label audit.
 
 ```sh
 python -m benchmarks.reviewer_packet --root "$review_root" \
   --manifest manifest.json --manifest-sha256 "$manifest_sha" --out review-packet.json \
   --report lineage lineage-report.json "$lineage_report_sha" \
+  --report labels label-report.json "$label_report_sha" \
   --report candidate report.json "$reviewer_report_sha" \
   --report comparison comparison-report.json "$comparison_report_sha" \
   --report repeatability repeat-report.json "$repeat_report_sha" \
   --report cost cost-report.json "$cost_report_sha"
 ```
 
-The command returns 0 when all five linked reports are present, 1 when the packet is incomplete, and 2 when a supplied report fails intake or binding. The index preserves failed and unevaluable report states. Check those states and the underlying receipts before making a release decision. Report author identity and sign-off still require independent review.
+The command returns 0 when every required report is present, 1 when the packet is incomplete, and 2 when a supplied report fails intake or binding. Check `unresolved_reports` for failed or unevaluable assessments even in a complete packet. For a reviewer-held suite, the comparison is unevaluable if any preregistered baseline returns zero verdicts. A recorded comparison retains failures and still needs independent review of representativeness and execution quality. The reviewer confirms author identity, independence, and sign-off separately.
 
 ## Synthetic validation
 
