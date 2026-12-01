@@ -54,6 +54,14 @@ Require five successful automated clean-room attempts on each hosted operating s
 
 For the independent onboarding study, target at least 95% unassisted first success within five minutes on each supported operating system. Start the clock when a participant opens the quick start. Success means installing the documented package, producing the packaged demo's accepted result with `demo --evidence-dir`, and replaying its receipt. Record prerequisites, interpreter and OS, failures, interventions, and elapsed time for every attempt. Aim for at least 30 first-time participants per operating system and report per-platform uncertainty with the observed success rate. The study requires independent participants and has yet to run.
 
+### Interpret the sample size
+
+Even 30 on-time unassisted successes out of 30 would give a one-sided 95% exact lower bound of **90.50%** under independent sampling. The two-sided 95% interval would be **88.43% to 100%**. The existing acceptance rule compares the observed rate with 95%. A separate study designed to support a 95% population lower bound would need at least 59 attempts per OS with no unsuccessful attempts, 93 with one, or 124 with two. Those are minimum qualifying counts for the stated outcomes. Choose a fixed sample size before collecting observations, and account for expected failures and dependence when designing a new study. [Planning scenarios](release-evidence/onboarding-design-95.json) · [Exact binomial limits from NIST](https://itl.nist.gov/div898/software/dataplot/refman2/auxillar/exacbino.htm)
+
+```sh
+python -m benchmarks.onboarding_design --attempts 30 --unsuccessful 0
+```
+
 ### Enroll volunteers
 
 First-time Linux and macOS users can volunteer before opening the quick start. The public sign-up collects the volunteer role and platform. An observer confirms eligibility and consent before adding a pseudonymous participant to the private roster. Keep pip reports, receipts, and the roster in the private study directory. If someone has already tried the demo, their feedback can help identify setup problems, but their prior attempt stays outside the observed cohort. [Volunteer sign-up](https://github.com/rudycelekli/verify-anything/issues/new?template=study_volunteer.yml) · [First-use feedback](https://github.com/rudycelekli/verify-anything/issues/new?template=first_use.yml)

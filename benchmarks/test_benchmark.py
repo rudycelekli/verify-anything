@@ -98,6 +98,21 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(result["two_sided_95"][0], 0.0)
         self.assertIsNone(binomial_diagnostic(0, 0))
 
+    def test_onboarding_design_separates_the_observed_target_from_certainty(self):
+        from benchmarks.onboarding_design import assess
+
+        current = assess(30, 0)
+        self.assertTrue(current["hypothetical_rate_meets_target"])
+        self.assertAlmostEqual(current["one_sided_exact_lower_95_if_independent"], 0.05 ** (1 / 30))
+        self.assertEqual(current["minimum_attempts_at_fixed_unsuccessful_count_for_lower_bound"], 59)
+        for unsuccessful, minimum in ((0, 59), (1, 93), (2, 124)):
+            with self.subTest(unsuccessful=unsuccessful):
+                current = assess(minimum, unsuccessful)
+                self.assertEqual(current["minimum_attempts_at_fixed_unsuccessful_count_for_lower_bound"], minimum)
+                self.assertGreaterEqual(current["one_sided_exact_lower_95_if_independent"], 0.95)
+                previous = assess(minimum - 1, unsuccessful)
+                self.assertLess(previous["one_sided_exact_lower_95_if_independent"], 0.95)
+
     def test_bootstrap_resamples_templates(self):
         rows = [
             {"template": template, "expected": "REJECTED", "methods": {"model": {"verdict": verdict}}}
