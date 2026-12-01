@@ -334,6 +334,33 @@
       "system": "Darwin"
     }
   ],
+  "literal_public_quick_start": {
+    "configurations": [
+      {
+        "accepted_replay_ms": 59.764814,
+        "install_and_demo_ms": 2213.377004,
+        "machine": "x86_64",
+        "python": "3.12.16",
+        "runner": "ubuntu-24.04",
+        "source_report_sha256": "f98078158dd474645b7f712cee5cc66547c841d98ca43d159ca848a34125abd2",
+        "system": "Linux"
+      },
+      {
+        "accepted_replay_ms": 124.245916,
+        "install_and_demo_ms": 3449.010708,
+        "machine": "arm64",
+        "python": "3.12.10",
+        "runner": "macos-15",
+        "source_report_sha256": "3cf596e198315cd9f12346923258344a445801e98969291357da80dd876da143",
+        "system": "Darwin"
+      }
+    ],
+    "readme_sha256": "84d74ce1b460b4644bb9d98ad36a241c13e5fb7610437119da76cab5bad4ecd8",
+    "readme_url": "https://github.com/rudycelekli/verify-anything/blob/807b6eaa8331257b5a8a3e97e453bd7827c75e98/README.md#quick-start",
+    "scope": "automated literal README install and accepted replay",
+    "verification_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46623950786",
+    "verification_workflow_revision": "807b6eaa8331257b5a8a3e97e453bd7827c75e98"
+  },
   "protected_outcomes_measured": false,
   "published_files_sha256": {
     "verify_anything-0.1.0a8-py3-none-any.whl": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
