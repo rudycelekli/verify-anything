@@ -256,6 +256,26 @@ python -m benchmarks.reviewer_packet --root "$review_root" \
 
 The command returns 0 when every required report is present, 1 when the packet is incomplete, and 2 when a supplied report fails intake or binding. Check `unresolved_reports` for failed or unevaluable assessments even in a complete packet. The candidate assessment checks gate coverage, the original thresholds and vetoes, and whether each reported value satisfies its gate. A missing required gate prevents a pass. For a reviewer-held suite, the comparison is unevaluable if any preregistered baseline returns zero verdicts. A recorded comparison retains failures and still needs independent review of representativeness and execution quality. The reviewer confirms author identity, independence, and sign-off separately.
 
+### Record the protected evaluation decision
+
+After inspecting the pinned reports and original evidence, the independent reviewer writes `review.json` with `schema_version` 1, the exact `packet_sha256`, the pseudonymous `reviewer`, `producer`, and `implementation_owner` identifiers, a UTC `decided_at` timestamp, and a `decision` of `ACCEPT`, `REJECT`, or `DEFER`. The reviewer must differ from the producer and implementation owner. The `checks` object contains these booleans:
+
+- `contract_scope_and_thresholds`
+- `preregistration_and_custody`
+- `label_and_oracle_independence`
+- `baseline_comparability`
+- `reviewer_independent`
+
+Keep identities, reasons and the review hash in the authorized private record.
+
+```sh
+python -m benchmarks.reviewer_decision --root "$review_root" --manifest manifest.json \
+  --packet review-packet.json --packet-sha256 "$packet_sha" \
+  --review review.json --review-sha256 "$review_sha" --out decision-record.json
+```
+
+The command reloads the pinned reports and rebuilds the packet summary. Acceptance requires a complete reviewer-held packet using `mvp` or `research-v1`, no unresolved reports, and all five checks affirmed. A recorded acceptance returns 0, a recorded rejection or deferral returns 1, and invalid input returns 2. This record binds the declared decision to the evaluated wheel and reports. Reviewer identity, independence and release authorization still require separate verification.
+
 ## Synthetic validation
 
 The following commands generate the same three synthetic cases used by the integration tests. They create a separate validation suite with no independent reviewer or protected cases.

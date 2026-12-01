@@ -158,8 +158,7 @@ def _status(role, report, manifest):
     return "PASS" if result else "FAIL"
 
 
-def assemble(root, *, manifest_path, manifest_sha, reports, output):
-    manifest = load_frozen(root, manifest_path, manifest_sha)
+def build_packet(root, *, manifest, manifest_sha, reports):
     loaded, entries = {}, {}
     for role, path, pin in reports:
         require(role in (*REPORTS, LABEL_REPORT, REPRODUCTION_REPORT) and role not in loaded,
@@ -191,12 +190,17 @@ def assemble(root, *, manifest_path, manifest_sha, reports, output):
     missing = [role for role in required if role not in entries]
     unresolved = {role: entry["status"] for role, entry in entries.items()
                   if entry["status"] in ("FAIL", "NOT_EVALUABLE")}
-    document = {
+    return {
         "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
         "acceptance_profile": manifest.get("acceptance_profile", CUSTOM_PROFILE),
         "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "reports": entries, "missing_reports": missing,
         "review_packet_complete": not missing, "unresolved_reports": unresolved, "release_qualified": False,
     }
+
+
+def assemble(root, *, manifest_path, manifest_sha, reports, output):
+    manifest = load_frozen(root, manifest_path, manifest_sha)
+    document = build_packet(root, manifest=manifest, manifest_sha=manifest_sha, reports=reports)
     address = write_document(private_path(root, output), document)
     return address, document["review_packet_complete"]
 

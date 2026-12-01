@@ -2,7 +2,7 @@
 
 import argparse
 from collections import Counter
-from datetime import datetime, timedelta
+from datetime import datetime
 from math import ceil, isfinite
 from pathlib import Path
 from statistics import median
@@ -17,6 +17,7 @@ from .reviewer_manifest import (
     now, private_path, private_root, read_bytes, require, require_untracked_root,
     verify_installed_wheel, write_document,
 )
+from .reviewer_manifest import parse_utc as _utc
 from .run import binomial_diagnostic
 
 
@@ -34,15 +35,6 @@ def _architecture(value):
     if type(value) is not str:
         return None
     return {"x86_64": "x86_64", "amd64": "x86_64", "arm64": "arm64", "aarch64": "arm64"}.get(value.lower())
-
-
-def _utc(value):
-    if type(value) is not str:
-        raise ValueError("expected a UTC timestamp")
-    instant = datetime.fromisoformat(value)
-    if instant.utcoffset() != timedelta(0):
-        raise ValueError("expected a UTC timestamp")
-    return instant
 
 
 def _wheel_url(url, *, public):

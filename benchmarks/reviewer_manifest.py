@@ -1,7 +1,7 @@
 """Private manifest format, input binding and known-development overlap checks."""
 
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, distribution
 from io import BytesIO
@@ -68,6 +68,15 @@ MAX_PRIVATE_DOCUMENT_BYTES = 32 * 1024 * 1024
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+
+
+def parse_utc(value):
+    if type(value) is not str:
+        raise ValueError("expected a UTC timestamp")
+    instant = datetime.fromisoformat(value)
+    if instant.utcoffset() != timedelta(0):
+        raise ValueError("expected a UTC timestamp")
+    return instant
 
 
 def require(condition, message: str) -> None:

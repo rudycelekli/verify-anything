@@ -17,10 +17,11 @@ from benchmarks.operator_packet import run_method, seal_report, stage_packet, ve
 from benchmarks.protected_comparison import BASELINES, compare, prepare_plan
 from benchmarks.reviewer import run_cases, score
 from benchmarks.reviewer_cost import score_cost
+from benchmarks.reviewer_decision import CHECKS as REVIEW_CHECKS, record as record_review
 from benchmarks.reviewer_handoff_cases import handoff_panels
 from benchmarks.reviewer_labels import audit as audit_labels
 from benchmarks.reviewer_lineage import audit
-from benchmarks.reviewer_manifest import freeze, load_frozen, private_root, write_document
+from benchmarks.reviewer_manifest import freeze, load_frozen, now, private_root, write_document
 from benchmarks.reviewer_packet import assemble
 from benchmarks.reviewer_repeatability import repeat
 from benchmarks.reviewer_reproduction import compare as compare_reproduction
@@ -505,6 +506,37 @@ class ReviewerKitTests(unittest.TestCase):
                                  {"candidate": "NOT_EVALUABLE", "comparison": "NOT_EVALUABLE",
                                   "reproduction": "NOT_EVALUABLE"})
                 self.assertFalse(packet["release_qualified"])
+                decision = {
+                    "schema_version": 1, "packet_sha256": sha256((root / "complete.json").read_bytes()),
+                    "reviewer": "independent-reviewer", "producer": "producer", "implementation_owner": "maintainer",
+                    "decided_at": now(), "checks": dict.fromkeys(REVIEW_CHECKS, True), "decision": "DEFER",
+                }
+                review_pin = write_document(root / "decision.json", decision)
+                arguments = dict(manifest_path="manifest.json", packet_path="complete.json",
+                                 packet_sha=decision["packet_sha256"])
+                record_pin, accepted = record_review(
+                    root, **arguments, review_path="decision.json", review_sha=review_pin, output="decision-record.json",
+                )
+                record_bytes = (root / "decision-record.json").read_bytes()
+                self.assertEqual(record_pin, sha256(record_bytes))
+                self.assertFalse(accepted)
+                record = read_json(record_bytes)
+                self.assertEqual(record["unresolved_reports"], packet["unresolved_reports"])
+                self.assertFalse(record["release_qualified"])
+                accept_pin = write_document(root / "accept.json", decision | {"decision": "ACCEPT"})
+                with self.assertRaisesRegex(VerifyAnythingError, "complete reviewer-held packet with resolved gates"):
+                    record_review(root, **arguments, review_path="accept.json", review_sha=accept_pin, output="bad-review.json")
+                conflict_pin = write_document(root / "conflict.json", decision | {"reviewer": "MAINTAINER"})
+                with self.assertRaisesRegex(VerifyAnythingError, "reviewer must be distinct"):
+                    record_review(root, **arguments, review_path="conflict.json", review_sha=conflict_pin,
+                                  output="bad-review.json")
+                edited_packet = write_document(root / "edited-packet.json", packet | {"unresolved_reports": {}})
+                edited_review = write_document(root / "edited-decision.json", decision | {"packet_sha256": edited_packet})
+                with self.assertRaisesRegex(VerifyAnythingError, "packet differs from its pinned reports"):
+                    record_review(root, manifest_path="manifest.json", packet_path="edited-packet.json",
+                                  packet_sha=edited_packet, review_path="edited-decision.json",
+                                  review_sha=edited_review, output="bad-review.json")
+                self.assertFalse((root / "bad-review.json").exists())
                 audit_report = read_json((root / "labels.json").read_bytes())
                 edited_pin = write_document(root / "edited-labels.json", audit_report | {"label_review_passed": False})
                 with self.assertRaisesRegex(VerifyAnythingError, "dispositions disagree"):
