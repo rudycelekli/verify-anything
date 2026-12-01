@@ -200,7 +200,20 @@ python -m benchmarks.protected_comparison --root "$review_root" \
   plan --methods methods.json --out comparison-plan.json
 ```
 
-The plan contains shuffled opaque case IDs and contract, before, and after digests. It omits labels, group names, original IDs, and file paths. Stage the matching inputs locally in a new private directory. Staging preserves the contract bytes and snapshot file modes, checks them against the frozen case, and verifies the new packet before exposing it at the requested output path.
+To preregister baseline verdict coverage, add `--coverage coverage.json` when creating the blinded plan. This example requires the model judge to return a verdict for at least 95% of all cases and every case whose frozen label is `REJECTED`. Choose floors appropriate to the study and log the plan hash before execution.
+
+```json
+{
+  "model_judge": {
+    "overall": 95,
+    "REJECTED": 100
+  }
+}
+```
+
+Each configured baseline can use integer percentages from 1 through 100 for `overall` and any frozen label represented in the suite. The operator sees the floors and opaque case IDs. The reviewer keeps the label for each case in the private manifest. `ACCEPTED`, `REJECTED`, and `INCONCLUSIVE` responses count as returned verdicts. Errors and skipped work stay in the denominator. If any configured floor misses, the review packet marks the comparison as failed and record replay recomputes that gate from the sealed baselines.
+
+The plan contains shuffled opaque case IDs and contract, before, and after digests. It omits per-case labels, group names, original IDs, and file paths. Stage the matching inputs locally in a new private directory. Staging preserves the contract bytes and snapshot file modes, checks them against the frozen case, and verifies the new packet before exposing it at the requested output path.
 
 ```sh
 python -m benchmarks.operator_packet stage --root "$review_root" \

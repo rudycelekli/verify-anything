@@ -45,6 +45,8 @@ def _comparison_status(report, size):
                 and type(execution.get("verdicts_returned")) is int and 0 <= execution["verdicts_returned"] <= size,
                 f"protected comparison has invalid execution counts for {name}")
         returned.append(execution["verdicts_returned"])
+    if any(gate["status"] == "FAIL" for checks in report.get("baseline_coverage", {}).values() for gate in checks.values()):
+        return "FAIL"
     return "RECORDED" if all(returned) else "NOT_EVALUABLE"
 
 

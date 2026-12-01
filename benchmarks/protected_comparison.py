@@ -21,6 +21,7 @@ ERROR_KINDS = ("timeout", "execution-failed", "invalid-output", "unavailable", "
 UNTIMED_ERRORS = ("not-run", "interrupted")
 COMPARISON_REPORT_SCHEMAS = (1, 2, 3, 4)
 ANSWER_STATES = ("correct", "incorrect", "no_verdict")
+COVERAGE_GROUPS = ("overall", *VERDICTS[:-1])
 
 
 def _read(root, path, identity):
@@ -38,6 +39,22 @@ def _methods(document):
     return document
 
 
+def _coverage_policy(document):
+    fields(document, (), BASELINES)
+    require(bool(document), "coverage policy must name a baseline")
+    for limits in document.values():
+        fields(limits, (), COVERAGE_GROUPS)
+        require(limits and all(type(value) is int and 1 <= value <= 100 for value in limits.values()),
+                "baseline coverage floors must be integer percentages from 1 to 100")
+    return document
+
+
+def _validate_coverage_groups(policy, manifest):
+    represented = {"overall", *(case["expected"] for case in manifest["cases"])}
+    require(all(limits.keys() <= represented for limits in policy.values()),
+            "baseline coverage floor names a label absent from the frozen suite")
+
+
 def _input_pins(case):
     return {name: case[name]["sha256"] for name in ("contract", "before", "after")}
 
@@ -46,22 +63,29 @@ def _case_pins(manifest):
     return {sha256(canonical(_input_pins(case))): case for case in manifest["cases"]}
 
 
-def prepare_plan(root, manifest, manifest_sha, methods, output):
+def prepare_plan(root, manifest, manifest_sha, methods, output, *, coverage=None):
     cases = []
     for input_sha, case in _case_pins(manifest).items():
         cases.append({"id": token_hex(16), "input_sha256": input_sha, "input": _input_pins(case)})
     SystemRandom().shuffle(cases)
-    return write_document(private_path(root, output), {
+    plan = {
         "schema_version": 1, "manifest_sha256": manifest_sha,
         "methods": _methods(read_json(read_bytes(private_path(root, methods)))), "cases": cases,
-    })
+    }
+    if coverage is not None:
+        policy = _coverage_policy(read_json(read_bytes(private_path(root, coverage))))
+        _validate_coverage_groups(policy, manifest)
+        plan["minimum_verdict_coverage"] = policy
+    return write_document(private_path(root, output), plan)
 
 
 def _packet_cases(plan):
-    fields(plan, ("schema_version", "manifest_sha256", "methods", "cases"))
+    fields(plan, ("schema_version", "manifest_sha256", "methods", "cases"), ("minimum_verdict_coverage",))
     require(type(plan["schema_version"]) is int and plan["schema_version"] == 1
             and digest(plan["manifest_sha256"]), "invalid comparison plan identity")
     _methods(plan["methods"])
+    if "minimum_verdict_coverage" in plan:
+        _coverage_policy(plan["minimum_verdict_coverage"])
     identifiers = {}
     seen_inputs = set()
     require(type(plan["cases"]) is list and plan["cases"], "comparison plan cases must be a nonempty list")
@@ -83,6 +107,7 @@ def _packet_cases(plan):
 def _plan_cases(plan, manifest, manifest_sha):
     packet = _packet_cases(plan)
     require(plan["manifest_sha256"] == manifest_sha, "comparison plan refers to a different manifest")
+    _validate_coverage_groups(plan.get("minimum_verdict_coverage", {}), manifest)
     originals = _case_pins(manifest)
     identifiers = {}
     for identifier, row in packet.items():
@@ -206,6 +231,23 @@ def _summaries(rows, *, schema_version):
     }
 
 
+def _coverage_results(rows, policy):
+    report = {}
+    totals = Counter(row["expected"] for row in rows)
+    totals["overall"] = len(rows)
+    for method, limits in policy.items():
+        returned = Counter(row["expected"] for row in rows if row["methods"][method]["verdict"] != "ERROR")
+        returned["overall"] = returned.total()
+        report[method] = {}
+        for group, minimum in limits.items():
+            count, total = returned[group], totals[group]
+            report[method][group] = {
+                "minimum_percent": minimum, "verdicts_returned": count, "cases": total,
+                "status": "PASS" if 100 * count >= minimum * total else "FAIL",
+            }
+    return report
+
+
 def build_comparison(root, *, manifest, manifest_sha, plan_path, plan_sha, candidate_path, candidate_sha, baselines,
                      schema_version=COMPARISON_REPORT_SCHEMAS[-1]):
     require(type(schema_version) is int and schema_version in COMPARISON_REPORT_SCHEMAS,
@@ -246,6 +288,8 @@ def build_comparison(root, *, manifest, manifest_sha, plan_path, plan_sha, candi
         **_summaries(rows, schema_version=schema_version),
         "observations": rows, "release_qualified": False,
     }
+    if "minimum_verdict_coverage" in plan:
+        report["baseline_coverage"] = _coverage_results(rows, plan["minimum_verdict_coverage"])
     if schema_version >= 2:
         for dimension in ("family", "risk"):
             buckets = {}
@@ -269,6 +313,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     prepare = commands.add_parser("plan")
     prepare.add_argument("--methods", required=True)
+    prepare.add_argument("--coverage", help="private JSON document with baseline verdict coverage floors")
     prepare.add_argument("--out", required=True)
     scoring = commands.add_parser("compare")
     for name in ("plan", "plan-sha256", "candidate", "candidate-sha256", "out"):
@@ -279,7 +324,7 @@ def main():
         root = private_root(args.root)
         manifest = load_frozen(root, args.manifest, args.manifest_sha256)
         if args.command == "plan":
-            address = prepare_plan(root, manifest, args.manifest_sha256, args.methods, args.out)
+            address = prepare_plan(root, manifest, args.manifest_sha256, args.methods, args.out, coverage=args.coverage)
         else:
             address = compare(root, manifest=manifest, manifest_sha=args.manifest_sha256,
                               plan_path=args.plan, plan_sha=args.plan_sha256, candidate_path=args.candidate,

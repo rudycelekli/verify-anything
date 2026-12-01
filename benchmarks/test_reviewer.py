@@ -105,6 +105,60 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_preregistered_baseline_coverage_detects_missing_invalid_case_verdicts(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root, namespace="coverage-floor")
+            draft = read_json((root / "draft.json").read_bytes()) | {
+                "classification": "reviewer-held", "wheel": {"path": "example.whl", "sha256": "a" * 64},
+            }
+            write_document(root / "held.json", draft)
+            with patch("benchmarks.reviewer_manifest.verify_installed_wheel"):
+                manifest_sha = freeze(root, "held.json", "manifest.json")
+                manifest = load_frozen(root, "manifest.json", manifest_sha)
+                index_sha = run_cases(root, "manifest.json", manifest_sha, "evidence", "receipts.json")
+                candidate = score(root, "manifest.json", manifest_sha, "evidence", "receipts.json", index_sha, "score.json")
+                pins = {"implementation_sha256": "1" * 64, "protocol_sha256": "2" * 64}
+                write_document(root / "methods.json", {name: pins for name in BASELINES})
+                write_document(root / "coverage.json", {"model_judge": {"overall": 66, "REJECTED": 100}})
+                plan_sha = prepare_plan(root, manifest, manifest_sha, "methods.json", "plan.json", coverage="coverage.json")
+                plan = read_json((root / "plan.json").read_bytes())
+                labels = {case["contract"]["sha256"]: case["expected"] for case in manifest["cases"]}
+                baselines = []
+                for name in BASELINES:
+                    observations = []
+                    for row in plan["cases"]:
+                        label = labels[row["input"]["contract"]]
+                        verdict = "ERROR" if name == "model_judge" and label == "REJECTED" else label
+                        observations.append({"id": row["id"], "input_sha256": row["input_sha256"],
+                                             "verdict": verdict, "elapsed_ns": 1})
+                    path = f"{name}.json"
+                    pin = write_document(root / path, {"schema_version": 1, "plan_sha256": plan_sha,
+                                                       "method": name, **pins, "observations": observations})
+                    baselines.append((path, pin))
+                compare_sha = compare(root, manifest=manifest, manifest_sha=manifest_sha,
+                                      plan_path="plan.json", plan_sha=plan_sha, candidate_path="score.json",
+                                      candidate_sha=candidate["report_sha256"], baselines=baselines, output="comparison.json")
+                report = read_json((root / "comparison.json").read_bytes())
+                gates = report["baseline_coverage"]["model_judge"]
+                self.assertEqual(gates["overall"]["status"], "PASS")
+                self.assertEqual(gates["REJECTED"], {"minimum_percent": 100, "verdicts_returned": 0,
+                                                     "cases": 1, "status": "FAIL"})
+                packet_args = dict(manifest_path="manifest.json", manifest_sha=manifest_sha,
+                                   plans=[("comparison", "plan.json", plan_sha)], baselines=baselines,
+                                   candidate_run=("receipts.json", index_sha, "evidence"))
+                candidate_ref = ("candidate", "score.json", candidate["report_sha256"])
+                packet_sha, _ = assemble(root, **packet_args, output="packet.json",
+                                         reports=[candidate_ref, ("comparison", "comparison.json", compare_sha)])
+                packet, _ = replay_packet(root, manifest_path="manifest.json", packet_path="packet.json", packet_sha=packet_sha)
+                self.assertEqual(packet["unresolved_reports"]["comparison"], "FAIL")
+                gates["REJECTED"]["status"] = "PASS"
+                fabricated = write_document(root / "altered.json", report)
+                with self.assertRaisesRegex(VerifyAnythingError, "comparison report differs"):
+                    assemble(root, **packet_args, output="invalid.json",
+                             reports=[candidate_ref, ("comparison", "altered.json", fabricated)])
+                self.assertFalse((root / "invalid.json").exists())
+
     def test_protected_role_check_rejects_declared_panel_adjudicator_conflicts(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)
