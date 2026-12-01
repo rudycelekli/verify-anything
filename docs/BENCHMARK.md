@@ -73,6 +73,19 @@ All 32 automated trials reached an accepted replay. Automatic run ID selection a
 | Evaluator interventions | `ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff` |
 | Paired workflows | `5b92aaff200059a3d0f3ae285250cadf2264df5772f32ec17488854459fffa72` |
 
+### Batch contract comparison
+
+One CSV rule change was tested across 32 requested runs. The candidate compared 30 synthetic alpha 8 receipts and recorded two unavailable runs, one revoked and one missing. Ten changed from accepted to rejected, ten changed from rejected to accepted, and ten stayed rejected. All five Apple silicon CLI runs produced identical JSON without the original input directories. The median was 103 ms including process startup. [Exact candidate evidence](release-evidence/0.1.0a9-bd1378e.json)
+
+Run `python examples/compare_contracts.py` from an installed checkout to reproduce a smaller three-case example. With Matplotlib installed, regenerate the public figure from the pinned reports.
+
+```sh
+python -m benchmarks.plot_impact \
+  --batch-evidence docs/release-evidence/0.1.0a9-bd1378e.json \
+  --release-evidence docs/release-evidence/0.1.0a8.json \
+  --out docs/images/benchmark-impact.png
+```
+
 ### Contract comparison at `9fc29ab`
 
 The installed candidate compared two CSV contracts against identical snapshots saved by the published alpha 8 wheel. With the original input directory moved away, changing one expected amount flipped the verdict from `ACCEPTED` to `REJECTED` and identified the changed check. Repeating the comparison returned identical output and left the original manifest and evidence store unchanged. The local candidate wheel and source archive matched the hosted build byte for byte. [Exact artifact and comparison evidence](release-evidence/0.1.0a9-9fc29ab.json) · [Hosted CI](https://github.com/rudycelekli/verify-anything/actions/runs/46681255851)

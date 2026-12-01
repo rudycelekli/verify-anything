@@ -4,6 +4,10 @@ Verify Anything evaluates an independently owned contract against observed local
 
 Verify Anything is an Apache-2.0 engineering alpha. It covers local software configuration and output, JSON and CSV transformations, and filesystem changes. It works offline with Python 3.11+ on macOS and Linux. The core CLI and SDK have no runtime dependencies. Reviewers can register trusted Python checkers, use an explicit local Docker runner, and exchange signed evidence with another operator.
 
+![Benchmark snapshot showing 30 synthetic rule comparisons, two unavailable receipts, and 15 of 16 public installs passing initially and 16 of 16 after retry](docs/images/benchmark-impact.png)
+
+See the [batch comparison and its benchmark evidence](docs/BENCHMARK.md#batch-contract-comparison), or use the public quick start below.
+
 **Help test the alpha.** We’re looking for first-time Linux and macOS users for a short observed install and replay session, and independent reviewers for protected outcome cases. If you want to join as a first-time user, sign up before running the quick start. [Volunteer for independent testing](https://github.com/rudycelekli/verify-anything/issues/new?template=study_volunteer.yml) · [Study procedure](docs/ONBOARDING.md#enroll-volunteers)
 
 ## Quick start
@@ -86,6 +90,8 @@ verify-anything verify examples/data/contract.json \
 Copy the returned `run_id` into `verify-anything replay RUN_ID --evidence-dir .verify-anything`. Use `inspect` in place of `replay` to see the original manifest and `validate CONTRACT` to check a contract before collecting state.
 
 Use `compare-contract` from a current checkout to test a proposed contract on the same saved snapshots. The comparison identifies changed checks and shows whether the verdict would change. [Compare a proposed contract](examples/README.md#compare-a-proposed-contract)
+
+Run `python examples/compare_contracts.py` to see how one proposed rule changes three saved outcomes. [Batch benchmark](docs/BENCHMARK.md#batch-contract-comparison)
 
 | Exit | Verification result | Meaning |
 | --- | --- | --- |

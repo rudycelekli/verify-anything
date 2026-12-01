@@ -53,6 +53,7 @@ jobs:
           python -m unittest discover -s benchmarks -p 'test_*.py' -v
           verify-anything demo
           sh examples/replay.sh
+          python examples/compare_contracts.py
       - name: Test optional MCP and signing interfaces
         if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.13'
         run: |

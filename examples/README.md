@@ -25,6 +25,8 @@ An evidence operator can append a revocation with `verify-anything revoke RUN_ID
 
 ### Compare a proposed contract
 
+Run `python examples/compare_contracts.py` from an installed checkout to see three synthetic CSV outcomes evaluated under a proposed rule. The example removes the original input directories before comparing the saved receipts.
+
 From a current checkout, copy the CSV contract to `proposal.json`, change one expected amount, and give the proposed contract a new version. Use the run ID from the saved CSV verification above.
 
 ```sh

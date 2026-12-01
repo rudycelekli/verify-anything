@@ -1,0 +1,76 @@
+{
+  "build_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46682425087",
+  "files_sha256": {
+    "verify_anything-0.1.0a9-py3-none-any.whl": "520aace8536c9c5f689f2cbf935507417a71a63c72de3244dc4f06c69f89da48",
+    "verify_anything-0.1.0a9.tar.gz": "ba0ef960c7e21b512dc4bc3c04b5d904c8c8dc4b337bde2e889e78e1e584142f"
+  },
+  "hosted_benchmarks": [
+    {
+      "attempts_passed": 5,
+      "demo_to_first_replay": {
+        "p50_ms": 120.047,
+        "p95_ms": 120.405,
+        "samples": 5
+      },
+      "python": "3.12.16",
+      "report_sha256": "87d477630734f06f2dad5ff450fe3a1b49470d76361306d8ed986c6f44912f51",
+      "runner": "ubuntu-24.04"
+    },
+    {
+      "attempts_passed": 5,
+      "demo_to_first_replay": {
+        "p50_ms": 249.142,
+        "p95_ms": 268.127,
+        "samples": 5
+      },
+      "python": "3.12.10",
+      "report_sha256": "ec15312e4f3a064677f29f55d431fcb5b60dea36d5bf87ec51c6a9dfcb44d8f6",
+      "runner": "macos-15"
+    }
+  ],
+  "local_rebuild_matches_both_artifacts": true,
+  "publication_status": "unpublished-candidate",
+  "runnable_example": {
+    "output_sha256": "142b267b19de4d0ac473f5716242052f62fcff5318955662a52842c5c814f459",
+    "runs_compared": 3
+  },
+  "schema_version": 1,
+  "source_revision": "bd1378eee7e7766521639b2efd13fff782ea19fc",
+  "successful_build_jobs": 13,
+  "synthetic_batch_comparison": {
+    "all_output_bytes_identical": true,
+    "host": {
+      "architecture": "arm64",
+      "python": "3.13.13",
+      "system": "Darwin"
+    },
+    "median_cli_ms": 102.575,
+    "original_manifests_unchanged": true,
+    "raw_cli_report_sha256": "cd033ff7fcdb318e2f999e227a5bc18ca801ee17bf248d992255f9a73cc0a8a8",
+    "runs_compared": 30,
+    "runs_requested": 32,
+    "runs_unavailable": 2,
+    "scope": "synthetic CSV contract comparison over receipts saved by public alpha 8",
+    "source_wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+    "summary_sha256": "36dab1c82e8818220e5b51139a4937f1acdac4ea75c84489f4030a404d1e859d",
+    "transitions": {
+      "ACCEPTED": {
+        "ACCEPTED": 0,
+        "INCONCLUSIVE": 0,
+        "REJECTED": 10
+      },
+      "INCONCLUSIVE": {
+        "ACCEPTED": 0,
+        "INCONCLUSIVE": 0,
+        "REJECTED": 0
+      },
+      "REJECTED": {
+        "ACCEPTED": 10,
+        "INCONCLUSIVE": 0,
+        "REJECTED": 10
+      }
+    },
+    "trials": 5
+  },
+  "version": "0.1.0a9"
+}
