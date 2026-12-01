@@ -1,6 +1,7 @@
 import copy
 import csv
 from dataclasses import replace
+from errno import EACCES, ENOSPC
 from importlib.resources import files
 from itertools import product
 import json
@@ -523,10 +524,17 @@ class EvidenceTests(unittest.TestCase):
         self.assertFalse(self.store.path.exists())
 
     def test_atomic_fault_and_concurrent_retry(self):
-        with patch("verify_anything.evidence._write_file", side_effect=OSError("fault injection")):
-            with self.assertRaises(VerifyAnythingError):
-                self.store.write(self.result)
-        self.assertEqual(list(self.store.path.iterdir()), [])
+        for error, diagnostic in (
+            (OSError("fault injection"), "could not be stored"),
+            (OSError(ENOSPC, "private mount path"), "no space"),
+            (OSError(EACCES, "private mount path"), "permission denied"),
+        ):
+            with self.subTest(diagnostic=diagnostic):
+                with patch("verify_anything.evidence._write_file", side_effect=error):
+                    with self.assertRaisesRegex(VerifyAnythingError, diagnostic) as failure:
+                        self.store.write(self.result)
+                self.assertNotIn("private mount path", str(failure.exception))
+                self.assertEqual(list(self.store.path.iterdir()), [])
         with ThreadPoolExecutor(max_workers=4) as pool:
             addresses = list(pool.map(self.store.write, (self.result,) * 8))
         self.assertEqual(len(set(addresses)), 1)

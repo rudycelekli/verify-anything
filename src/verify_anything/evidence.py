@@ -2,7 +2,7 @@
 
 from contextlib import contextmanager
 from datetime import datetime, timedelta
-from errno import EEXIST, ENOTEMPTY
+from errno import EACCES, EDQUOT, EEXIST, ELOOP, ENOSPC, ENOTDIR, ENOTEMPTY, EPERM, EROFS
 import os
 from pathlib import Path
 import re
@@ -18,6 +18,16 @@ from .snapshot import Entry, Snapshot
 
 _MAX_MANIFEST = 33_554_432
 _DIRECTORY = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+_WRITE_DIAGNOSTICS = {
+    EACCES: "permission denied while writing the evidence store",
+    EPERM: "permission denied while writing the evidence store",
+    EEXIST: "a path needed by the evidence store already exists",
+    ELOOP: "the evidence directory must be a real directory",
+    ENOTDIR: "an evidence path component is not a directory",
+    ENOSPC: "the filesystem has no space for the evidence",
+    EDQUOT: "the filesystem quota for the evidence was exceeded",
+    EROFS: "the evidence directory is on a read-only filesystem",
+}
 
 
 @contextmanager
@@ -283,7 +293,8 @@ class EvidenceStore:
                     shutil.rmtree(temporary, dir_fd=root, ignore_errors=True)
             return run_id
         except OSError as exc:
-            raise VerifyAnythingError("evidence could not be stored") from exc
+            message = _WRITE_DIAGNOSTICS.get(exc.errno, "evidence could not be stored")
+            raise VerifyAnythingError(message) from exc
 
     @staticmethod
     def _write_blobs(blobs, snapshots):

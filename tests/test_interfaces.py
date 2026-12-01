@@ -125,7 +125,9 @@ class CliTests(unittest.TestCase):
         payload = json.loads(completed.stdout)
         self.assertEqual(payload["verdict"], "INCONCLUSIVE")
         self.assertEqual(payload["error"]["code"], "EVIDENCE_WRITE_FAILED")
+        self.assertIn("already exists", payload["error"]["message"])
         self.assertNotIn("run_id", payload)
+        self.assertEqual(self.store.read_text(encoding="utf-8"), "A file occupies the requested store path.")
 
     def test_evidence_storage_cannot_change_observed_state(self) -> None:
         after = self.root / "candidate"

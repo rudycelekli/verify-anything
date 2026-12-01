@@ -60,6 +60,8 @@ Copy the returned `run_id` into `verify-anything replay RUN_ID --evidence-dir .v
 
 Optional checks are reported and have no effect on the verdict. A demonstrated mandatory failure takes precedence over unknowns. Missing evidence cannot yield acceptance. Output is JSON and exit codes are stable across CLI verification and replay.
 
+Keep `--evidence-dir` outside the observed directories. If a file occupies that path, choose a fresh directory. If the filesystem is out of space or read-only, choose a writable volume with room for the evidence and verify again.
+
 ## Python SDK
 
 ```python

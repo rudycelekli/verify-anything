@@ -3,6 +3,7 @@
 ## 0.1.0a9
 
 - Added `demo --evidence-dir DIRECTORY --replay` to save and check replay of all three demo verdicts in one command.
+- Report common evidence storage failures, including occupied paths, permission errors, and full or read-only filesystems.
 
 ## 0.1.0a8
 
