@@ -207,6 +207,70 @@
     "verification_workflow_revision": "270dae8aeb7254c67bc1d0d9fb9feaef68355ff6",
     "wheel_url": "https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a8/verify_anything-0.1.0a8-py3-none-any.whl"
   },
+  "first_use_protocol_module_isolation": {
+    "routes": {
+      "public-download": {
+        "configurations": [
+          {
+            "eligible_for_independent_targets": false,
+            "machine": "x86_64",
+            "python": "3.12.16",
+            "report_sha256": "ac2dd164b9919bde8b1027903aea9b61f57c22e77214069922b4d04a21fa6e91",
+            "runner": "ubuntu-24.04",
+            "score_sha256": "5ad6961a3bced286eeacf05a33cbbe454388d4218e1c408ea465b55ca3c161bb",
+            "shadowed_module_ignored": true,
+            "synthetic_completion_scored": true,
+            "system": "Linux"
+          },
+          {
+            "eligible_for_independent_targets": false,
+            "machine": "arm64",
+            "python": "3.12.10",
+            "report_sha256": "6e9164b98ed4ef86d863cb6023eafd1f4cadaf0215c93b87335f760f733df073",
+            "runner": "macos-15",
+            "score_sha256": "328b6a039ecb6f3ef7347f8712a42c0f6877c39d2cacacaeb5261420304a18a2",
+            "shadowed_module_ignored": true,
+            "synthetic_completion_scored": true,
+            "system": "Darwin"
+          }
+        ],
+        "path": "docs/FIRST_USE_PROTOCOL.md",
+        "protocol_sha256": "48076ea094aed0c45e3b62ed078eb5d069f82fb6056434eacdedd542b677a226"
+      },
+      "supplied-wheel": {
+        "configurations": [
+          {
+            "eligible_for_independent_targets": false,
+            "machine": "x86_64",
+            "python": "3.12.16",
+            "report_sha256": "646c754e1902b29fb647f1353090cb5d41e32b8eb6bcb098ea936620a3ba0646",
+            "runner": "ubuntu-24.04",
+            "score_sha256": "618bdd0db2580c2d940107b21150fdf3c85da01a800b1f7dd8c0fa1d5f96f17c",
+            "shadowed_module_ignored": true,
+            "synthetic_completion_scored": true,
+            "system": "Linux"
+          },
+          {
+            "eligible_for_independent_targets": false,
+            "machine": "arm64",
+            "python": "3.12.10",
+            "report_sha256": "95c46feeea2fcda2e4e55bb30b5e845752ea4f49ad692873566859ba5eb3e25a",
+            "runner": "macos-15",
+            "score_sha256": "8b63a83e2e338b0835923d14277cdbef325457da8b61c4556414bcda710e6a19",
+            "shadowed_module_ignored": true,
+            "synthetic_completion_scored": true,
+            "system": "Darwin"
+          }
+        ],
+        "path": "docs/OFFLINE_FIRST_USE_PROTOCOL.md",
+        "protocol_sha256": "ee56e72fe03c19d0f03a89ff8136bce7aced252b0f65d846902c6b9155b580e8"
+      }
+    },
+    "scope": "automated-participant-protocol-rehearsal",
+    "verification_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46677552642",
+    "verification_workflow_revision": "4077da4bb94c44603743b03a159016e2bc08e490",
+    "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+  },
   "fixture_manifests_sha256": {
     "development-manifest.json": "efe969584bc010d98cba73a126552cd922878c8991fc5fc51b4594a0b8fc504f",
     "evaluator-manifest.json": "ea601ae73f7af3b9dec79de01b4ce4ac2bda766776c3de6494a4e3c757f595ff",

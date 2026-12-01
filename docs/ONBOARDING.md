@@ -118,6 +118,8 @@ The published-alpha workflow rehearses this import on Linux and macOS using the 
 
 The same workflow rehearses the supplied-wheel protocol separately. It retains `supplied-wheel-protocol.json` and `supplied-wheel-handoff-proof/` and checks that intake rejects a report with the correct wheel hash and a public download URL. The resulting synthetic score can be replayed with the same command below.
 
+The published alpha 8 rehearsal also checked both routes with a shadow verifier module on `PYTHONPATH`. The isolated demo and replay succeeded on Linux and macOS, and the workflow reproduced all four synthetic scores from their retained receipts. [Pinned protocol and report hashes](release-evidence/0.1.0a8.json) · [Hosted run](https://github.com/rudycelekli/verify-anything/actions/runs/46677552642)
+
 From a checkout of the workflow revision with the exact wheel installed, set the downloaded proof directory to mode `0700` and replay its score. Use the score hash recorded in `participant-protocol.json`.
 
 ```sh
