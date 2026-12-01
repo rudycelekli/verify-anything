@@ -24,7 +24,7 @@ on:
         required: false
         type: string
       intel_source_probe:
-        description: Try a local cryptography source build on the Intel macOS Python 3.12 runner
+        description: Try a local cryptography source build on each Intel macOS runner
         type: boolean
         default: false
 
@@ -139,7 +139,6 @@ jobs:
           WHEEL_SHA: ${{ inputs.wheel_sha }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           INTEL_SOURCE_PROBE: ${{ inputs.intel_source_probe }}
-          PYTHON_MINOR: ${{ matrix.python }}
         shell: bash
         run: |
           set -euo pipefail
@@ -177,7 +176,7 @@ jobs:
               print("no-pinned-wheel")
           PY
             )
-            if [[ "$wheel_scope" = no-pinned-wheel && "$INTEL_SOURCE_PROBE" = true && "$PYTHON_MINOR" = 3.12 ]]; then
+            if [[ "$wheel_scope" = no-pinned-wheel && "$INTEL_SOURCE_PROBE" = true ]]; then
               export EXTRAS_SCOPE=intel-source-probe
               bash "$GITHUB_WORKSPACE/.github/scripts/build-intel-cryptography.sh" "$requirements" "$build"
             elif [[ "$wheel_scope" = no-pinned-wheel ]]; then
@@ -226,6 +225,7 @@ jobs:
           import unittest
 
           import verify_anything
+          from cryptography.hazmat.backends.openssl.backend import backend
 
           expected = os.environ["VERSION"]
           installed = Path(verify_anything.__file__).resolve()
@@ -241,6 +241,7 @@ jobs:
               "version": expected, "wheel_sha256": os.environ["WHEEL_SHA"], "source_sha256": os.environ["SOURCE_SHA"],
               "python": platform.python_version(), "system": platform.system(), "machine": platform.machine(),
               "mcp_version": version("mcp"), "cryptography_version": version("cryptography"),
+              "openssl_version": backend.openssl_version_text(),
               "extras_scope": os.environ["EXTRAS_SCOPE"],
               "requirements_sha256": sha256(Path(sys.argv[1]).read_bytes()).hexdigest(),
               "tests": result.testsRun, "skipped": len(result.skipped), "passed": result.wasSuccessful(),
@@ -262,5 +263,6 @@ jobs:
             ${{ runner.temp }}/cryptography-probe/local-wheel.sha256
             ${{ runner.temp }}/cryptography-probe/toolchain.txt
             ${{ runner.temp }}/cryptography-probe/build.log
+            ${{ runner.temp }}/cryptography-probe/build-seconds.txt
           if-no-files-found: error
           retention-days: 30

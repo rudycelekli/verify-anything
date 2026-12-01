@@ -61,6 +61,8 @@ test -f "$OPENSSL_DIR/include/openssl/opensslv.h"
 } > "$destination/toolchain.txt"
 cat "$destination/toolchain.txt"
 
+build_started=$SECONDS
 "$builder" -I -m pip --isolated --disable-pip-version-check wheel --no-build-isolation --no-deps --no-cache-dir \
   "$destination/cryptography.tar.gz" --wheel-dir "$destination/wheelhouse" 2>&1 | tee "$destination/build.log"
+printf '%s\n' "$((SECONDS - build_started))" > "$destination/build-seconds.txt"
 (cd "$destination/wheelhouse" && shasum -a 256 *.whl) > "$destination/local-wheel.sha256"
