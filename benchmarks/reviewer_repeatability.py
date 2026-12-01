@@ -5,14 +5,68 @@ from pathlib import Path
 import sys
 
 from verify_anything import EvidenceStore, VerifyAnythingError
-from verify_anything.common import digest, fields, read_json, sha256
+from verify_anything.common import canonical_json, digest, fields, read_json, sha256, token
 
 from .reviewer import METHOD, _prepare_cases, _record_case, _replay_rows
-from .reviewer_manifest import load_frozen, private_path, private_root, read_bytes, require, write_document
+from .reviewer_manifest import LABELS, load_frozen, private_path, private_root, read_bytes, require, write_document
 
 
 PANEL_SIZE = 30
 REPETITIONS = 10
+CASE_FIELDS = ("family", "group", "risk", "expected")
+
+
+def repeatability_statistics(cases, execution_count):
+    stable = sum(case["stable"] for case in cases)
+    return {
+        "case_count": len(cases), "repetitions_per_case": REPETITIONS, "verified_executions": execution_count,
+        "stable_cases": stable,
+        "cases_matching_label_on_every_repetition": sum(case["matched_label"] for case in cases),
+        "repeatability_target_met": len(cases) == PANEL_SIZE and stable == len(cases),
+    }
+
+
+def assess_repeatability_report(report, manifest):
+    require(type(report.get("repeatability_target_met")) is bool, "repeatability report lacks its assessment result")
+    if "cases" not in report:
+        return "NOT_EVALUABLE"
+    cases = report["cases"]
+    require(type(cases) is list and 0 < len(cases) <= PANEL_SIZE and digest(report.get("panel_sha256")),
+            "invalid repeatability panel")
+    environments = report.get("evidence_environments")
+    require(type(environments) is dict and environments and all(
+        type(environment) is dict and pin == sha256(canonical_json(environment))
+        for pin, environment in environments.items()
+    ), "repeatability environment hashes do not match their reports")
+    frozen = {case["id"]: case for case in manifest["cases"]}
+    executions, receipts = set(), set()
+    for case in cases:
+        fields(case, ("id", *CASE_FIELDS, "stable", "matched_label", "observations"))
+        name = case["id"]
+        require(type(name) is str and name in frozen, "unknown or repeated repeatability case")
+        original = frozen.pop(name)
+        require(all(case[key] == original[key] for key in CASE_FIELDS), "repeatability case differs from frozen inputs")
+        observations = case["observations"]
+        require(type(observations) is list and len(observations) == REPETITIONS,
+                "repeatability case lacks ten observations")
+        verdicts = set()
+        for row in observations:
+            fields(row, ("evidence_sha256", "execution_id", "environment_sha256", "verdict", "elapsed_ns"))
+            execution, receipt, environment = (row[key] for key in ("execution_id", "evidence_sha256", "environment_sha256"))
+            require(token(execution) and execution not in executions and digest(receipt) and receipt not in receipts
+                    and digest(environment) and environment in environments
+                    and type(row["elapsed_ns"]) is int and row["elapsed_ns"] >= 0
+                    and row["verdict"] in LABELS,
+                    "invalid or repeated repeatability observation identity")
+            executions.add(execution)
+            receipts.add(receipt)
+            verdicts.add(row["verdict"])
+        require(case["stable"] is (len(verdicts) == 1) and case["matched_label"] is (verdicts == {case["expected"]}),
+                "repeatability case summary disagrees with its observations")
+    statistics = repeatability_statistics(cases, len(executions))
+    require(all(type(report.get(key)) is type(value) and report[key] == value for key, value in statistics.items()),
+            "repeatability report summary disagrees with its observations")
+    return "PASS" if statistics["repeatability_target_met"] else "FAIL"
 
 
 def _load_panel(root, path, pin, manifest, manifest_sha):
@@ -69,13 +123,10 @@ def repeat(root, *, manifest_path, manifest_sha, panel_path, panel_sha, evidence
             "expected": case["expected"], "stable": len(verdicts) == 1,
             "matched_label": verdicts == {case["expected"]}, "observations": observations,
         })
-    stable = sum(case["stable"] for case in cases)
     report = {
         "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
         "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "panel_sha256": panel_sha,
-        "case_count": len(cases), "repetitions_per_case": REPETITIONS, "verified_executions": len(identities),
-        "stable_cases": stable, "cases_matching_label_on_every_repetition": sum(case["matched_label"] for case in cases),
-        "repeatability_target_met": len(cases) == PANEL_SIZE and stable == len(cases),
+        **repeatability_statistics(cases, len(identities)),
         "release_qualified": False, "evidence_environments": environments, "cases": cases,
     }
     pin = write_document(destination, report)

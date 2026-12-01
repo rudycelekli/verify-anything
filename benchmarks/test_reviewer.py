@@ -368,6 +368,26 @@ class ReviewerKitTests(unittest.TestCase):
             report = read_json((root / "partial.json").read_bytes())
             self.assertEqual((report["routine_cases"], report["metered_cases"]), (2, 1))
             self.assertEqual(report["verification_latency_p95_ns"], 1_000_000_000)
+            packet_options = dict(manifest_path="manifest.json", manifest_sha=manifest_sha)
+            candidate = score(root, "manifest.json", manifest_sha, "evidence", "receipts.json", index_sha, "candidate.json")
+            candidate_ref = ("candidate", "candidate.json", candidate["report_sha256"])
+            cost_bytes = (root / "full.json").read_bytes()
+            assemble(root, **packet_options, output="packet.json",
+                     reports=[candidate_ref, ("cost", "full.json", sha256(cost_bytes))])
+            self.assertEqual(read_json((root / "packet.json").read_bytes())["reports"]["cost"]["status"], "PASS")
+            cost = read_json(cost_bytes)
+            edits = (
+                ({"paired_verification_cost_micros": 0}, "summary disagrees"),
+                ({"observations": [cost["observations"][0] | {"evidence_sha256": "a" * 64}, *cost["observations"][1:]]},
+                 "different candidate evidence"),
+            )
+            for edit, message in edits:
+                with self.subTest(message=message):
+                    path = f"edited-{message.split()[0]}.json"
+                    pin = write_document(root / path, cost | edit)
+                    with self.assertRaisesRegex(VerifyAnythingError, message):
+                        assemble(root, **packet_options, output="invalid.json", reports=[candidate_ref, ("cost", path, pin)])
+                    self.assertFalse((root / "invalid.json").exists())
             bad = full["observations"][0] | {"evidence_sha256": "0" * 64}
             with self.assertRaisesRegex(VerifyAnythingError, "different verifier evidence"):
                 assess("bad", full | {"observations": [bad]})
@@ -504,7 +524,8 @@ class ReviewerKitTests(unittest.TestCase):
                 packet = read_json((root / "complete.json").read_bytes())
                 self.assertEqual(packet["unresolved_reports"],
                                  {"candidate": "NOT_EVALUABLE", "comparison": "NOT_EVALUABLE",
-                                  "reproduction": "NOT_EVALUABLE"})
+                                  "reproduction": "NOT_EVALUABLE", "repeatability": "NOT_EVALUABLE",
+                                  "cost": "NOT_EVALUABLE"})
                 self.assertFalse(packet["release_qualified"])
                 decision = {
                     "schema_version": 1, "packet_sha256": sha256((root / "complete.json").read_bytes()),
@@ -621,6 +642,21 @@ class ReviewerKitTests(unittest.TestCase):
             self.assertEqual(len({row["evidence_sha256"] for row in observations}), 20)
             evidence = EvidenceStore(root / "repeat-evidence")
             self.assertEqual(evidence.replay(observations[0]["evidence_sha256"]).verdict.value, "ACCEPTED")
+            packet_options = dict(manifest_path="manifest.json", manifest_sha=manifest_sha)
+            reference = ("repeatability", "repeat.json", outcome["report_sha256"])
+            assemble(root, **packet_options, output="packet.json", reports=[reference])
+            self.assertEqual(read_json((root / "packet.json").read_bytes())["reports"]["repeatability"]["status"], "FAIL")
+            for path, edit, message in (
+                ("inflated.json", report | {"repeatability_target_met": True}, "summary disagrees"),
+                ("duplicate.json", report | {"cases": [report["cases"][0] | {
+                    "observations": [observations[0], observations[0], *observations[2:10]],
+                }, report["cases"][1]]}, "repeated repeatability observation"),
+            ):
+                with self.subTest(path=path):
+                    pin = write_document(root / path, edit)
+                    with self.assertRaisesRegex(VerifyAnythingError, message):
+                        assemble(root, **packet_options, output="invalid.json", reports=[("repeatability", path, pin)])
+                    self.assertFalse((root / "invalid.json").exists())
 
     def test_operator_packet_copies_only_pinned_inputs_without_private_case_paths(self):
         with TemporaryDirectory() as temporary:

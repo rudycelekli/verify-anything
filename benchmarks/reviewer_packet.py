@@ -9,11 +9,13 @@ from verify_anything import VerifyAnythingError
 from verify_anything.common import canonical_json, digest, fields, read_json, sha256
 
 from .protected_comparison import BASELINES
-from .reviewer import PANEL_GATES, PANEL_GATE_SPECS, _gate, candidate_gate_specs
+from .reviewer import METHOD, PANEL_GATES, PANEL_GATE_SPECS, _gate, candidate_gate_specs
+from .reviewer_cost import assess_cost_report
 from .reviewer_manifest import (
     CUSTOM_PROFILE, load_frozen, private_path, private_root, read_bytes, require, write_document,
 )
 from .reviewer_reproduction import technical_status
+from .reviewer_repeatability import assess_repeatability_report
 
 
 REPORTS = ("lineage", "candidate", "comparison", "repeatability", "cost")
@@ -144,18 +146,38 @@ def _status(role, report, manifest):
             return _comparison_status(report, len(manifest["cases"]))
         return "RECORDED"
     elif role == "cost":
-        status = report.get("routine_cost_target")
-        require(status in ("PASS", "FAIL", "NOT_EVALUABLE") and digest(report.get("receipt_index_sha256")),
-                "invalid cost target or receipt index identity")
-        return status
+        return assess_cost_report(report, manifest)
     elif role == "lineage":
         result = report.get("declared_separation_checks_passed")
     elif role == "repeatability":
-        result = report.get("repeatability_target_met")
+        return assess_repeatability_report(report, manifest)
     else:
         return _candidate_status(report, manifest)
     require(type(result) is bool, f"{role} report lacks its assessment result")
     return "PASS" if result else "FAIL"
+
+
+def _bind_cost_rows(cost, candidate):
+    require(cost["receipt_index_sha256"] == candidate["receipt_index_sha256"],
+            "cost report used different verified executions")
+    if "observations" not in cost:
+        return
+    rows = candidate.get("observations")
+    require(type(rows) is list and all(type(row) is dict and type(row.get("id")) is str for row in rows),
+            "candidate report lacks observations for cost binding")
+    by_id = {row["id"]: row for row in rows}
+    require(len(by_id) == len(rows), "candidate report repeats observation IDs")
+    for routine in cost["observations"]:
+        row = by_id.get(routine["id"], {})
+        methods = row.get("methods")
+        result = methods.get(METHOD) if type(methods) is dict else None
+        require(row.get("evidence_sha256") == routine["evidence_sha256"]
+                and type(result) is dict and result.get("verdict") == routine["verdict"],
+                "routine cost observation used different candidate evidence")
+        if "verification_elapsed_ns" in routine:
+            elapsed = result.get("elapsed_ns")
+            require(type(elapsed) is int and 0 <= elapsed <= routine["verification_elapsed_ns"],
+                    "routine cost latency is shorter than the recorded candidate execution")
 
 
 def build_packet(root, *, manifest, manifest_sha, reports):
@@ -168,8 +190,7 @@ def build_packet(root, *, manifest, manifest_sha, reports):
         loaded[role] = report
     if "candidate" in loaded:
         if "cost" in loaded:
-            require(loaded["cost"]["receipt_index_sha256"] == loaded["candidate"]["receipt_index_sha256"],
-                    "cost report used different verified executions")
+            _bind_cost_rows(loaded["cost"], loaded["candidate"])
         if "comparison" in loaded:
             require(loaded["comparison"]["reviewer_report_sha256"] == entries["candidate"]["sha256"],
                     "comparison report used a different candidate report")

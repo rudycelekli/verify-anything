@@ -10,7 +10,10 @@ from verify_anything import EvidenceStore, VerifyAnythingError
 from verify_anything.common import digest, fields, read_json, sha256
 
 from .reviewer import METHOD, _load_index, _replay_rows
-from .reviewer_manifest import load_frozen, private_path, private_root, read_bytes, require, write_document
+from .reviewer_manifest import LABELS, load_frozen, private_path, private_root, read_bytes, require, write_document
+
+
+AMOUNT_FIELDS = ("task_cost_micros", "verification_cost_micros", "verification_elapsed_ns")
 
 
 def _pinned(root, path, pin):
@@ -41,16 +44,63 @@ def _measurements(ledger, plan_sha, index, case_ids):
             and ledger["plan_sha256"] == plan_sha, "cost ledger refers to a different plan")
     require(type(ledger["observations"]) is list, "cost observations must be an array")
     measurements = {}
-    amounts = ("task_cost_micros", "verification_cost_micros", "verification_elapsed_ns")
     for row in ledger["observations"]:
-        fields(row, ("id", "evidence_sha256", *amounts))
+        fields(row, ("id", "evidence_sha256", *AMOUNT_FIELDS))
         name = row["id"]
         require(type(name) is str and name in case_ids and name not in measurements, "unknown or repeated cost case")
         require(row["evidence_sha256"] == index[name], "cost observation refers to different verifier evidence")
-        require(all(type(row[key]) is int and 0 <= row[key] < 2**63 for key in amounts),
+        require(all(type(row[key]) is int and 0 <= row[key] < 2**63 for key in AMOUNT_FIELDS),
                 "cost amounts and latency must be nonnegative bounded integers")
         measurements[name] = row
     return measurements
+
+
+def cost_statistics(observations):
+    measured = [row for row in observations if "task_cost_micros" in row]
+    pairs = [(row["task_cost_micros"], row["verification_cost_micros"])
+             for row in measured if row["task_cost_micros"]]
+    producer_total = sum(producer for producer, _ in pairs)
+    verifier_total = sum(verifier for _, verifier in pairs)
+    timings = sorted(row["verification_elapsed_ns"] for row in measured)
+    complete = bool(observations) and len(pairs) == len(observations)
+    target = "NOT_EVALUABLE" if not complete else "PASS" if 5 * verifier_total <= producer_total else "FAIL"
+    return {
+        "routine_cases": len(observations), "metered_cases": len(measured), "cases_with_nonzero_task_cost": len(pairs),
+        "paired_task_cost_micros": producer_total, "paired_verification_cost_micros": verifier_total,
+        "paired_cost_ratio": verifier_total / producer_total if producer_total else None,
+        "cases_over_20_percent": sum(5 * verifier > producer for producer, verifier in pairs),
+        "verification_latency_samples": len(timings),
+        "verification_latency_p95_ns": timings[ceil(0.95 * len(timings)) - 1] if timings else None,
+        "routine_cost_target": target,
+    }
+
+
+def assess_cost_report(report, manifest):
+    target = report.get("routine_cost_target")
+    require(target in ("PASS", "FAIL", "NOT_EVALUABLE") and digest(report.get("receipt_index_sha256")),
+            "invalid cost target or receipt index identity")
+    if "observations" not in report:
+        return "NOT_EVALUABLE"
+    observations = report["observations"]
+    require(type(observations) is list and observations, "cost report needs routine observations")
+    cases = {case["id"] for case in manifest["cases"]}
+    for row in observations:
+        fields(row, ("id", "evidence_sha256", "verdict"), (*AMOUNT_FIELDS, "cost_ratio"))
+        name = row["id"]
+        require(type(name) is str and name in cases and digest(row["evidence_sha256"])
+                and row["verdict"] in LABELS, "invalid or repeated routine observation")
+        cases.remove(name)
+        if any(key in row for key in (*AMOUNT_FIELDS, "cost_ratio")):
+            require(all(type(row.get(key)) is int and 0 <= row[key] < 2**63 for key in AMOUNT_FIELDS)
+                    and "cost_ratio" in row, "invalid reported routine costs")
+            producer, verifier = row["task_cost_micros"], row["verification_cost_micros"]
+            expected = verifier / producer if producer else None
+            require(type(row["cost_ratio"]) is type(expected) and row["cost_ratio"] == expected,
+                    "routine observation ratio disagrees with its costs")
+    statistics = cost_statistics(observations)
+    require(all(key in report and type(report[key]) is type(value) and report[key] == value
+                for key, value in statistics.items()), "cost report summary disagrees with its observations")
+    return statistics["routine_cost_target"]
 
 
 def score_cost(root, *, manifest_path, manifest_sha, index_path, index_sha, evidence_path,
@@ -71,7 +121,6 @@ def score_cost(root, *, manifest_path, manifest_sha, index_path, index_sha, evid
     store = EvidenceStore(store_path)
     replayed, _ = _replay_rows(panel, index, store)
     observations = []
-    ratios = []
     for row in replayed:
         name = row["id"]
         measured = measurements.get(name)
@@ -82,30 +131,18 @@ def score_cost(root, *, manifest_path, manifest_sha, index_path, index_sha, evid
                     "total verifier latency is shorter than the recorded core execution")
             producer, verifier = measured["task_cost_micros"], measured["verification_cost_micros"]
             observation.update(measured, cost_ratio=verifier / producer if producer else None)
-            if producer:
-                ratios.append((producer, verifier))
         observations.append(observation)
 
-    producer_total = sum(producer for producer, _ in ratios)
-    verifier_total = sum(verifier for _, verifier in ratios)
-    complete = len(ratios) == len(observations)
-    target = "NOT_EVALUABLE" if not complete else "PASS" if 5 * verifier_total <= producer_total else "FAIL"
-    timings = sorted(row["verification_elapsed_ns"] for row in measurements.values())
+    statistics = cost_statistics(observations)
     report = {
         "schema_version": 1, "classification": manifest["classification"], "manifest_sha256": manifest_sha,
         "wheel_sha256": manifest.get("wheel", {}).get("sha256"), "receipt_index_sha256": index_sha,
         "plan_sha256": plan_sha, "ledger_sha256": ledger_sha, "currency": plan["currency"],
         "accounting_basis_sha256": plan["accounting_basis_sha256"],
-        "routine_cases": len(observations), "metered_cases": len(measurements), "cases_with_nonzero_task_cost": len(ratios),
-        "paired_task_cost_micros": producer_total, "paired_verification_cost_micros": verifier_total,
-        "paired_cost_ratio": verifier_total / producer_total if producer_total else None,
-        "cases_over_20_percent": sum(5 * verifier > producer for producer, verifier in ratios),
-        "verification_latency_samples": len(timings),
-        "verification_latency_p95_ns": timings[ceil(0.95 * len(timings)) - 1] if timings else None,
-        "routine_cost_target": target, "observations": observations, "release_qualified": False,
+        **statistics, "observations": observations, "release_qualified": False,
     }
     address = write_document(destination, report)
-    return address, target
+    return address, statistics["routine_cost_target"]
 
 
 def main():
