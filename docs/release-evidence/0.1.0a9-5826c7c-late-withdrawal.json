@@ -9,6 +9,17 @@
     "release_qualified": false,
     "thresholds_met": true
   },
+  "compatibility": {
+    "core_configurations_passed": 16,
+    "extra_configurations_passed": 16,
+    "harness_revision": "c8ad810d3ade5efbe62e78d4c1d11a2b96304a17",
+    "intel_source_probe": true,
+    "jobs_passed": 18,
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46704907440",
+    "summary_archive_sha256": "0c61dcec9dbf77f57ef26663c3ccf954434b514c7b9c22bb3b973a617a0cdb24",
+    "summary_artifact_id": 15520300510,
+    "summary_report_sha256": "a0d5b6f913adf7519f83dec4d99f4b32df06095493eaa19dfb143649cec8e87f"
+  },
   "distributions": {
     "verify_anything-0.1.0a9-py3-none-any.whl": {
       "sha256": "91d38efad1a48225c37b80d7594f8a1667f2476664563c63e6254b1117724b26"
