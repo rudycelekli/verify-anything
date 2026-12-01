@@ -73,5 +73,8 @@ fi
 "$python" -m benchmarks.onboarding \
     --wheel "$wheel" --wheel-sha256 "$wheel_sha" --version "$version" --runs 5 --replay-demo \
     --out "$results/onboarding-report.json" || status=1
+if [ -f benchmarks/demo_handoff.py ]; then
+    "$python" -m benchmarks.demo_handoff produce "$results/demo-handoff" || status=1
+fi
 printf 'Wrote benchmark reports to %s\n' "$results"
 exit "$status"
