@@ -14,7 +14,7 @@ from .reviewer_manifest import (
     private_path, private_root, read_bytes, require, rules_sha256, write_document,
 )
 from .reviewer_mutations import evaluate_mutations, load_mutations
-from .run import canonical, summary
+from .run import canonical, complete_receipt, summary
 
 METHOD = "reviewer_replayed_verifier"
 BOOTSTRAP_REPLICATES = 1_000
@@ -121,16 +121,24 @@ def _replay_rows(manifest: dict, index: dict, store: EvidenceStore) -> tuple[lis
         require(frozen_at <= started <= finished, "receipt timestamps precede freeze or violate run ordering")
         require(original["execution_id"] not in execution_ids, "duplicate execution identity")
         replayed = store.replay(address)  # Recomputes built-ins and consults the evidence revocation ledger.
+        environment = original["environment"]
+        verdict = replayed.verdict.value
         execution_ids.add(original["execution_id"])
-        environments[original["environment_sha256"]] = original["environment"]
-        rows.append({
+        environments[original["environment_sha256"]] = environment
+        row = {
             "id": case["id"], "group": case["group"], "template": case["group"],
             "family": case["family"], "risk": case["risk"],
             "expected": case["expected"], "evidence_sha256": address,
             "execution_id": original["execution_id"],
             "environment_sha256": original["environment_sha256"],
-            "methods": {METHOD: {"verdict": replayed.verdict.value, "elapsed_ns": original["timing_ns"]["total"]}},
-        })
+            "methods": {METHOD: {"verdict": verdict, "elapsed_ns": original["timing_ns"]["total"]}},
+        }
+        if verdict == "ACCEPTED":
+            row["acceptance_receipt_complete"] = complete_receipt(original, case["contract"]["sha256"]) and all(
+                environment.get(name)
+                for name in ("engine", "python", "implementation", "system", "system_release", "machine")
+            )
+        rows.append(row)
     return rows, environments
 
 
@@ -218,6 +226,12 @@ def score(
 
     matrix = describe(rows)
     gates = _thresholds_report(manifest, matrix, rows)
+    accepted = [row for row in rows if row["methods"][METHOD]["verdict"] == "ACCEPTED"]
+    incomplete = [row["id"] for row in accepted if not row["acceptance_receipt_complete"]]
+    complete = len(accepted) - len(incomplete)
+    gates["minimum_accepted_receipt_completeness"] = _gate(
+        complete / len(accepted) if accepted else None, ">=", 1.0, observations=len(accepted),
+    )
     mutations = evaluate_mutations(plan, mutation_plan_sha, rows, METHOD) if plan else None
     if mutations:
         total = mutations["total"]
@@ -244,6 +258,9 @@ def score(
         "engine_version": manifest["engine_version"], "frozen_at": manifest["frozen_at"], "scored_at": now(),
         "evidence_environments": environments, "case_count": len(rows),
         "aggregate": matrix, "gates": gates,
+        "accepted_receipt_completeness": {
+            "accepted": len(accepted), "complete": complete, "incomplete_case_ids": incomplete,
+        },
         "by_family": {
             family: describe([row for row in rows if row["family"] == family])
             for family in sorted({row["family"] for row in rows})

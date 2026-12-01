@@ -94,6 +94,27 @@ def run_example(root: Path) -> tuple[str, str]:
 
 
 class ReviewerKitTests(unittest.TestCase):
+    def test_receipt_completeness_gate_reports_missing_evidence_and_empty_denominator(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            stage_example(root)
+            frozen, index = run_example(root)
+            with patch("benchmarks.reviewer.complete_receipt", return_value=False):
+                outcome = score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "incomplete.json")
+            report = read_json((root / "incomplete.json").read_bytes())
+            self.assertEqual(report["accepted_receipt_completeness"],
+                             {"accepted": 1, "complete": 0, "incomplete_case_ids": ["positive"]})
+            self.assertEqual(report["gates"]["minimum_accepted_receipt_completeness"]["status"], "FAIL")
+            self.assertFalse(outcome["thresholds_met"])
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            make_draft(root, [make_case(root, "rejected", "REJECTED", b"incorrect result")])
+            frozen, index = run_example(root)
+            score(root, "manifest.json", frozen, "evidence", "receipts.json", index, "report.json")
+            report = read_json((root / "report.json").read_bytes())
+            gate = report["gates"]["minimum_accepted_receipt_completeness"]
+            self.assertEqual((gate["status"], gate["observations"]), ("NOT_EVALUABLE", 0))
+
     def test_equivalence_retains_abstentions_and_rejects_double_counted_roles(self):
         with TemporaryDirectory() as temporary:
             root = private_root(temporary)
@@ -428,6 +449,9 @@ class ReviewerKitTests(unittest.TestCase):
             self.assertFalse(report["release_qualified"])
             self.assertEqual(report["classification"], "synthetic-validation")
             self.assertEqual(report["case_count"], 3)
+            self.assertEqual(report["accepted_receipt_completeness"],
+                             {"accepted": 1, "complete": 1, "incomplete_case_ids": []})
+            self.assertEqual(report["gates"]["minimum_accepted_receipt_completeness"]["status"], "PASS")
             self.assertEqual(set(report["by_family"]), {"software", "data", "filesystem"})
             self.assertEqual(set(report["by_risk"]), {"low", "medium", "critical"})
             self.assertEqual(report["aggregate"]["cluster_bootstrap_descriptive_only"]["clusters"], 3)

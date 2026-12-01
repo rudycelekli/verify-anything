@@ -92,6 +92,8 @@ For standalone scoring, transfer the whole evidence store, including its revocat
 
 The scorer returns 0 when the preregistered thresholds are met, 1 when any gate fails or cannot be evaluated, and 2 when intake or replay fails. A qualified local exercise has a verified case set and report. Every report leaves `release_qualified` false pending independent adjudication, representative competitor baselines, security and reproducibility checks, and release approval.
 
+For V-06, the scorer checks the original receipts for every accepted replay. The completeness section gives the accepted denominator, complete receipts, and IDs of any incomplete cases. The audited fields include contract and snapshot digests, checker versions and outcomes, environment identity, provenance, and run timestamps. The target is 100%. A run with zero accepted receipts is unevaluable for this gate. Missing or corrupt stored evidence still blocks scoring during replay.
+
 ### Score protected mutations
 
 For V-04, have an independent adjudicator identify invalid output mutations and their corresponding valid controls. Before execution, log a private mutation plan's SHA-256. Use `schema_version` 1, the frozen `manifest_sha256`, an `adjudicator` identifier, and a `pairs` array. Each pair gives the frozen case IDs as `mutant` and `control`, and a short `operator` identifier for the change. The cases share a dependence group, contract rules, and before snapshot, with distinct after snapshots and opposite labels. Keep the adjudicator's rationale, excluded mutations, and evidence of independence in the private study record.
