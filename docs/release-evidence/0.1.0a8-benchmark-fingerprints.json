@@ -38,5 +38,23 @@
   "protected_evaluation_measured": false,
   "schema_version": 1,
   "scope": "Synthetic release benchmark outcome reproducibility",
-  "source_revision": "b0e1ba26c8e2064ce141186ad9004df875312048"
+  "source_revision": "b0e1ba26c8e2064ce141186ad9004df875312048",
+  "verification": {
+    "platforms": {
+      "macos-15": {
+        "artifact_id": 15536861149,
+        "artifact_sha256": "08c10f3d5e40af3f784aeaa4171bce63a0e4dd051880590b8dea4b18bf53b095",
+        "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46737940599/job/142966854098",
+        "matched": true
+      },
+      "ubuntu-24.04": {
+        "artifact_id": 15536468266,
+        "artifact_sha256": "c30daa1b0be4d34fb45c82f131a0c1b20994317ee5819f3e9358ca97d092c48b",
+        "job": "https://github.com/rudycelekli/verify-anything/actions/runs/46737940599/job/142966854532",
+        "matched": true
+      }
+    },
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46737940599",
+    "source_revision": "dc880d6e6a47c0bff86fd5aef812f70df839bb09"
+  }
 }
