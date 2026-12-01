@@ -547,6 +547,25 @@ else:
             self.assertCountEqual([row["error_kind"] for row in results if row["verdict"] == "ERROR"],
                                   ["timeout", "execution-failed", "invalid-output", "invalid-output"])
             self.assertTrue(all(row["elapsed_ns"] > 0 for row in results))
+            checkpoint_dir = "progress"
+            with patch("benchmarks.operator_packet._execute_case",
+                       side_effect=[{"verdict": "ACCEPTED", "elapsed_ns": 10}, KeyboardInterrupt]):
+                with self.assertRaises(KeyboardInterrupt):
+                    run_method(root / "packet", work, **(options | {"output": "resumed.json"}),
+                               checkpoint_dir=checkpoint_dir)
+            self.assertFalse((work / "resumed.json").exists())
+            with patch("benchmarks.operator_packet._execute_case", return_value={"verdict": "REJECTED", "elapsed_ns": 20}
+                       ) as execute:
+                run_method(root / "packet", work, **(options | {"output": "resumed.json"}), checkpoint_dir=checkpoint_dir)
+            self.assertEqual(execute.call_count, 3)
+            resumed = read_json((work / "resumed.json").read_bytes())["observations"]
+            self.assertEqual(resumed[0]["elapsed_ns"], 10)
+            self.assertEqual(resumed[1]["error_kind"], "interrupted")
+            self.assertEqual(resumed[1]["elapsed_ns"], 0)
+            with self.assertRaisesRegex(VerifyAnythingError, "checkpoint identity differs"):
+                run_method(root / "packet", work, **(options | {"output": "different.json",
+                                                               "method": "independent_reference"}),
+                           checkpoint_dir=checkpoint_dir)
             (work / "method.py").write_bytes(b"changed")
             with self.assertRaisesRegex(VerifyAnythingError, "implementation differs"):
                 run_method(root / "packet", work, **(options | {"output": "changed.json"}))

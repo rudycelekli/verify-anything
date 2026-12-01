@@ -17,7 +17,8 @@ from .run import canonical, paired_comparison, summary, timings
 BASELINES = ("task_tests", "independent_reference", "model_judge")
 VERDICTS = ("ACCEPTED", "REJECTED", "INCONCLUSIVE", "ERROR")
 METHOD_PINS = ("implementation_sha256", "protocol_sha256")
-ERROR_KINDS = ("timeout", "execution-failed", "invalid-output", "unavailable", "not-run")
+ERROR_KINDS = ("timeout", "execution-failed", "invalid-output", "unavailable", "not-run", "interrupted")
+UNTIMED_ERRORS = ("not-run", "interrupted")
 
 
 def _read(root, path, identity):
@@ -99,7 +100,7 @@ def _observation(row):
     if "error_kind" in row:
         kind = row["error_kind"]
         require(verdict == "ERROR" and kind in ERROR_KINDS, "invalid baseline error kind")
-        require(kind != "not-run" or elapsed == 0, "an unattempted baseline cannot report runtime")
+        require(kind not in UNTIMED_ERRORS or elapsed == 0, "an unattempted or interrupted baseline cannot report runtime")
         result["error_kind"] = kind
     return result
 
@@ -128,7 +129,7 @@ def _baseline(document, plan, plan_sha, cases):
 def _method_report(rows, method):
     outcomes = [row["methods"][method] for row in rows]
     errors = Counter(item.get("error_kind", "unspecified") for item in outcomes if item["verdict"] == "ERROR")
-    timed = [item for item in outcomes if item.get("error_kind") != "not-run"]
+    timed = [item for item in outcomes if item.get("error_kind") not in UNTIMED_ERRORS]
     return summary(rows, method, bootstrap=BOOTSTRAP_REPLICATES) | {
         "time": timings([item["elapsed_ns"] for item in timed]),
         "execution": {

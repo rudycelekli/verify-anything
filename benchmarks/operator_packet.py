@@ -1,7 +1,7 @@
 """Stage, verify, or seal results for a private baseline packet."""
 
 import argparse
-from contextlib import suppress
+from contextlib import nullcontext, suppress
 import os
 from pathlib import Path
 from selectors import DefaultSelector, EVENT_READ
@@ -16,7 +16,8 @@ from verify_anything.common import digest, fields, read_json, sha256
 from verify_anything.contract import MAX_CONTRACT_BYTES, snapshot_limits
 from verify_anything.snapshot import capture
 
-from .protected_comparison import BASELINES, _observation, _packet_cases, _plan_cases
+from .operator_checkpoint import checkpoint
+from .protected_comparison import BASELINES, UNTIMED_ERRORS, _observation, _packet_cases, _plan_cases
 from .reviewer_manifest import load_frozen, private_path, private_root, read_bytes, require, write_document
 
 
@@ -160,7 +161,7 @@ def _execute_case(script, case, directory, timeout):
         else:
             result = read_json(output)
             fields(result, ("verdict",), ("error_kind",))
-            require(result.get("error_kind") != "not-run", "executed baseline cannot report not-run")
+            require(result.get("error_kind") not in UNTIMED_ERRORS, "invalid error kind for an executed case")
             return _observation(result | {"elapsed_ns": perf_counter_ns() - started})
     except (TimeoutError, subprocess.TimeoutExpired):
         result = {"verdict": "ERROR", "error_kind": "timeout"}
@@ -171,7 +172,7 @@ def _execute_case(script, case, directory, timeout):
     return result | {"elapsed_ns": perf_counter_ns() - started}
 
 
-def run_method(packet, work, *, plan_sha, method, implementation, protocol, output):
+def run_method(packet, work, *, plan_sha, method, implementation, protocol, output, checkpoint_dir=None):
     destination = _report_destination(packet, work, output)
     plan, cases = _checked_packet(packet, plan_sha)
     pins, source, instructions = _pinned_method(work, plan, method, implementation, protocol)
@@ -180,17 +181,36 @@ def run_method(packet, work, *, plan_sha, method, implementation, protocol, outp
     require(type(settings["schema_version"]) is int and settings["schema_version"] == 1, "invalid baseline protocol version")
     timeout = settings["timeout_seconds"]
     require(type(timeout) is int and 1 <= timeout <= 300, "baseline timeout must be between 1 and 300 seconds")
-    with TemporaryDirectory(prefix=".baseline-run-", dir=work) as temporary:
+    progress = nullcontext()
+    if checkpoint_dir is not None:
+        directory = private_path(work, checkpoint_dir)
+        require(not (directory.is_relative_to(packet) or destination.is_relative_to(directory)),
+                "checkpoint must be separate from the input packet and report")
+        identity = {
+            "schema_version": 1, "method": method, "plan_sha256": plan_sha, **pins,
+            "harness_sha256": {
+                name: sha256(Path(__file__).with_name(name).read_bytes())
+                for name in ("operator_packet.py", "operator_checkpoint.py", "protected_comparison.py")
+            },
+            "python": sys.version, "interpreter": sys.executable,
+            "host": list(os.uname()),
+        }
+        progress = checkpoint(directory, identity)
+    with progress as journal, TemporaryDirectory(prefix=".baseline-run-", dir=work) as temporary:
         scratch = Path(temporary).resolve()
         script = scratch / "method.py"
         script.write_bytes(source)
         rows = {}
-        for identifier in cases:
+        for identifier, row in cases.items():
             case = private_path(packet, f"cases/{identifier}")
-            with TemporaryDirectory(prefix="case-", dir=scratch) as directory:
-                rows[identifier] = _execute_case(script, case, Path(directory), timeout)
-    _checked_packet(packet, plan_sha)
-    return _sealed(destination, plan_sha, method, pins, cases, rows)
+
+            def execute(case=case):
+                with TemporaryDirectory(prefix="case-", dir=scratch) as directory:
+                    return _execute_case(script, case, Path(directory), timeout)
+
+            rows[identifier] = journal.record(identifier, row["input_sha256"], execute) if journal else execute()
+        _checked_packet(packet, plan_sha)
+        return _sealed(destination, plan_sha, method, pins, cases, rows)
 
 
 def stage_packet(root, manifest, manifest_sha, plan_path, plan_sha, output):
@@ -243,6 +263,8 @@ def main():
             command.add_argument(f"--{name}", required=True)
         if action == "seal":
             command.add_argument("--observations", required=True)
+        else:
+            command.add_argument("--checkpoint-dir", help="private directory for starting or resuming a baseline run")
     args = parser.parse_args()
     try:
         if args.command == "stage":
@@ -256,13 +278,16 @@ def main():
                            protocol=args.protocol, output=args.out)
             packet, work = private_root(args.packet), private_root(args.work_root)
             if args.command == "run":
-                address = run_method(packet, work, **options)
+                address = run_method(packet, work, checkpoint_dir=args.checkpoint_dir, **options)
             else:
                 address = seal_report(packet, work, observations=args.observations, **options)
             print(address)
             return 0
         print(f"verified_cases={count}")
         return 0
+    except KeyboardInterrupt:
+        print("operator packet: baseline interrupted", file=sys.stderr)
+        return 130
     except (KeyError, TypeError, ValueError, OSError) as error:
         print(f"operator packet: {error}", file=sys.stderr)
         return 2
