@@ -50,8 +50,14 @@ def _archive(document, wheel, release, license_bytes):
     return output.getvalue()
 
 
-def qualify(document, wheel, release, license_bytes):
+def qualify(document, wheel, release, license_bytes, *, published_archive=None):
     bundle = _archive(document, wheel, release, license_bytes)
+    if published_archive is not None:
+        with published_archive.open("rb") as source:
+            published = source.read(len(bundle) + 1)
+        if published != bundle:
+            raise ValueError("published demo archive differs from the deterministic rebuild")
+        bundle = published
     with TemporaryDirectory(prefix="verify-anything-bundled-demo-") as temporary:
         root = Path(temporary).resolve()
         execution = root / "offline demo"
@@ -72,6 +78,7 @@ def qualify(document, wheel, release, license_bytes):
         "host": {"system": platform.system(), "python": platform.python_version(), "machine": platform.machine()},
         "accepted_replay": True, "changed_wheel_rejected": True, "existing_environment_preserved": True,
         "elapsed_ms": elapsed, "independent_onboarding_measured": False,
+        **({"public_archive_matches_rebuild": True} if published_archive is not None else {}),
     }
 
 
@@ -81,11 +88,13 @@ def main():
         parser.add_argument(f"--{argument}", type=Path, required=True)
     for argument in ("repository", "version", "wheel-sha256"):
         parser.add_argument(f"--{argument}", required=True)
+    parser.add_argument("--published-archive", type=Path, help="verify these downloaded ZIP bytes against the rebuild before running them")
     args = parser.parse_args()
     try:
         release = GitHubWheel(args.repository, args.version, args.wheel_sha256)
         wheel = PinnedWheel.read(args.wheel, release.digest)
-        bundle, report = qualify(args.readme.read_bytes(), wheel, release, args.license.read_bytes())
+        bundle, report = qualify(args.readme.read_bytes(), wheel, release, args.license.read_bytes(),
+                                 published_archive=args.published_archive)
         with args.archive.open("xb") as destination:
             destination.write(bundle)
         with args.report.open("xb") as destination:

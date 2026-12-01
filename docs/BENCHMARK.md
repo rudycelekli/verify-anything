@@ -219,6 +219,8 @@ python -m benchmarks.offline_demo_bundle --readme README.md --license LICENSE \
   --archive rebuilt-offline-demo.zip --report offline-demo-report.json
 ```
 
+Add `--published-archive verify-anything-0.1.0a8-offline-demo.zip` to check a downloaded copy against the rebuild before executing it. The published-alpha workflow downloads the public ZIP on both platforms and checks it against its recorded archive hash and the README and license from the original build revision. This keeps the public download check tied to the released ZIP as the main branch evolves.
+
 ### Batch contract comparison
 
 One CSV rule change was tested across 32 requested runs. The candidate compared 30 synthetic alpha 8 receipts and recorded two unavailable runs, one revoked and one missing. Ten changed from accepted to rejected, ten changed from rejected to accepted, and ten stayed rejected. All five Apple silicon CLI runs produced identical JSON without the original input directories. The median was 103 ms including process startup. [Exact candidate evidence](release-evidence/0.1.0a9-bd1378e.json)

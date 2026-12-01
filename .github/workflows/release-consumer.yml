@@ -163,6 +163,30 @@ jobs:
             --wheel-sha256 "$WHEEL_SHA" \
             --archive "$RUNNER_TEMP/release-results/verify-anything-$version-offline-demo.zip" \
             --report "$RUNNER_TEMP/release-results/offline-demo-bundle.json"
+      - name: Rebuild and replay the public offline demo download
+        if: inputs.tag == 'v0.1.0a8'
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence=docs/release-evidence/0.1.0a8-offline-demo-1016698.json
+          revision=$(jq -er '.source_revision | select(test("^[0-9a-f]{40}$"))' "$evidence")
+          pin=$(jq -er --arg wheel "$WHEEL_SHA" 'select(.wheel_sha256 == $wheel)
+            | .archive_sha256 | select(test("^[0-9a-f]{64}$"))' "$evidence")
+          version=${RELEASE_TAG#v}
+          name="verify-anything-$version-offline-demo.zip"
+          download="$RUNNER_TEMP/$name"
+          curl -q --fail --silent --show-error --location --max-time 30 --max-filesize 1048576 \
+            --proto '=https' --proto-redir '=https' \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$name" --output "$download"
+          test "$(shasum -a 256 < "$download" | cut -d ' ' -f 1)" = "$pin"
+          git fetch --no-tags --depth=1 origin "$revision"
+          git show "$revision:README.md" > "$RUNNER_TEMP/published-demo-README.md"
+          git show "$revision:LICENSE" > "$RUNNER_TEMP/published-demo-LICENSE"
+          python -m benchmarks.offline_demo_bundle --readme "$RUNNER_TEMP/published-demo-README.md" \
+            --license "$RUNNER_TEMP/published-demo-LICENSE" --repository "$GITHUB_REPOSITORY" --version "$version" \
+            --wheel "$RUNNER_TEMP/release-assets/verify_anything-$version-py3-none-any.whl" --wheel-sha256 "$WHEEL_SHA" \
+            --published-archive "$download" --archive "$RUNNER_TEMP/verified-$name" \
+            --report "$RUNNER_TEMP/release-results/public-offline-demo.json"
       - name: Compare the two alpha 8 quick starts
         if: inputs.compare_readme
         shell: bash
@@ -319,6 +343,14 @@ jobs:
               '.core_wheel.sha256 == $sha and .passed == true and (.attempts | length == 5 and all(.[]; .passed == true))' \
               "$os/onboarding-report.json" >/dev/null
           done
+          if [[ "$RELEASE_TAG" == v0.1.0a8 ]]; then
+            pin=$(jq -er '.archive_sha256' docs/release-evidence/0.1.0a8-offline-demo-1016698.json)
+            jq -se --arg wheel "$WHEEL_SHA" --arg archive "$pin" '
+              length == 2 and all(.[]; .wheel.sha256 == $wheel and .archive_sha256 == $archive and
+                .public_archive_matches_rebuild and .accepted_replay and .changed_wheel_rejected and .existing_environment_preserved) and
+              (map(.host.system) | sort == ["Darwin", "Linux"])
+            ' "$linux/public-offline-demo.json" "$macos/public-offline-demo.json" >/dev/null
+          fi
           if [[ "$CHECK_README" == true ]]; then
             bundle="verify-anything-${RELEASE_TAG#v}-offline-demo.zip"
             cmp "$linux/$bundle" "$macos/$bundle"
