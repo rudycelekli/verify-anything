@@ -2,8 +2,10 @@
 
 import argparse
 from collections import Counter
+from errno import E2BIG
 import hashlib
 import json
+import os
 from pathlib import Path
 import platform
 from shutil import copyfile
@@ -93,10 +95,12 @@ def repeat(command, exit_code):
                                 "report_sha256": digest(output), "same_json_bytes": True}
 
 
-def measure(command, evidence, contract, expected, status, exit_code, *, policy_file=None, expected_gate=None):
+def measure(command, evidence, contract, expected, status, exit_code, *,
+            policy_file=None, expected_gate=None, use_policy_cohort=False):
     ids = [row[0] for row in expected]
     flags = ["--preserve-verdicts"] if policy_file is None else ["--expect-transitions", policy_file]
-    report, metrics = repeat([*command, "compare-contract", *ids, "--contract", contract,
+    positional = [] if use_policy_cohort else ids
+    report, metrics = repeat([*command, "compare-contract", *positional, "--contract", contract,
                               "--evidence-dir", evidence, *flags], exit_code)
     pairs = Counter((old, new) for _, old, new in expected if old is not None)
     matrix = {old: {new: pairs[old, new] for new in VERDICTS} for old in VERDICTS}
@@ -162,6 +166,37 @@ def measure_declared(command, evidence, proposal, receipts, missing):
     return scenarios | {"omitted_receipt": {"exit": 3, **metrics}}
 
 
+def measure_policy_cohort(command, evidence, proposal, receipt):
+    policy_path = proposal.with_name("large-cohort-policy.json")
+    known, original, candidate = receipt
+    missing = [f"{index:064x}" for index in range(1, 20_000)]
+    if any((evidence / run_id).exists() for run_id in missing):
+        raise ValueError("large-cohort fixture IDs must be unavailable")
+    ids = [known, *missing]
+    document = {"schema_version": 1, "proposed_contract_sha256": digest(proposal.read_bytes()),
+                "run_ids": ids, "transitions": {known: {"original": original, "proposed": candidate}}}
+    raw = encode(document)
+    policy_path.write_bytes(raw)
+    expected = [receipt, *((run_id, None, None) for run_id in missing)]
+    gate = {"policy": "expect-transitions", "status": "INCONCLUSIVE", "transitions_declared": 1,
+            "policy_sha256": digest(raw), "mismatches": []}
+    result = measure(command, evidence, proposal, expected, "INCONCLUSIVE", 2,
+                     policy_file=policy_path, expected_gate=gate, use_policy_cohort=True)
+    try:
+        explicit = run([*command, "compare-contract", "--contract", proposal, "--evidence-dir", evidence,
+                        "--expect-transitions", policy_path, *ids], expected=2)
+    except OSError as error:
+        if error.errno != E2BIG:
+            raise
+        explicit_result = "E2BIG"
+    else:
+        if digest(explicit) != result["report_sha256"]:
+            raise ValueError("explicit and file-only large-cohort reports differ")
+        explicit_result = "identical-report"
+    return result | {"requested": len(ids), "policy_bytes": len(raw), "explicit_arguments": explicit_result,
+                     "arg_max_bytes": os.sysconf("SC_ARG_MAX")}
+
+
 def evaluate(args, fixture):
     with TemporaryDirectory(prefix="verify-anything-gate-") as temp:
         root = Path(temp)
@@ -185,6 +220,8 @@ def evaluate(args, fixture):
             "changed_and_unavailable": measure(candidate, evidence, proposal, receipts + missing, "FAIL", 1),
         }
         declared = measure_declared(candidate, evidence, proposal, receipts, missing) if args.check_expected_transitions else None
+        large_cohort = (measure_policy_cohort(candidate, evidence, proposal, receipts[0])
+                        if args.check_policy_cohort else None)
         if snapshot(evidence) != start:
             raise ValueError("contract comparison modified the evidence store")
         report = {"schema_version": 1, "baseline_wheel_sha256": args.baseline_sha256,
@@ -194,6 +231,8 @@ def evaluate(args, fixture):
                   "evidence_files_unchanged": len(start), "scenarios": scenarios}
         if declared is not None:
             report["expected_transition_scenarios"] = declared
+        if large_cohort is not None:
+            report["policy_cohort_scale"] = large_cohort
         return report
 
 
@@ -205,6 +244,8 @@ def main():
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--check-expected-transitions", action="store_true",
                         help="Also exercise the candidate's declared transition policy.")
+    parser.add_argument("--check-policy-cohort", action="store_true",
+                        help="Also exercise the candidate's file-only mode with 20,000 requested IDs.")
     args = parser.parse_args()
     fixture = Path(__file__).resolve().parents[1] / "examples" / "data"
     try:

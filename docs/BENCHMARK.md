@@ -118,6 +118,8 @@ The locally installed candidate at `2cf5386` returned the expected exit code on 
 | Include two unavailable receipts with an otherwise correct policy | Inconclusive (2) | No confirmed mismatches. |
 | Omit one pinned control receipt from the command | Invalid policy (3) | The command and policy selected different receipt sets. |
 
+Add `--check-policy-cohort` with a candidate that reads run IDs directly from the policy. That scenario requests 20,000 IDs, evaluates one saved receipt, and checks that all 19,999 deliberately missing IDs remain visible in the result. The locally installed Apple silicon candidate processed the file and returned identical JSON on every repetition. Passing the same list to the process as arguments exceeded the OS limit. The separate 30-receipt test produced identical reports with explicit arguments and the policy file alone. [Exact local candidate and report hashes](release-evidence/0.1.0a9-8ad61ca.json)
+
 ### Alpha 0.1.0a9 candidate at `74eac59`
 
 The locally rebuilt wheel and source archive matched the hosted distributions byte for byte. The exact wheel passed clean install and demo replay on all 16 combinations of Python 3.11–3.14, Linux x86-64 and ARM64, and macOS Intel and ARM64. The same configurations passed 480 optional signing, portable replay, and MCP tests, with no skips. Each Intel run built the pinned `cryptography` source with its hosted Rust, Xcode, and Homebrew OpenSSL toolchain. Compilation took 128–165 seconds. The Intel result verifies this source-build path on the hosted runner. [Exact artifact and report hashes](release-evidence/0.1.0a9-74eac59.json) · [Compatibility run](https://github.com/rudycelekli/verify-anything/actions/runs/46688328971)

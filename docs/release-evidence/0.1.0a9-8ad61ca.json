@@ -1,0 +1,66 @@
+{
+  "complete_batch": {
+    "exit": 0,
+    "explicit_and_file_only_reports_identical": true,
+    "report_sha256": "19a4d3355ebad0d760c0e4105cbf5fd00c80f211a64f8efc45911f2110f2bb30",
+    "run_count": 30
+  },
+  "evidence_files_unchanged": 94,
+  "host": {
+    "machine": "arm64",
+    "python": "3.13.13",
+    "system": "Darwin"
+  },
+  "local_distributions_sha256": {
+    "verify_anything-0.1.0a9-py3-none-any.whl": "b6dfda142c700d0a9a3a9b8c0a3443e10805162a7e6054c80551f88d827eb75d",
+    "verify_anything-0.1.0a9.tar.gz": "7f572195b291a08c54bac2ebe7a4d0034adbb7171569c5d45b461d59057fe80f"
+  },
+  "oversize_arguments": {
+    "all_report_bytes_identical": true,
+    "arg_max_bytes": 1048576,
+    "compared": 1,
+    "exit": 2,
+    "explicit_argument_error": "E2BIG",
+    "policy_bytes": 1340255,
+    "policy_sha256": "70bf93f6346e76cb42cf24b70697977ec0fe67c6e19bcb9f3cd116a8923add75",
+    "repeats": 3,
+    "report_sha256": "acd276ff5eddb3587794c9e1e9e77b8a6977710f175c3dd7248e091632bac98b",
+    "requested": 20000,
+    "unavailable": 19999
+  },
+  "reproduced_scale": {
+    "arg_max_bytes": 1048576,
+    "changed": 1,
+    "compared": 1,
+    "exit": 2,
+    "explicit_arguments": "E2BIG",
+    "median_cli_ms": 874.678,
+    "policy_bytes": 1340255,
+    "repeats": 5,
+    "report_sha256": "aafae0fd0bb07a8f390d40068e54a9b6a862f65b5b9960ea0e266becbec20899",
+    "requested": 20000,
+    "same_json_bytes": true,
+    "status": "INCONCLUSIVE",
+    "transitions": {
+      "ACCEPTED": {
+        "ACCEPTED": 0,
+        "INCONCLUSIVE": 0,
+        "REJECTED": 1
+      },
+      "INCONCLUSIVE": {
+        "ACCEPTED": 0,
+        "INCONCLUSIVE": 0,
+        "REJECTED": 0
+      },
+      "REJECTED": {
+        "ACCEPTED": 0,
+        "INCONCLUSIVE": 0,
+        "REJECTED": 0
+      }
+    },
+    "unavailable": 19999
+  },
+  "scope": "Synthetic command transport and missing-receipt accounting. Only one receipt was evaluated in the large cohort.",
+  "source_ci_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46694744763",
+  "source_revision": "8ad61ca56b0a72d139b734ee11d39c4dd082d98f"
+}
