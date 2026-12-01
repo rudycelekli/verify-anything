@@ -264,13 +264,24 @@ def _capture_artifact(root, path, row, field):
     return read_json(payload)
 
 
+def _participant_files(root, participant):
+    prefix = f"intake/{participant}"
+    if private_path(root, prefix).is_dir():
+        return f"{prefix}/install.json", f"{prefix}/replay.json", f"{prefix}/evidence"
+    return f"install-reports/{participant}.json", f"replay-outputs/{participant}.json", f"evidence/{participant}"
+
+
 def _capture_row(root, original):
     row = {"python": None, "wheel_sha256": None, "run_id": None} | original
     if row["status"] != "completed":
         return row
     participant = row["participant"]
     try:
-        report = _capture_artifact(root, f"install-reports/{participant}.json", row, "install_report_sha256")
+        install_path, replay_path, _ = _participant_files(root, participant)
+    except (VerifyAnythingError, OSError):
+        return row | {"capture_issue": "install_unverified"}
+    try:
+        report = _capture_artifact(root, install_path, row, "install_report_sha256")
         package, = report["install"]
         version = report["environment"]["python_full_version"]
         wheel_sha = package["download_info"]["archive_info"]["hashes"]["sha256"]
@@ -279,7 +290,7 @@ def _capture_row(root, original):
     except (KeyError, TypeError, ValueError, OSError):
         row["capture_issue"] = "install_unverified"
     try:
-        report = _capture_artifact(root, f"replay-outputs/{participant}.json", row, "replay_output_sha256")
+        report = _capture_artifact(root, replay_path, row, "replay_output_sha256")
         run_id = report["provenance"]["source_run_id"]
         require(digest(run_id), "invalid replay run ID")
         row["run_id"] = run_id
@@ -305,9 +316,9 @@ def capture_observations(root, *, plan, plan_sha, draft, out):
     return write_document(private_path(root, out), captured)
 
 
-def _installation_matches(root, platform, architecture, row, study):
-    name = f"install-reports/{row['participant']}.json"
+def _installation_matches(root, platform, architecture, row, study, *, path=None):
     try:
+        name = path or _participant_files(root, row["participant"])[0]
         report = _read_pinned(root, name, row["install_report_sha256"])
         if report["version"] != "1" or type(report["install"]) is not list or len(report["install"]) != 1:
             return False
@@ -333,9 +344,10 @@ def _installation_matches(root, platform, architecture, row, study):
         return False
 
 
-def _verified_replay_window(root, platform, architecture, row, original, replay):
+def _verified_replay_window(root, platform, architecture, row, original, replay, *, path=None):
     try:
-        output = _read_pinned(root, f"replay-outputs/{row['participant']}.json", row["replay_output_sha256"])
+        name = path or _participant_files(root, row["participant"])[1]
+        output = _read_pinned(root, name, row["replay_output_sha256"])
         expected = replay.to_dict()
         provenance = output["provenance"]
         environment = output["environment"]
@@ -357,6 +369,17 @@ def _verified_replay_window(root, platform, architecture, row, original, replay)
     except (KeyError, TypeError, ValueError, OSError):
         pass
     return None
+
+
+def _receipt_identity_matches(original, replay, platform, architecture, python, contract_sha):
+    environment = original["environment"]
+    return (
+        environment.get("system") == PLATFORMS[platform]
+        and environment.get("python") == python
+        and (architecture is None or _architecture(environment.get("machine")) == architecture)
+        and original["provenance"]["observer"] == "local-directory-snapshot/v1"
+        and replay.contract.sha256 == contract_sha and replay.verdict is Verdict.ACCEPTED
+    )
 
 
 def _observed_timing(row, frozen_at, original, replay_window, scored_at):
@@ -399,7 +422,8 @@ def _outcome(root, platform, architecture, row, study, contract_sha, *, observer
         return "install_unverified", None
     run_id = row["run_id"]
     try:
-        store = EvidenceStore(private_path(root, f"evidence/{row['participant']}"))
+        evidence_path = _participant_files(root, row["participant"])[2]
+        store = EvidenceStore(private_path(root, evidence_path))
         original = store.read(run_id)["result"]
         replay = store.replay(run_id)
     except (VerifyAnythingError, OSError):
@@ -409,13 +433,7 @@ def _outcome(root, platform, architecture, row, study, contract_sha, *, observer
         finished = datetime.fromisoformat(original["finished_at"])
         if not frozen_at <= started <= finished:
             return "receipt_time_unverified", None
-    if (
-        original["environment"].get("system") != PLATFORMS[platform]
-        or original["environment"].get("python") != row["python"]
-        or (architecture is not None and _architecture(original["environment"].get("machine")) != architecture)
-        or original["provenance"]["observer"] != "local-directory-snapshot/v1"
-        or replay.contract.sha256 != contract_sha or replay.verdict is not Verdict.ACCEPTED
-    ):
+    if not _receipt_identity_matches(original, replay, platform, architecture, row["python"], contract_sha):
         return "replay_unverified", None
     replay_window = None
     if "replay_output_sha256" in row:

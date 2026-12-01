@@ -12,6 +12,7 @@ from verify_anything import EvidenceStore, VerifyAnythingError, __version__
 from verify_anything.common import read_json, sha256
 from verify_anything.demo import run_demo
 
+from benchmarks.onboarding_intake import intake
 from benchmarks.onboarding_review import CHECKS, record
 from benchmarks.onboarding_study import capture_observations, extend_plan, freeze_plan, score
 from benchmarks.release_studies import write_status
@@ -100,6 +101,52 @@ class OnboardingStudyTests(unittest.TestCase):
         self.assertEqual(result["failure_stages"], {"install": 1})
         self.assertFalse(report["targets_met"])
         self.assertFalse(report["independence_verified"])
+
+    def test_intake_keeps_only_the_accepted_bundle_and_scores_it_with_original_reports(self):
+        self.write_plan("draft.json", ["fixture"], "synthetic-validation")
+        (self.root / "protocol.md").write_bytes(b"Private handoff rehearsal")
+        source = self.root / "handoff"
+        source.mkdir()
+        with patch("benchmarks.onboarding_study.verify_installed_wheel"):
+            plan = freeze_plan(self.root, draft="draft.json", protocol="protocol.md", out="plan.json")
+            original = self.replay_output(self.attempt("fixture"))
+            self.installation("fixture")
+            (self.root / "install-reports/fixture.json").rename(source / "install.json")
+            (self.root / "replay-outputs/fixture.json").rename(source / "replay.json")
+            (self.root / "evidence/fixture").rename(source / "demo-evidence")
+            args = dict(plan="plan.json", plan_sha=plan, participant="fixture", source=source)
+            report = (source / "install.json").read_bytes()
+            mislabeled = read_json(report)
+            mislabeled["install"][0]["download_info"]["archive_info"]["hashes"]["sha256"] = "b" * 64
+            (source / "install.json").unlink()
+            write_document(source / "install.json", mislabeled)
+            with self.assertRaisesRegex(VerifyAnythingError, "pip report differs"):
+                intake(self.root, **args)
+            saved = self.root / "intake/fixture"
+            self.assertFalse(saved.exists())
+            (source / "install.json").write_bytes(report)
+            with patch("benchmarks.onboarding_intake._stage_bundle", side_effect=OSError("interrupted handoff")):
+                with self.assertRaisesRegex(OSError, "interrupted handoff"):
+                    intake(self.root, **args)
+            self.assertFalse(saved.exists())
+            pins = intake(self.root, **args)
+            self.assertEqual(intake(self.root, **args), pins)
+            self.assertEqual([path.name for path in (saved / "evidence").iterdir()], [original["run_id"]])
+            self.assertEqual((saved / "install.json").read_bytes(), report)
+            (source / "install.json").write_bytes(report + b"\n")
+            with self.assertRaisesRegex(VerifyAnythingError, "different handoff is already imported"):
+                intake(self.root, **args)
+            self.assertEqual((saved / "install.json").read_bytes(), report)
+            write_document(self.root / "log.json", [{key: original[key] for key in (
+                "participant", "status", "assisted", "elapsed_seconds", "started_at", "finished_at",
+            )}])
+            observations = capture_observations(self.root, plan="plan.json", plan_sha=plan,
+                                                 draft="log.json", out="observations.json")
+            score(self.root, plan="plan.json", plan_sha=plan, observations="observations.json",
+                  observations_sha=observations, out="report.json")
+            result = read_json((self.root / "report.json").read_bytes())
+            self.assertEqual(result["participant_outcomes"], {"fixture": "success"})
+            self.assertFalse(result["targets_met"])
 
     def test_rolling_enrollment_preserves_attempt_windows_and_checks_parent_history(self):
         draft = {

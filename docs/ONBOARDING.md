@@ -101,7 +101,16 @@ verify-anything replay RUN_ID --evidence-dir demo-evidence > replay.json
 cat replay.json
 ```
 
-Copy the output bytes to `replay-outputs/<participant>.json` and the demo evidence store to `evidence/<participant>/`. Keep prerequisites, delivery route, and intervention notes in the observer's study record.
+For a completed session, place the privately received `install.json`, `replay.json`, and `demo-evidence/` together in a local handoff directory. Import the handoff using the participant's registered ID and the latest logged plan.
+
+```sh
+python -m benchmarks.onboarding_intake --root "$study_root" \
+  --plan plan.json --plan-sha "$plan_sha" --participant p001 --source "$handoff_dir"
+```
+
+The importer checks the pinned wheel, installation route, participant's interpreter and platform, and accepted demo replay. It saves both reports and only the evidence bundle referenced by the accepted replay. A repeated import of the same handoff returns the same hashes. An invalid handoff leaves the study's evidence unchanged. Keep the observer log, timing, consent, and intervention notes in the private study record.
+
+For manual filing, copy the replay output bytes to `replay-outputs/<participant>.json` and the demo evidence store to `evidence/<participant>/`. Use one filing method per participant. The observer still records failed or abandoned attempts when a completed handoff is unavailable.
 
 Use the capture command to derive the Python version, wheel hash, replay run ID, and file hashes from the original pip and replay files. It writes a new `observations.json` and prints its hash. Completed attempts with missing or unreadable evidence stay in the file with a capture issue. The scorer validates the captured artifacts before crediting an attempt.
 

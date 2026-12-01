@@ -1,0 +1,113 @@
+"""Import a participant's completed demo handoff into a private onboarding study."""
+
+import argparse
+from fcntl import LOCK_EX, LOCK_NB, flock
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+
+from verify_anything import EvidenceStore
+from verify_anything.common import canonical_json, digest, read_json, sha256, token
+from verify_anything.demo import _demo_contract
+
+from .onboarding_study import (
+    _installation_matches, _load_study, _participant_files, _receipt_identity_matches, _verified_replay_window,
+)
+from .reviewer_manifest import private_path, private_root, read_bytes, require, sync_directory, write_bytes
+
+
+def _stage_bundle(destination, run_id, document, replay):
+    bundle = destination / "evidence" / run_id
+    blobs = bundle / "blobs"
+    blobs.mkdir(mode=0o700, parents=True)
+    saved = set()
+    for snapshot in (replay.before, replay.after):
+        for entry in snapshot.entries.values():
+            if entry.data is not None:
+                identity = sha256(entry.data)
+                if identity not in saved:
+                    write_bytes(blobs / identity, entry.data)
+                    saved.add(identity)
+    write_bytes(bundle / "manifest.json", canonical_json(document))
+    for directory in (blobs, bundle, destination / "evidence"):
+        sync_directory(directory)
+    EvidenceStore(destination / "evidence").replay(run_id)
+
+
+def intake(root, *, plan, plan_sha, participant, source):
+    study, roster, frozen_at, _, _ = _load_study(root, plan, plan_sha)
+    require(frozen_at is not None and token(participant) and participant in roster,
+            "handoff needs a participant on the frozen roster")
+    platform, architecture = roster[participant]
+    source = source.resolve(strict=True)
+    install = read_bytes(private_path(source, "install.json"))
+    output = read_bytes(private_path(source, "replay.json"))
+    python = read_json(install)["environment"]["python_full_version"]
+    run_id = read_json(output)["provenance"]["source_run_id"]
+    require(token(python) and digest(run_id), "invalid installation interpreter or replay identity")
+    store = EvidenceStore(private_path(source, "demo-evidence"))
+    document = store.read(run_id)
+    replay = store.replay(run_id)
+    require(_receipt_identity_matches(document["result"], replay, platform, architecture, python, _demo_contract().sha256)
+            and replay.before is not None and replay.after is not None,
+            "handoff needs the packaged demo's accepted replay")
+    pins = {"install_report_sha256": sha256(install), "replay_output_sha256": sha256(output), "run_id": run_id}
+    row = pins | {"participant": participant, "python": python}
+
+    directory = private_path(root, "intake")
+    directory.mkdir(mode=0o700, exist_ok=True)
+    private_root(directory)
+    destination = private_path(directory, participant)
+    lock = os.open(private_path(directory, f".lock-{participant}"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    try:
+        try:
+            flock(lock, LOCK_EX | LOCK_NB)
+        except BlockingIOError:
+            require(False, "another handoff for this participant is being imported")
+        with TemporaryDirectory(prefix=".handoff-", dir=directory) as temporary:
+            staged = Path(temporary)
+            write_bytes(staged / "install.json", install)
+            write_bytes(staged / "replay.json", output)
+            require(_installation_matches(staged, platform, architecture, row, study, path="install.json"),
+                    "handoff pip report differs from the frozen wheel, platform or delivery route")
+            require(_verified_replay_window(staged, platform, architecture, row, document["result"], replay,
+                                            path="replay.json") is not None,
+                    "handoff replay output differs from the original receipt")
+            if destination.exists():
+                require(read_bytes(private_path(destination, "install.json")) == install
+                        and read_bytes(private_path(destination, "replay.json")) == output,
+                        "a different handoff is already imported for this participant")
+                EvidenceStore(private_path(destination, "evidence")).replay(run_id)
+            else:
+                require(not any(private_path(root, name).exists() for name in _participant_files(root, participant)),
+                        "participant already has manually filed evidence")
+                _stage_bundle(staged, run_id, document, replay)
+                sync_directory(staged)
+                os.rename(staged, destination)
+            sync_directory(directory)
+            sync_directory(root)
+        return pins
+    finally:
+        os.close(lock)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("root", "source"):
+        parser.add_argument(f"--{name}", type=Path, required=True)
+    for name in ("plan", "plan-sha", "participant"):
+        parser.add_argument(f"--{name}", required=True)
+    args = parser.parse_args()
+    try:
+        result = intake(private_root(args.root), plan=args.plan, plan_sha=args.plan_sha, participant=args.participant,
+                        source=args.source)
+        sys.stdout.buffer.write(canonical_json(result) + b"\n")
+        return 0
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"onboarding intake: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

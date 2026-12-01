@@ -137,13 +137,17 @@ def read_bytes(path: Path, maximum: int = MAX_PRIVATE_DOCUMENT_BYTES, *, single_
     return data
 
 
-def write_document(path: Path, document: dict) -> str:
-    data = canonical(document)
+def write_bytes(path: Path, data: bytes):
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
     with os.fdopen(os.open(path, flags, 0o600), "wb") as handle:
         handle.write(data)
         handle.flush()
         os.fsync(handle.fileno())
+
+
+def write_document(path: Path, document: dict) -> str:
+    data = canonical(document)
+    write_bytes(path, data)
     return sha256(data)
 
 
