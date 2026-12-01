@@ -621,7 +621,7 @@ else:
                 self.assertIs(store.replay(store.write(self.result)).verdict, Verdict.ACCEPTED)
 
     def test_unavailable_evidence_read_is_nonmutating(self):
-        with self.assertRaises(VerifyAnythingError):
+        with self.assertRaisesRegex(VerifyAnythingError, "evidence store does not exist"):
             self.store.read("1" * 64)
         self.assertFalse(self.store.path.exists())
         run_id = self.store.write(self.result)
@@ -631,6 +631,31 @@ else:
             EvidenceStore(alias).read(run_id)
         with self.assertRaises(VerifyAnythingError):
             self.store.read("../unrelated")
+
+    def test_cli_distinguishes_missing_store_run_and_bundle_members(self):
+        def check(command, run_id, message):
+            result = subprocess.run(
+                [sys.executable, "-m", "verify_anything", command, run_id, "--evidence-dir", str(self.store.path)],
+                capture_output=True, check=False, timeout=10,
+            )
+            self.assertEqual(result.returncode, 2, result.stderr)
+            document = json.loads(result.stdout)
+            self.assertEqual(document["verdict"], "INCONCLUSIVE")
+            self.assertEqual(document["error"]["code"], "EVIDENCE_UNAVAILABLE")
+            self.assertIn(message, document["error"]["message"])
+
+        check("replay", "1" * 64, "evidence store does not exist")
+        self.assertFalse(self.store.path.exists())
+        run_id = self.store.write(self.result)
+        check("inspect", "1" * 64, "run ID was not found in the selected evidence store")
+        bundle = self.store.path / run_id
+        for member in (bundle / "manifest.json", next((bundle / "blobs").iterdir()), bundle / "blobs"):
+            with self.subTest(member=member.name):
+                moved = member.with_name("moved-" + member.name)
+                member.rename(moved)
+                check("replay", run_id, "evidence bundle is incomplete")
+                moved.rename(member)
+        self.assertEqual(self.store.replay(run_id).verdict, self.result.verdict)
 
 
 if __name__ == "__main__":

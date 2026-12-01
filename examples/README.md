@@ -19,6 +19,8 @@ verify-anything replay RUN_ID --evidence-dir ./evidence
 
 Replace `RUN_ID` with the first command's `run_id`. It identifies the stored manifest by content. The result's `execution_id` identifies the individual verifier invocation. When `--evidence-dir` is supplied and writing fails, the CLI returns exit 2 with a structured error.
 
+If replay cannot find the run, check the path passed to `--evidence-dir` and the exact `run_id`. If a manifest or snapshot file is missing, restore the complete evidence store from a trusted copy, including any revocations, before replaying.
+
 An evidence operator can append a revocation with `verify-anything revoke RUN_ID --evidence-dir ./evidence --reason "Oracle revision required"`. Inspect returns the original manifest and the separate revocation event. A revoked run returns exit 2 on replay. Run the corrected contract as a new verification and keep both run IDs for the decision record.
 
 Run `python examples/external_checker.py` to register a third-party checker through the SDK. The adapter checks a UTF-8 notice heading through the read-only snapshot interface. It emits a reason code and leaves input bytes in the snapshot. Use trusted application code to register adapters.

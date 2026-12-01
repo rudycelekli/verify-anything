@@ -18,6 +18,9 @@ from .snapshot import Entry, Snapshot
 
 _MAX_MANIFEST = 33_554_432
 _DIRECTORY = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+_MISSING_STORE = "evidence store does not exist. Check the evidence directory"
+_MISSING_RUN = "run ID was not found in the selected evidence store"
+_INCOMPLETE_BUNDLE = "evidence bundle is incomplete. A manifest or snapshot file is missing"
 _WRITE_DIAGNOSTICS = {
     EACCES: "permission denied while writing the evidence store",
     EPERM: "permission denied while writing the evidence store",
@@ -31,10 +34,15 @@ _WRITE_DIAGNOSTICS = {
 
 
 @contextmanager
-def _directory(name, parent=None):
+def _directory(name, parent=None, *, missing=None):
     if not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
         raise VerifyAnythingError("evidence access requires POSIX descriptor-relative operations")
-    descriptor = os.open(name, _DIRECTORY, dir_fd=parent)
+    try:
+        descriptor = os.open(name, _DIRECTORY, dir_fd=parent)
+    except FileNotFoundError as error:
+        if missing is None:
+            raise
+        raise VerifyAnythingError(missing) from error
     try:
         yield descriptor
     finally:
@@ -51,6 +59,13 @@ def _resource(directory, name, maximum):
     if len(data) > maximum or len(data) != info.st_size:
         raise VerifyAnythingError("evidence resource changed during read")
     return data
+
+
+def _bundle_resource(directory, name, maximum):
+    try:
+        return _resource(directory, name, maximum)
+    except FileNotFoundError as error:
+        raise VerifyAnythingError(_INCOMPLETE_BUNDLE) from error
 
 
 def _write_file(directory, name, content):
@@ -126,9 +141,12 @@ def _decode_manifest(payload, run_id, read_blob):
 
 @contextmanager
 def _bundle_reader(root, run_id):
-    with _directory(run_id, root) as bundle, _directory("blobs", bundle) as blobs:
-        payload = _resource(bundle, "manifest.json", _MAX_MANIFEST)
-        yield payload, lambda digest_, size: _resource(blobs, digest_, size)
+    with (
+        _directory(run_id, root, missing=_MISSING_RUN) as bundle,
+        _directory("blobs", bundle, missing=_INCOMPLETE_BUNDLE) as blobs,
+    ):
+        payload = _bundle_resource(bundle, "manifest.json", _MAX_MANIFEST)
+        yield payload, lambda digest_, size: _bundle_resource(blobs, digest_, size)
 
 
 def _utc(value):
@@ -314,7 +332,7 @@ class EvidenceStore:
         if not digest(run_id):
             raise VerifyAnythingError("expected a 64-character lowercase hexadecimal run ID")
         try:
-            with _directory(self.path) as root:
+            with _directory(self.path, missing=_MISSING_STORE) as root:
                 return self._load_from(root, run_id)
         except OSError as exc:
             raise VerifyAnythingError("evidence is unavailable or unreadable") from exc
@@ -329,7 +347,7 @@ class EvidenceStore:
         """Keep evidence members and the revocation reader on the same store."""
         if not digest(run_id):
             raise VerifyAnythingError("invalid run ID")
-        with _directory(self.path) as root, _bundle_reader(root, run_id) as (payload, read_blob):
+        with _directory(self.path, missing=_MISSING_STORE) as root, _bundle_reader(root, run_id) as (payload, read_blob):
             yield payload, read_blob, lambda: self._revocation_from(root, run_id)
 
     @contextmanager
@@ -350,7 +368,7 @@ class EvidenceStore:
         if not digest(run_id):
             raise VerifyAnythingError("invalid run ID")
         try:
-            with _directory(self.path) as root:
+            with _directory(self.path, missing=_MISSING_STORE) as root:
                 document, _, _ = self._load_from(root, run_id)
                 return {
                     "run_id": run_id, "manifest": document,
@@ -364,7 +382,7 @@ class EvidenceStore:
         if not digest(run_id):
             raise VerifyAnythingError("invalid run ID")
         try:
-            with _directory(self.path) as root:
+            with _directory(self.path, missing=_MISSING_STORE) as root:
                 if self._revocation_from(root, run_id) is not None:
                     raise VerifyAnythingError("evidence run has been revoked")
                 result = _replay_loaded(self._load_from(root, run_id), run_id, checkers)
@@ -384,7 +402,7 @@ class EvidenceStore:
             raise VerifyAnythingError("invalid run ID")
         event = {"schema_version": 1, "run_id": run_id, "reason": reason, "revoked_at": _timestamp()}
         try:
-            with _directory(self.path) as root:
+            with _directory(self.path, missing=_MISSING_STORE) as root:
                 self._load_from(root, run_id)
                 try:
                     os.mkdir("_revocations", mode=0o700, dir_fd=root)
