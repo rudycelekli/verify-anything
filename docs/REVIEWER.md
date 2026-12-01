@@ -173,6 +173,16 @@ python -m benchmarks.operator_packet seal --packet "$operator_packet" --plan-sha
 
 Sealing rechecks the packet contents and method files, rejects missing or duplicate cases, and adds the input hashes from the verified plan. The version 1 report includes the plan hash, method, implementation and protocol hashes, and the completed observations. Record the returned report hash separately before sharing the report. The reviewer still needs to observe or otherwise verify which implementation executed and which inputs it used.
 
+For a trusted local Python baseline, use `run` to create the same sealed report directly. Preregister the exact standalone script as the implementation and a JSON protocol with `schema_version: 1` and an integer `timeout_seconds` between 1 and 300. The script receives `--case-id`, `--contract`, `--before`, and `--after`. Treat these inputs as read-only. Return one JSON object on stdout with `verdict` and optionally `error_kind`. The runner bounds stdout to 4 KiB and records subprocess wall time, including launch. It records timeouts, nonzero exits, and invalid output as separate errors and rechecks the packet before writing the report.
+
+```sh
+python -m benchmarks.operator_packet run --packet "$operator_packet" --plan-sha256 "$plan_sha" \
+  --work-root "$operator_work" --method task_tests --implementation baseline.py \
+  --protocol protocol.json --out task-tests.json
+```
+
+Each process gets a fresh working directory and a minimal environment. Run trusted scripts with the operator's usual filesystem and network permissions. Use `seal` for methods measured in a separately controlled environment.
+
 ```sh
 python -m benchmarks.protected_comparison --root "$review_root" \
   --manifest manifest.json --manifest-sha256 "$manifest_sha" \

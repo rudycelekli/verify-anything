@@ -1,9 +1,15 @@
 """Stage, verify, or seal results for a private baseline packet."""
 
 import argparse
+from contextlib import suppress
+import os
 from pathlib import Path
+from selectors import DefaultSelector, EVENT_READ
+import signal
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from time import monotonic, perf_counter_ns
 
 from verify_anything import Contract
 from verify_anything.common import digest, fields, read_json, sha256
@@ -15,6 +21,7 @@ from .reviewer_manifest import load_frozen, private_path, private_root, read_byt
 
 
 PLAN = "comparison-plan.json"
+MAX_VERDICT_BYTES = 4096
 
 
 def _read_plan(path, plan_sha):
@@ -63,15 +70,38 @@ def verify_packet(root, plan_sha):
     return len(cases)
 
 
-def seal_report(packet, work, *, plan_sha, method, implementation, protocol, observations, output):
+def _report_destination(packet, work, output):
     destination = private_path(work, output)
     require(not destination.is_relative_to(packet), "baseline report must be outside the input packet")
-    plan, cases = _checked_packet(packet, plan_sha)
+    require(not destination.exists(), "baseline report must use a new file")
+    return destination
+
+
+def _pinned_method(work, plan, method, implementation, protocol):
     require(method in BASELINES, "unknown baseline method")
     pins = plan["methods"][method]
-    for name, path in (("implementation", implementation), ("protocol", protocol)):
-        observed = sha256(read_bytes(private_path(work, path)))
-        require(observed == pins[f"{name}_sha256"], f"baseline {name} differs from its preregistered pin")
+    source = read_bytes(private_path(work, implementation))
+    instructions = read_bytes(private_path(work, protocol))
+    require(sha256(source) == pins["implementation_sha256"], "baseline implementation differs from its preregistered pin")
+    require(sha256(instructions) == pins["protocol_sha256"], "baseline protocol differs from its preregistered pin")
+    return pins, source, instructions
+
+
+def _sealed(destination, plan_sha, method, pins, cases, rows):
+    require(rows.keys() == cases.keys(), "baseline omits cases from the comparison plan")
+    return write_document(destination, {
+        "schema_version": 1, "plan_sha256": plan_sha, "method": method, **pins,
+        "observations": [
+            {"id": identifier, "input_sha256": case["input_sha256"], **rows[identifier]}
+            for identifier, case in cases.items()
+        ],
+    })
+
+
+def seal_report(packet, work, *, plan_sha, method, implementation, protocol, observations, output):
+    destination = _report_destination(packet, work, output)
+    plan, cases = _checked_packet(packet, plan_sha)
+    pins, _, _ = _pinned_method(work, plan, method, implementation, protocol)
     raw = read_json(read_bytes(private_path(work, observations)))
     require(type(raw) is list, "baseline observations must be a list")
     rows = {}
@@ -81,14 +111,86 @@ def seal_report(packet, work, *, plan_sha, method, implementation, protocol, obs
         require(type(identifier) is str and identifier in cases and identifier not in rows,
                 "unknown or repeated baseline case")
         rows[identifier] = _observation(row)
-    require(rows.keys() == cases.keys(), "baseline omits cases from the comparison plan")
-    return write_document(destination, {
-        "schema_version": 1, "plan_sha256": plan_sha, "method": method, **pins,
-        "observations": [
-            {"id": identifier, "input_sha256": case["input_sha256"], **rows[identifier]}
-            for identifier, case in cases.items()
-        ],
-    })
+    return _sealed(destination, plan_sha, method, pins, cases, rows)
+
+
+def _remaining(deadline):
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        raise TimeoutError
+    return remaining
+
+
+def _read_verdict(process, deadline):
+    output = bytearray()
+    with DefaultSelector() as selector:
+        selector.register(process.stdout, EVENT_READ)
+        while len(output) <= MAX_VERDICT_BYTES:
+            if not selector.select(_remaining(deadline)):
+                raise TimeoutError
+            chunk = os.read(process.stdout.fileno(), MAX_VERDICT_BYTES + 1 - len(output))
+            if not chunk:
+                return bytes(output)
+            output.extend(chunk)
+    raise ValueError("baseline output exceeded the verdict size limit")
+
+
+def _execute_case(script, case, directory, timeout):
+    arguments = (
+        sys.executable, "-I", script, "--case-id", case.name,
+        "--contract", case / "contract.json", "--before", case / "before", "--after", case / "after",
+    )
+    started = perf_counter_ns()
+    try:
+        with subprocess.Popen(
+            arguments, cwd=directory, env={"PATH": os.defpath, "HOME": str(directory), "TMPDIR": str(directory)},
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True,
+        ) as process:
+            deadline = monotonic() + timeout
+            try:
+                output = _read_verdict(process, deadline)
+                code = process.wait(timeout=_remaining(deadline))
+            except BaseException:
+                # Stop the baseline process group if capture is interrupted.
+                with suppress(ProcessLookupError):
+                    os.killpg(process.pid, signal.SIGKILL)
+                raise
+        if code:
+            result = {"verdict": "ERROR", "error_kind": "execution-failed"}
+        else:
+            result = read_json(output)
+            fields(result, ("verdict",), ("error_kind",))
+            require(result.get("error_kind") != "not-run", "executed baseline cannot report not-run")
+            return _observation(result | {"elapsed_ns": perf_counter_ns() - started})
+    except (TimeoutError, subprocess.TimeoutExpired):
+        result = {"verdict": "ERROR", "error_kind": "timeout"}
+    except OSError:
+        result = {"verdict": "ERROR", "error_kind": "execution-failed"}
+    except (TypeError, ValueError):
+        result = {"verdict": "ERROR", "error_kind": "invalid-output"}
+    return result | {"elapsed_ns": perf_counter_ns() - started}
+
+
+def run_method(packet, work, *, plan_sha, method, implementation, protocol, output):
+    destination = _report_destination(packet, work, output)
+    plan, cases = _checked_packet(packet, plan_sha)
+    pins, source, instructions = _pinned_method(work, plan, method, implementation, protocol)
+    settings = read_json(instructions)
+    fields(settings, ("schema_version", "timeout_seconds"))
+    require(type(settings["schema_version"]) is int and settings["schema_version"] == 1, "invalid baseline protocol version")
+    timeout = settings["timeout_seconds"]
+    require(type(timeout) is int and 1 <= timeout <= 300, "baseline timeout must be between 1 and 300 seconds")
+    with TemporaryDirectory(prefix=".baseline-run-", dir=work) as temporary:
+        scratch = Path(temporary).resolve()
+        script = scratch / "method.py"
+        script.write_bytes(source)
+        rows = {}
+        for identifier in cases:
+            case = private_path(packet, f"cases/{identifier}")
+            with TemporaryDirectory(prefix="case-", dir=scratch) as directory:
+                rows[identifier] = _execute_case(script, case, Path(directory), timeout)
+    _checked_packet(packet, plan_sha)
+    return _sealed(destination, plan_sha, method, pins, cases, rows)
 
 
 def stage_packet(root, manifest, manifest_sha, plan_path, plan_sha, output):
@@ -132,12 +234,15 @@ def main():
     verify = commands.add_parser("verify")
     verify.add_argument("--packet", required=True, type=Path)
     verify.add_argument("--plan-sha256", required=True)
-    seal = commands.add_parser("seal", help="validate an operator's observations and create a comparison report")
-    seal.add_argument("--packet", required=True, type=Path)
-    seal.add_argument("--work-root", required=True, type=Path)
-    seal.add_argument("--method", required=True, choices=BASELINES)
-    for name in ("plan-sha256", "implementation", "protocol", "observations", "out"):
-        seal.add_argument(f"--{name}", required=True)
+    for action in ("seal", "run"):
+        command = commands.add_parser(action)
+        command.add_argument("--packet", required=True, type=Path)
+        command.add_argument("--work-root", required=True, type=Path)
+        command.add_argument("--method", required=True, choices=BASELINES)
+        for name in ("plan-sha256", "implementation", "protocol", "out"):
+            command.add_argument(f"--{name}", required=True)
+        if action == "seal":
+            command.add_argument("--observations", required=True)
     args = parser.parse_args()
     try:
         if args.command == "stage":
@@ -147,9 +252,13 @@ def main():
         elif args.command == "verify":
             count = verify_packet(private_root(args.packet), args.plan_sha256)
         else:
-            address = seal_report(private_root(args.packet), private_root(args.work_root), plan_sha=args.plan_sha256,
-                                  method=args.method, implementation=args.implementation, protocol=args.protocol,
-                                  observations=args.observations, output=args.out)
+            options = dict(plan_sha=args.plan_sha256, method=args.method, implementation=args.implementation,
+                           protocol=args.protocol, output=args.out)
+            packet, work = private_root(args.packet), private_root(args.work_root)
+            if args.command == "run":
+                address = run_method(packet, work, **options)
+            else:
+                address = seal_report(packet, work, observations=args.observations, **options)
             print(address)
             return 0
         print(f"verified_cases={count}")

@@ -13,7 +13,7 @@ from verify_anything.common import read_json, sha256
 from benchmarks.corpus import generate_cases
 from benchmarks.evaluator_audit import interventions
 from benchmarks.json_pointer_relations import fixture_files, fixtures as pointer_fixtures
-from benchmarks.operator_packet import seal_report, stage_packet, verify_packet
+from benchmarks.operator_packet import run_method, seal_report, stage_packet, verify_packet
 from benchmarks.protected_comparison import BASELINES, compare, prepare_plan
 from benchmarks.reviewer import run_cases, score
 from benchmarks.reviewer_cost import score_cost
@@ -499,6 +499,58 @@ class ReviewerKitTests(unittest.TestCase):
                 self.assertEqual(paired_time["verify_anything"]["samples"], samples)
             self.assertIsNone(report["paired"]["model_judge"]["time_on_same_correct_cases"]["model_judge"]["p50_ms"])
             self.assertFalse(report["release_qualified"])
+
+    def test_run_method_seals_every_attempt_and_checks_method_identity(self):
+        with TemporaryDirectory() as temporary:
+            root = private_root(temporary)
+            names = ("correct", "timeout", "nonzero", "oversize", "malformed")
+            cases = [make_case(root, name, "ACCEPTED", f"required marker {name}".encode()) for name in names]
+            make_draft(root, cases)
+            frozen = freeze(root, "draft.json", "manifest.json")
+            manifest = load_frozen(root, "manifest.json", frozen)
+            work = root / "operator"
+            work.mkdir(mode=0o700)
+            source = b"""
+import argparse, json, os, sys, time
+from pathlib import Path
+parser = argparse.ArgumentParser()
+for name in ('case-id', 'contract', 'before', 'after'):
+    parser.add_argument('--' + name, required=True)
+args = parser.parse_args()
+marker = (Path(args.after) / 'result.txt').read_text().split()[-1]
+if marker == 'timeout':
+    time.sleep(30)
+if marker == 'nonzero':
+    sys.exit(3)
+if marker == 'oversize':
+    print('x' * 5000)
+elif marker == 'malformed':
+    print('invalid JSON')
+else:
+    assert 'PRIVATE_TEST_MARKER' not in os.environ
+    print(json.dumps({'verdict': 'ACCEPTED'}))
+"""
+            (work / "method.py").write_bytes(source)
+            protocol = write_document(work / "protocol.json", {"schema_version": 1, "timeout_seconds": 1})
+            pins = {"implementation_sha256": sha256(source), "protocol_sha256": protocol}
+            write_document(root / "methods.json", {name: pins for name in BASELINES})
+            plan = prepare_plan(root, manifest, frozen, "methods.json", "plan.json")
+            stage_packet(root, manifest, frozen, "plan.json", plan, "packet")
+            options = dict(plan_sha=plan, method="task_tests", implementation="method.py", protocol="protocol.json",
+                           output="result.json")
+            with patch.dict("os.environ", {"PRIVATE_TEST_MARKER": "synthetic"}):
+                sealed = run_method(root / "packet", work, **options)
+            raw = (work / "result.json").read_bytes()
+            self.assertEqual(sha256(raw), sealed)
+            results = read_json(raw)["observations"]
+            self.assertEqual(sum(row["verdict"] == "ACCEPTED" for row in results), 1)
+            self.assertCountEqual([row["error_kind"] for row in results if row["verdict"] == "ERROR"],
+                                  ["timeout", "execution-failed", "invalid-output", "invalid-output"])
+            self.assertTrue(all(row["elapsed_ns"] > 0 for row in results))
+            (work / "method.py").write_bytes(b"changed")
+            with self.assertRaisesRegex(VerifyAnythingError, "implementation differs"):
+                run_method(root / "packet", work, **(options | {"output": "changed.json"}))
+            self.assertFalse((work / "changed.json").exists())
 
     def test_protected_freeze_requires_an_exact_wheel_pin(self):
         with TemporaryDirectory() as temporary:
