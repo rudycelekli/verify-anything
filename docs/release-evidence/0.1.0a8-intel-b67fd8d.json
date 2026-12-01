@@ -1,0 +1,117 @@
+{
+  "configurations": [
+    {
+      "architecture": "x86_64",
+      "artifact_id": 15509398710,
+      "cryptography": {
+        "build_seconds": 139,
+        "source_sha256": "7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5",
+        "toolchain": [
+          "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+          "cargo 1.98.0 (797e8a9bc 2026-08-05)",
+          "Apple clang version 17.0.0 (clang-1700.0.13.5)",
+          "Target: x86_64-apple-darwin24.6.0",
+          "Thread model: posix",
+          "InstalledDir: /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin",
+          "OpenSSL 3.6.3 9 Jun 2026 (Library: OpenSSL 3.6.3 9 Jun 2026)",
+          "Python 3.11.9"
+        ],
+        "wheel_filename": "cryptography-50.0.2-cp311-abi3-macosx_10_12_x86_64.whl",
+        "wheel_sha256": "06ec67df78162f91ded257c3eaa760d4db5d8236fbe9c47164f4d253021f09bb"
+      },
+      "download_attempts": 1,
+      "interface_report_sha256": "3bf3e20c22c5d26bb64ceb165142a9649e38bdea6d041540cd701773b88257d5",
+      "interface_tests_passed": 28,
+      "openssl": "OpenSSL 3.6.3 9 Jun 2026",
+      "python": "3.11.9",
+      "runner": "macos-15-intel",
+      "system": "Darwin"
+    },
+    {
+      "architecture": "x86_64",
+      "artifact_id": 15510382663,
+      "cryptography": {
+        "build_seconds": 131,
+        "source_sha256": "7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5",
+        "toolchain": [
+          "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+          "cargo 1.98.0 (797e8a9bc 2026-08-05)",
+          "Apple clang version 17.0.0 (clang-1700.0.13.5)",
+          "Target: x86_64-apple-darwin24.6.0",
+          "Thread model: posix",
+          "InstalledDir: /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin",
+          "OpenSSL 3.6.3 9 Jun 2026 (Library: OpenSSL 3.6.3 9 Jun 2026)",
+          "Python 3.12.10"
+        ],
+        "wheel_filename": "cryptography-50.0.2-cp312-abi3-macosx_10_12_x86_64.whl",
+        "wheel_sha256": "872977a0cdb6ad694c80513ec42cfc59736e7eb64a346b11c9b015f2077bfc14"
+      },
+      "download_attempts": 1,
+      "interface_report_sha256": "29e5f111274cc54c40c8b654eb26ef95f116127272ea97c14b83f96b04c95635",
+      "interface_tests_passed": 28,
+      "openssl": "OpenSSL 3.6.3 9 Jun 2026",
+      "python": "3.12.10",
+      "runner": "macos-15-intel",
+      "system": "Darwin"
+    },
+    {
+      "architecture": "x86_64",
+      "artifact_id": 15511003564,
+      "cryptography": {
+        "build_seconds": 309,
+        "source_sha256": "7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5",
+        "toolchain": [
+          "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+          "cargo 1.98.0 (797e8a9bc 2026-08-05)",
+          "Apple clang version 17.0.0 (clang-1700.0.13.5)",
+          "Target: x86_64-apple-darwin24.6.0",
+          "Thread model: posix",
+          "InstalledDir: /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin",
+          "OpenSSL 3.6.3 9 Jun 2026 (Library: OpenSSL 3.6.3 9 Jun 2026)",
+          "Python 3.13.15"
+        ],
+        "wheel_filename": "cryptography-50.0.2-cp313-abi3-macosx_10_12_x86_64.whl",
+        "wheel_sha256": "09ec683eaf55a125a7e18441666824551279be50a32823ddb844f6b977b006ac"
+      },
+      "download_attempts": 1,
+      "interface_report_sha256": "50435f80e7452945212ed861c782496282deaab2f84bd5c8e774958f1f16f145",
+      "interface_tests_passed": 28,
+      "openssl": "OpenSSL 3.6.3 9 Jun 2026",
+      "python": "3.13.15",
+      "runner": "macos-15-intel",
+      "system": "Darwin"
+    },
+    {
+      "architecture": "x86_64",
+      "artifact_id": 15511267715,
+      "cryptography": {
+        "build_seconds": 167,
+        "source_sha256": "7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5",
+        "toolchain": [
+          "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+          "cargo 1.98.0 (797e8a9bc 2026-08-05)",
+          "Apple clang version 17.0.0 (clang-1700.0.13.5)",
+          "Target: x86_64-apple-darwin24.6.0",
+          "Thread model: posix",
+          "InstalledDir: /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin",
+          "OpenSSL 3.6.3 9 Jun 2026 (Library: OpenSSL 3.6.3 9 Jun 2026)",
+          "Python 3.14.7"
+        ],
+        "wheel_filename": "cryptography-50.0.2-cp314-abi3-macosx_10_12_x86_64.whl",
+        "wheel_sha256": "8a94cbb53f802a59f98bf2b3241ae14909921bd5603660429da720d81c744188"
+      },
+      "download_attempts": 1,
+      "interface_report_sha256": "0f844da79b8eba04585bed80ef166be9d6e0ac96e744bb40557534f022805bb9",
+      "interface_tests_passed": 28,
+      "openssl": "OpenSSL 3.6.3 9 Jun 2026",
+      "python": "3.14.7",
+      "runner": "macos-15-intel",
+      "system": "Darwin"
+    }
+  ],
+  "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46688575951",
+  "source_sha256": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb",
+  "version": "0.1.0a8",
+  "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+  "workflow_revision": "b67fd8d85859bf4c31016338b440f32c849ba158"
+}

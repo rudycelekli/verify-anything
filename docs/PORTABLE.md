@@ -24,6 +24,8 @@ verify-anything demo --evidence-dir demo-evidence
 
 The installer uses `python3` by default and checks the interpreter's architecture and version before starting the build. Set `VA_EXTRAS_PYTHON` to the absolute path of another Intel Python interpreter when needed. Keep the output directory if you need the build log, toolchain versions, or the locally built wheel and its SHA-256. The hosted workflow runs the same installer and the published signing, portable replay, and MCP tests on Python 3.11 through 3.14. [Hosted reproduction](../.github/workflows/intel-public-consumer.yml)
 
+The public alpha 8 installer passed all 112 interface tests across the four Intel macOS configurations. Compiling the pinned dependency took 131–309 seconds on those hosted runners. [Exact release and build evidence](release-evidence/0.1.0a8-intel-b67fd8d.json)
+
 ## Export and replay
 
 Generate evidence with the normal verifier and sign the exact run. [Signed evidence](ATTESTATIONS.md)
