@@ -1,0 +1,65 @@
+{
+  "classification": "synthetic-validation",
+  "hosted_run": "https://github.com/rudycelekli/verify-anything/actions/runs/46728858034",
+  "independent_first_use_measured": false,
+  "platforms": {
+    "macos-15": {
+      "artifact_id": 15532056667,
+      "attempt": 1,
+      "routes": {
+        "public-download": {
+          "deadline_seconds": 300,
+          "delivery_route": "public-download",
+          "platform": "macOS",
+          "protocol_sha256": "ff18df284d24cefe842ca4f09fd3e9f79c0b211fa17ad01ddff10287d8c6ca7d",
+          "report_sha256": "925bec20699491853c98df803f50c08ffa3a940c7bac9a4cde99cb8f8a19b7df",
+          "score_sha256": "f8650f833da5ff8e688e6a06f4517e9c3d883f00aacac122f5e93806ef76aa8a",
+          "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+        },
+        "supplied-wheel": {
+          "deadline_seconds": 300,
+          "delivery_route": "supplied-wheel",
+          "platform": "macOS",
+          "protocol_sha256": "ee56e72fe03c19d0f03a89ff8136bce7aced252b0f65d846902c6b9155b580e8",
+          "report_sha256": "37f594b00e86e4b61cb454d85b537e141bc5e472f2580ce79c26082069f92cc0",
+          "score_sha256": "53e92f10142b625389968581ab678491422ce0251895aef63d6b1ded5664c35e",
+          "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+        }
+      }
+    },
+    "ubuntu-24.04": {
+      "artifact_id": 15530374102,
+      "attempt": 1,
+      "routes": {
+        "public-download": {
+          "deadline_seconds": 300,
+          "delivery_route": "public-download",
+          "platform": "Linux",
+          "protocol_sha256": "ff18df284d24cefe842ca4f09fd3e9f79c0b211fa17ad01ddff10287d8c6ca7d",
+          "report_sha256": "61a257cb329b63f15a70881d6624aa6c9b619af0859915509bf34108fdf7fa87",
+          "score_sha256": "827562fbc3a218abfdc391ed697f8d4310f633c69a09271707708e1f33203b75",
+          "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+        },
+        "supplied-wheel": {
+          "deadline_seconds": 300,
+          "delivery_route": "supplied-wheel",
+          "platform": "Linux",
+          "protocol_sha256": "ee56e72fe03c19d0f03a89ff8136bce7aced252b0f65d846902c6b9155b580e8",
+          "report_sha256": "8dcc3cd45ba3374cc215e3d3f59057c2427c7d298c6bd9b73b11d016496d7b2b",
+          "score_sha256": "d58a828bc8b65d8f7dea1e443d0b5db99badd4d5d5d15b22f2e48ba4e78407ca",
+          "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+        }
+      }
+    }
+  },
+  "schema_version": 1,
+  "separate_public_smoke": {
+    "artifact_id": 15533457532,
+    "attempt": 1,
+    "first_attempt_passed": 16,
+    "last_attempt_passed": 16,
+    "summary_sha256": "684d88c28c174784c57d31f05fd69f3092dc7f8109785586bad72b4d481c6eb9"
+  },
+  "source_revision": "284c419e974eaf968329ad2d3f21884b90b30098",
+  "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+}

@@ -198,6 +198,8 @@ python -m benchmarks.onboarding_study --root "$study_root" \
 
 The command prints the participant's enrolled platform and architecture, delivery route, and protocol hash. Keep this summary private. Show the exported instructions to the participant when timing begins. Exporting leaves the roster and observation log untouched and does not start the clock. For a supplied-wheel session, give the participant the pinned wheel before timing.
 
+Hosted Linux and macOS exported the frozen instructions for both delivery routes and then replayed the accepted demo in all four synthetic sessions. The retained reports bind each export to the published alpha 8 wheel and the corresponding protocol hash. [Pinned session preparation results](release-evidence/0.1.0a8-session-prep-284c419.json)
+
 When resuming a study after a handoff or interruption, preview the current roster against the private draft observer log.
 
 ```sh
