@@ -1,0 +1,56 @@
+{
+  "earlier_live_403": {
+    "failed_stage": "ordinary README recovery control before participant protocol",
+    "http_status": 403,
+    "job_id": 142881816535,
+    "log_sha256": "ea7deff55b4171bacaa8a330e0c2ec7d971ae39d191dda41739ec56d4c383ba8",
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46714241543"
+  },
+  "hosted": {
+    "jobs_passed": 19,
+    "platforms": {
+      "Darwin": {
+        "altered_asset_rejected": true,
+        "archive_sha256": "39ecd881e50f07d2418040fc4b710c0fabc38d2d72506bca699fa179644a0a21",
+        "artifact_id": 15524427101,
+        "original_url_pip_attempts": 2,
+        "readme_sha256": "e617bf3d031aacf6bea8244599a7c6a36ca361203c3d733e9e070b3467bb9236",
+        "report_sha256": "3843cb41f1fbf80343a998c28218ab750a7531d11063c6c808bb8c2aff464b02",
+        "simulated_403_recovered_and_replayed": true,
+        "verified_offline_replay": true
+      },
+      "Linux": {
+        "altered_asset_rejected": true,
+        "archive_sha256": "38ef87f4aa0bab2d59dc2a59f5e0edbcb8d73a7224f7fcc72ac9d7815d6e6d65",
+        "artifact_id": 15524695528,
+        "original_url_pip_attempts": 2,
+        "readme_sha256": "e617bf3d031aacf6bea8244599a7c6a36ca361203c3d733e9e070b3467bb9236",
+        "report_sha256": "e2441f46826338652c4469083f503349f948df6ab37646a3ca2485762dadd393",
+        "simulated_403_recovered_and_replayed": true,
+        "verified_offline_replay": true
+      }
+    },
+    "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46715757246"
+  },
+  "independent_onboarding_measured": false,
+  "local_live_asset_api_sample": {
+    "approved_wheel_returned": true,
+    "response_host": "release-assets.githubusercontent.com",
+    "sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24",
+    "size": 48179,
+    "status": 200
+  },
+  "public_direct_install_matrix": {
+    "first_attempt_passed": 16,
+    "latest_attempt_passed": 16,
+    "summary_artifact_id": 15525885067,
+    "summary_sha256": "8a82552ac1f2aca2263ea5e0f148455174165c1fdbcb2fccfdc7508c351daf89"
+  },
+  "readme_sha256": "e617bf3d031aacf6bea8244599a7c6a36ca361203c3d733e9e070b3467bb9236",
+  "release": "v0.1.0a8",
+  "revision": "77fcb8bcea70db9041b97c9c6e3f0071158b7122",
+  "schema_version": 1,
+  "scope": "Synthetic HTTP 403 and altered-asset download recovery controls.",
+  "source_sha256": "6732b998ef41f6a5d1220c5a04e0f5b128ff13d81d2bf0a5788965d7d7676cdb",
+  "wheel_sha256": "fe8ebb7e7611e4aea002427733b63ee236ce440bbb21922faf45187e9173ca24"
+}
