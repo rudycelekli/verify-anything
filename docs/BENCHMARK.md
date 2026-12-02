@@ -64,6 +64,27 @@ The current quick start runs the demo and replay in Python's isolated mode. A lo
 
 The direct-install summary retains each configuration's initial result and every reported retry. It counts first-attempt passes, unobserved first attempts, and recoveries after a recorded failure separately. When pip rejects a wheel hash, the attempt records the failed step and report digest. Use the first-attempt count to assess immediate availability and the latest-attempt count to assess whether the matrix eventually passed.
 
+#### Alpha 9 public install timing
+
+The first public alpha 9 matrix passed all 16 configurations. From fresh environment setup through the first accepted demo replay, the median was **4.10 s** and observed times ranged from **2.93 to 11.06 s**. Environment creation accounted for **9.14 s** of the slowest observation on Intel macOS with Python 3.13. Each configuration contributed one automated sample. [Per-phase measurements](release-evidence/0.1.0a9-install-profile.json) · [Hosted download run](https://github.com/rudycelekli/verify-anything/actions/runs/46751475352)
+
+![Alpha 9 first replay times by Python version and runner, with environment creation the largest phase in all 16 observations.](images/alpha9-public-install-profile.png)
+
+Reproduce the profile from the retained raw reports. The script checks that the reconstructed install summary matches the published release evidence before it computes the phase timings. Omit `--chart` to reproduce the JSON with the Python standard library. The figure uses Matplotlib 3.10.8. [Raw attempt archive](release-evidence/archives/0.1.0a9-public-install-attempts.tar.gz)
+
+```sh
+archive=docs/release-evidence/archives/0.1.0a9-public-install-attempts.tar.gz
+printf '%s  %s\n' c38a3db5dd558badd4a11ffcb03e96ceae86404cef25a50ca800718bc6ae4d2e "$archive" |
+  shasum -a 256 -c &&
+  mkdir alpha9-attempts &&
+  tar -xzf "$archive" -C alpha9-attempts &&
+  python -m benchmarks.public_install_profile --attempts-root alpha9-attempts \
+    --evidence docs/release-evidence/0.1.0a9-public.json \
+    --out alpha9-install-profile.json --chart alpha9-install-profile.png
+```
+
+#### Alpha 8 public download reliability
+
 Across 12 retained hosted matrices for the same alpha 8 wheel, **174 of 192 configuration-runs passed on the first attempt**, ranging from 10 to 16 of 16 per run. All **192 of 192** had passed by the final attempt. The same configurations recur across runs, so these counts describe the retained automation runs. Independent onboarding results are tracked separately. [Run-level counts and artifact hashes](release-evidence/0.1.0a8-install-reliability-summary.json)
 
 ![Across 12 retained alpha 8 matrices, first-attempt passes ranged from 10 to 16 of 16. Every configuration passed after retries where needed.](images/alpha8-install-reliability.png)

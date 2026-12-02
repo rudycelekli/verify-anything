@@ -105,6 +105,16 @@ jobs:
             --evidence-sha256 50d09335749d79bf0081afc098a4669060e14c28135e47f303897d68cbda9f81 \
             --out "$report"
           printf '%s  %s\n' 2e1450c02b6f8dbd520d81b4baa293d96e4f5a8fcf3f888b5e0006934cdbe46a "$report" | sha256sum -c -
+      - name: Reproduce the public alpha 9 install profile
+        run: |
+          archive=docs/release-evidence/archives/0.1.0a9-public-install-attempts.tar.gz
+          attempts=$(mktemp -d "$RUNNER_TEMP/alpha9-install-profile.XXXXXX")
+          printf '%s  %s\n' c38a3db5dd558badd4a11ffcb03e96ceae86404cef25a50ca800718bc6ae4d2e "$archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$attempts"
+          python -m benchmarks.public_install_profile --attempts-root "$attempts" \
+            --evidence docs/release-evidence/0.1.0a9-public.json \
+            --out "$RUNNER_TEMP/alpha9-install-profile.json"
+          cmp docs/release-evidence/0.1.0a9-install-profile.json "$RUNNER_TEMP/alpha9-install-profile.json"
       - name: Rebuild twice from clean sources
         shell: bash
         run: |

@@ -1,0 +1,227 @@
+{
+  "configurations": [
+    {
+      "python": "3.11.18",
+      "python_minor": "3.11",
+      "report_sha256": "37bab6649d39088f017f75d42031330a24ae6cd07ba30bf578ab30a4b450f3ce",
+      "runner": "ubuntu-24.04",
+      "time_ns": {
+        "demo_and_accepted_replay": 159768684,
+        "download_and_install": 764863917,
+        "fresh_environment": 3922099530,
+        "other": 571867,
+        "total": 4847303998
+      }
+    },
+    {
+      "python": "3.12.16",
+      "python_minor": "3.12",
+      "report_sha256": "21ccf1688c58801bd51a9daab0e1aa155f1614343d3c4d8f251c789ba23b08ca",
+      "runner": "ubuntu-24.04",
+      "time_ns": {
+        "demo_and_accepted_replay": 123583854,
+        "download_and_install": 624819981,
+        "fresh_environment": 3011414266,
+        "other": 601224,
+        "total": 3760419325
+      }
+    },
+    {
+      "python": "3.13.18",
+      "python_minor": "3.13",
+      "report_sha256": "92d76344ca690e7677167bf7278054ce53ffcd816ff5324af49fe03c70a589f2",
+      "runner": "ubuntu-24.04",
+      "time_ns": {
+        "demo_and_accepted_replay": 123157910,
+        "download_and_install": 560566882,
+        "fresh_environment": 2731581383,
+        "other": 521485,
+        "total": 3415827660
+      }
+    },
+    {
+      "python": "3.14.10",
+      "python_minor": "3.14",
+      "report_sha256": "20cffe8e7a47f37ad94f5ebdb45397c85b83ef92baf4d553b4c1899ab42f9efa",
+      "runner": "ubuntu-24.04",
+      "time_ns": {
+        "demo_and_accepted_replay": 137496463,
+        "download_and_install": 591132350,
+        "fresh_environment": 3440792775,
+        "other": 835635,
+        "total": 4170257223
+      }
+    },
+    {
+      "python": "3.11.18",
+      "python_minor": "3.11",
+      "report_sha256": "1e940c5b4afe5aab5377244fa06112bc5305f588007ad485ae33661243f8a68f",
+      "runner": "ubuntu-24.04-arm",
+      "time_ns": {
+        "demo_and_accepted_replay": 140018934,
+        "download_and_install": 563776280,
+        "fresh_environment": 3331138121,
+        "other": 588873,
+        "total": 4035522208
+      }
+    },
+    {
+      "python": "3.12.16",
+      "python_minor": "3.12",
+      "report_sha256": "dc9bae1490ed55544b7a655e523395d74f7475b12ae7c4eaa4b8612d80faa5a3",
+      "runner": "ubuntu-24.04-arm",
+      "time_ns": {
+        "demo_and_accepted_replay": 211409374,
+        "download_and_install": 682534613,
+        "fresh_environment": 2646077279,
+        "other": 723960,
+        "total": 3540745226
+      }
+    },
+    {
+      "python": "3.13.18",
+      "python_minor": "3.13",
+      "report_sha256": "774257d693374cd853b0f7280e238e6c0e5b4637596a0fda84e0f0968bda7767",
+      "runner": "ubuntu-24.04-arm",
+      "time_ns": {
+        "demo_and_accepted_replay": 147538893,
+        "download_and_install": 604024118,
+        "fresh_environment": 2648237880,
+        "other": 515528,
+        "total": 3400316419
+      }
+    },
+    {
+      "python": "3.14.10",
+      "python_minor": "3.14",
+      "report_sha256": "3ba420e122912d1db208c934a1d2d9bbee9e9e6344ddb43c4bb8831b477627f4",
+      "runner": "ubuntu-24.04-arm",
+      "time_ns": {
+        "demo_and_accepted_replay": 179123186,
+        "download_and_install": 595779584,
+        "fresh_environment": 3246126504,
+        "other": 608849,
+        "total": 4021638123
+      }
+    },
+    {
+      "python": "3.11.9",
+      "python_minor": "3.11",
+      "report_sha256": "e34afa41f3a6e17867349fbe667ac6f840e1898795671d454bf16a96ba6dd157",
+      "runner": "macos-15",
+      "time_ns": {
+        "demo_and_accepted_replay": 223358167,
+        "download_and_install": 998110542,
+        "fresh_environment": 4070171292,
+        "other": 1458457,
+        "total": 5293098458
+      }
+    },
+    {
+      "python": "3.12.10",
+      "python_minor": "3.12",
+      "report_sha256": "9e394d2a2011e88a3266ec867f2714efc6dc1b8796cf9c81993c35d538423db1",
+      "runner": "macos-15",
+      "time_ns": {
+        "demo_and_accepted_replay": 267972499,
+        "download_and_install": 914328333,
+        "fresh_environment": 3185518125,
+        "other": 2162793,
+        "total": 4369981750
+      }
+    },
+    {
+      "python": "3.13.17",
+      "python_minor": "3.13",
+      "report_sha256": "e4d2b77597965e7460b37d2c25a05f26799d6f4c3f5d71c1edf335597b6eab93",
+      "runner": "macos-15",
+      "time_ns": {
+        "demo_and_accepted_replay": 227886334,
+        "download_and_install": 819557541,
+        "fresh_environment": 2089201584,
+        "other": 1738582,
+        "total": 3138384041
+      }
+    },
+    {
+      "python": "3.14.10",
+      "python_minor": "3.14",
+      "report_sha256": "7a7bf6726bb0c82f60494d21317dccecbeaf40541bb247dd4b02a1ddcb29a58c",
+      "runner": "macos-15",
+      "time_ns": {
+        "demo_and_accepted_replay": 143161251,
+        "download_and_install": 952092041,
+        "fresh_environment": 1833683791,
+        "other": 625042,
+        "total": 2929562125
+      }
+    },
+    {
+      "python": "3.11.9",
+      "python_minor": "3.11",
+      "report_sha256": "a16fd9e39c6fcb61fb439eaf8a27f86fd272ac824e1b8a43dcd84d24b8bbafd1",
+      "runner": "macos-15-intel",
+      "time_ns": {
+        "demo_and_accepted_replay": 416806877,
+        "download_and_install": 848792375,
+        "fresh_environment": 4871700097,
+        "other": 1100518,
+        "total": 6138399867
+      }
+    },
+    {
+      "python": "3.12.10",
+      "python_minor": "3.12",
+      "report_sha256": "6bf1ae0f15ed7068946605920735e565f88f3ac9683d380978b6bcac42af7707",
+      "runner": "macos-15-intel",
+      "time_ns": {
+        "demo_and_accepted_replay": 299374248,
+        "download_and_install": 1025261214,
+        "fresh_environment": 4480793637,
+        "other": 1771632,
+        "total": 5807200731
+      }
+    },
+    {
+      "python": "3.13.15",
+      "python_minor": "3.13",
+      "report_sha256": "74b7777987d7058aaefa4f620dc6a2ea04fcd3799d0db0fbcb67814d178c3834",
+      "runner": "macos-15-intel",
+      "time_ns": {
+        "demo_and_accepted_replay": 506963116,
+        "download_and_install": 1407817339,
+        "fresh_environment": 9141955953,
+        "other": 2542675,
+        "total": 11059279083
+      }
+    },
+    {
+      "python": "3.14.7",
+      "python_minor": "3.14",
+      "report_sha256": "5c0266285d2b62472e31d04ada016f328d4718c8a83d47ac8d04aaf1f64d8e2f",
+      "runner": "macos-15-intel",
+      "time_ns": {
+        "demo_and_accepted_replay": 309795373,
+        "download_and_install": 1061533402,
+        "fresh_environment": 4663046416,
+        "other": 1236343,
+        "total": 6035611534
+      }
+    }
+  ],
+  "independent_onboarding_measured": false,
+  "release": "https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a9",
+  "release_evidence_sha256": "e3b5212f48b1a8150c1fb58e2af40a97dc23a158c07b12b7f79a6533e9db315a",
+  "run": "https://github.com/rudycelekli/verify-anything/actions/runs/46751475352",
+  "schema_version": 1,
+  "scope": "One automated direct-download attempt per runner and Python configuration through first accepted replay.",
+  "source_sha256": "463b467722adee0928d099394ec8e8fd9ba19a296b615a54ba361fa11d43d9aa",
+  "summary_sha256": "c45136841fa8b923dc580ebbd2a5726d773599923cefc838e7b45c9e18dca8ac",
+  "tag": "v0.1.0a9",
+  "total_summary": {
+    "p50_ms": 4102.89,
+    "p95_ms": 11059.279,
+    "samples": 16
+  },
+  "wheel_sha256": "dc1d0907f1d67ac78358ac676737e16568448ac7e266d14defb1b13cd397d961"
+}

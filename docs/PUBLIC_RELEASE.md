@@ -4,6 +4,8 @@
 
 The exact alpha 9 wheel passed clean install and replay in all 16 hosted Linux and macOS configurations. The same matrix passed all 480 optional signing, MCP, and portable-evidence tests, including cryptography source builds on Intel macOS. After publication, a separate public-download matrix passed all 16 first attempts. Hosted Linux and macOS rebuilt the published wheel and each passed five fresh install-and-replay attempts. The hosted publishing preflight matched the three public GitHub assets against CI with PyPI upload disabled. [Public release evidence](release-evidence/0.1.0a9-public.json) · [Asset check](https://github.com/rudycelekli/verify-anything/actions/runs/46751480861) · [Public download matrix](https://github.com/rudycelekli/verify-anything/actions/runs/46751475352)
 
+The median automated time from fresh setup to first accepted replay was 4.10 seconds across the 16 public-download configurations. The timing chart and archived reports show each configuration's setup, installation, and replay time. [Alpha 9 timing and reproduction](BENCHMARK.md#alpha-9-public-install-timing)
+
 ### What comes next
 
 | Work | Current state | Next step |
