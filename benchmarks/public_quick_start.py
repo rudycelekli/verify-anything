@@ -43,13 +43,17 @@ def _run(command, directory, environment):
     return result.stdout, (perf_counter_ns() - started) / 1e6
 
 
-def _accepted_demo(output):
+def _demo_output(output):
     # pip prints status lines before the demo JSON.
     lines = output.splitlines()
     first_line = next((index for index, line in enumerate(lines) if line.startswith(b"{")), None)
     if first_line is None:
         raise ValueError("README commands did not produce a demo result")
-    demo = check_demo(b"\n".join(lines[first_line:]), with_evidence=True)
+    return b"\n".join(lines[first_line:])
+
+
+def _accepted_demo(output):
+    demo = check_demo(_demo_output(output), with_evidence=True)
     return next(case for case in demo["cases"] if case["verdict"] == "ACCEPTED")
 
 

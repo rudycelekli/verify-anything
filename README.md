@@ -12,7 +12,7 @@ See the [batch comparison results](docs/BENCHMARK.md#batch-contract-comparison) 
 
 ## Quick start
 
-For the newest engineering prerelease, use the alpha 9 release's pinned install and single-command demo replay. The alpha 8 instructions below use the version frozen for the existing first-use study. [Try alpha 9](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a9) · [Release status and next steps](docs/PUBLIC_RELEASE.md)
+For the newest engineering prerelease, use the alpha 9 release's pinned install and single-command demo replay. If you have a copy of its wheel, the offline instructions cover pip and uv. The alpha 8 instructions below use the version frozen for the existing first-use study. [Try alpha 9](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a9) · [Alpha 9 offline setup](docs/ALPHA9_OFFLINE.md) · [Release status and next steps](docs/PUBLIC_RELEASE.md)
 
 Run this in a fresh working directory on Linux or macOS with Python 3.11 or newer. If `python3 --version` reports an older version, run `export VERIFY_ANYTHING_PYTHON=python3.12` or use the path to another installed Python 3.11 or newer. The install URL pins the exact `0.1.0a8` wheel's SHA-256. [GitHub alpha release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8)
 
