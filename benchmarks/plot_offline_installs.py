@@ -1,4 +1,4 @@
-"""Plot each timed offline install and accepted replay from retained evidence."""
+"""Plot offline install and demo replay timings from retained evidence."""
 
 import argparse
 import json
@@ -21,7 +21,10 @@ def plot(evidence, output):
     axis.set_axisbelow(True)
     axis.grid(axis="x", color=grid)
     axis.xaxis.set_major_locator(MaxNLocator(6))
-    axis.set_xlabel("Seconds to accepted replay", color=secondary, labelpad=8)
+    automatic = evidence.get("automatic_demo", False)
+    metric = "elapsed_ms" if automatic else "first_replay_ms"
+    axis.set_xlabel("Seconds through all three replays" if automatic else "Seconds to accepted replay",
+                    color=secondary, labelpad=8)
     axis.tick_params(length=0, colors=secondary)
     for spine in axis.spines.values():
         spine.set_visible(False)
@@ -32,7 +35,7 @@ def plot(evidence, output):
     for runner, host in (("ubuntu-24.04", "Linux x86-64"), ("macos-15", "macOS ARM64")):
         trials = reports[runner]["report"]["trials"]
         for installer, color in (("pip", amber), ("uv", teal)):
-            times = [row["results"][installer]["first_replay_ms"] / 1000 for row in trials]
+            times = [row["results"][installer][metric] / 1000 for row in trials]
             y = len(labels)
             labels.append(f"{host}  ·  {installer}")
             jitter = [y + (index - (len(times) - 1) / 2) * 0.048 for index in range(len(times))]
@@ -47,7 +50,8 @@ def plot(evidence, output):
     axis.set(xlim=(0, longest * 1.13), ylim=(len(labels) - 0.52, -0.66))
     title = "Offline setup to verified demo replay"
     figure.text(0.04, 0.90, title, color=ink, size=20, weight="bold")
-    figure.text(0.04, 0.82, "Same staged alpha 8 wheel on both GitHub runners",
+    alpha = evidence.get("version", "0.1.0a8").rsplit("a", 1)[1]
+    figure.text(0.04, 0.82, f"Same staged alpha {alpha} wheel on both GitHub runners",
                 color=secondary, size=11)
     figure.text(0.04, 0.05, "Dots show individual runs. Lines mark the median.",
                 color=secondary, size=9)

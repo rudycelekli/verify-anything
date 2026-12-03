@@ -83,6 +83,22 @@ printf '%s  %s\n' c38a3db5dd558badd4a11ffcb03e96ceae86404cef25a50ca800718bc6ae4d
     --out alpha9-install-profile.json --chart alpha9-install-profile.png
 ```
 
+#### Alpha 9 offline setup and three-verdict replay
+
+With the public alpha 9 wheel staged, eight alternating pairs on each host measured from setup through all three demo replays. Median venv and pip setup plus replay took **2.08 s** on Linux x86-64 and **3.06 s** on Apple silicon. The uv route took **0.23 s** and **0.47 s**. All 96 hosted receipts matched, and both routes rejected an altered wheel before setup and preserved an existing environment. The measurements exclude downloading the wheel and obtaining uv. [Offline guide](ALPHA9_OFFLINE.md) · [Exact wheel and paired trials](release-evidence/0.1.0a9-offline-pairing.json)
+
+![Paired alpha 9 offline setup and replay times for pip and uv on hosted Linux and macOS.](images/alpha9-offline-install.png)
+
+With the published wheel in the working directory and uv 0.11.7 installed, repeat the same alternating comparison.
+
+```sh
+python -m benchmarks.offline_install_comparison --readme docs/ALPHA9_OFFLINE.md \
+  --repository rudycelekli/verify-anything --version 0.1.0a9 \
+  --wheel ./verify_anything-0.1.0a9-py3-none-any.whl \
+  --wheel-sha256 dc1d0907f1d67ac78358ac676737e16568448ac7e266d14defb1b13cd397d961 \
+  --automatic-demo --pairs 8 --out alpha9-offline-comparison.json
+```
+
 #### Alpha 8 public download reliability
 
 Across 12 retained hosted matrices for the same alpha 8 wheel, **174 of 192 configuration-runs passed on the first attempt**, ranging from 10 to 16 of 16 per run. All **192 of 192** had passed by the final attempt. The same configurations recur across runs, so these counts describe the retained automation runs. Independent onboarding results are tracked separately. [Run-level counts and artifact hashes](release-evidence/0.1.0a8-install-reliability-summary.json)

@@ -1,0 +1,746 @@
+{
+  "automatic_demo": true,
+  "guide_revision": "51b65248d0589e139a281702a0dca80c1fcd53b5",
+  "guide_sha256": "a3f5e9cec4cd3d853c8d7500a0921ce8fd3b561e3225456c759b474e486f2386",
+  "independent_onboarding_measured": false,
+  "local_network_disabled": {
+    "report": {
+      "automatic_replay_receipts": 48,
+      "changed_wheel_rejected": true,
+      "existing_environment_preserved": true,
+      "host": {
+        "machine": "arm64",
+        "python": "3.12.12",
+        "system": "Darwin"
+      },
+      "independent_onboarding_measured": false,
+      "installed_payload_matches_wheel": true,
+      "median_replay_completion_ms": {
+        "pip": 4935.9246255,
+        "uv": 1106.1964995
+      },
+      "paired_median_uv_minus_pip_ms": -4038.1378965000004,
+      "pairs": 8,
+      "readme_sha256": "a3f5e9cec4cd3d853c8d7500a0921ce8fd3b561e3225456c759b474e486f2386",
+      "schema_version": 1,
+      "scope": "Automated offline install from a staged wheel through all three demo replays.",
+      "successful_replays": 16,
+      "trials": [
+        {
+          "order": [
+            "pip",
+            "uv"
+          ],
+          "results": {
+            "pip": {
+              "automatic_replay_run_ids": [
+                "027f673658c0c0bf7f4de46e9343d6fa0349198ad6e4881fdd609764db29ed5c",
+                "2ba5452ab6df1027647ce7cc7abd1172bcba27476d96d2f5af039a7111abdd4f",
+                "9695d8f0fcb31ad3a0a2e5de71ef36dbad35b8f6d454b53b42c35cc898649b27"
+              ],
+              "elapsed_ms": 5601.632375,
+              "run_id": "027f673658c0c0bf7f4de46e9343d6fa0349198ad6e4881fdd609764db29ed5c"
+            },
+            "uv": {
+              "automatic_replay_run_ids": [
+                "1281c592ba05ee10672f9bce91d00a6240bf473f9bef68a54c9f76f8947ec899",
+                "228d2e6251f5d20d842eb4b9b9eb4e9b90604fe3caa46e4edba2972519d6c4cb",
+                "a991861cd229c11f06359cda05e364066d8bec06d82d4df8b0ff39334c25e864"
+              ],
+              "elapsed_ms": 1285.853875,
+              "run_id": "1281c592ba05ee10672f9bce91d00a6240bf473f9bef68a54c9f76f8947ec899"
+            }
+          }
+        },
+        {
+          "order": [
+            "uv",
+            "pip"
+          ],
+          "results": {
+            "pip": {
+              "automatic_replay_run_ids": [
+                "d5bd5647b9ad70f14d8e6870c86b352ae8a23f9f4dcfbf2354d0f02f8f9c463c",
+                "cb3e700c1d3d888d94f65cbb150f0b306daae40d3b3221e609616ebd8b65cf65",
+                "66db0e766b4b449f2c8121f3decf424811bc7244db0e0523b1b9a92eee0f478a"
+              ],
+              "elapsed_ms": 4877.098667,
+              "run_id": "d5bd5647b9ad70f14d8e6870c86b352ae8a23f9f4dcfbf2354d0f02f8f9c463c"
+            },
+            "uv": {
+              "automatic_replay_run_ids": [
+                "bb566f876e3e86d498e4e6f4e24b6908e450114e8acea6c64d2b095fc4bbc4b8",
+                "9ac92c80df27ba1aee9a3995df9f7aac182c4acf2b2caba694c3332bf5d5b03d",
+                "cf30c861063d04bde722abb3daee1479259e81266abbb16a2b40263be6b045cd"
+              ],
+              "elapsed_ms": 905.480958,
+              "run_id": "bb566f876e3e86d498e4e6f4e24b6908e450114e8acea6c64d2b095fc4bbc4b8"
+            }
+          }
+        },
+        {
+          "order": [
+            "pip",
+            "uv"
+          ],
+          "results": {
+            "pip": {
+              "automatic_replay_run_ids": [
+                "a49a092811b39979681368c8c6e80622b00aaeaa9bedaf5f2df3ce604a4dc3da",
+                "b85d280a6a02e87e00913e2e03b67df24a1bfc1676a445e805b6b99b003251dd",
+                "ee4009338a14616ced10057dcabc60fc409fc0f7f48df9178af3c4894c5d6634"
+              ],
+              "elapsed_ms": 5330.123333,
+              "run_id": "a49a092811b39979681368c8c6e80622b00aaeaa9bedaf5f2df3ce604a4dc3da"
+            },
+            "uv": {
+              "automatic_replay_run_ids": [
+                "83bfb1649300627544d021494e8c2d3ed6ca7fce7e444cb0c77f3bbc7f331d8a",
+                "a0313390c94926d40fc2a6334ca07cd521882343cf006f26691f1eb7e950c918",
+                "d049b8c80edc3e1dbd82e55bfd22f0387a7672b4d90b8bf2429e9e7cd43f3ec2"
+              ],
+              "elapsed_ms": 965.831042,
+              "run_id": "83bfb1649300627544d021494e8c2d3ed6ca7fce7e444cb0c77f3bbc7f331d8a"
+            }
+          }
+        },
+        {
+          "order": [
+            "uv",
+            "pip"
+          ],
+          "results": {
+            "pip": {
+              "automatic_replay_run_ids": [
+                "92feced7a024f7619e0742a57ff0d3de2414172d903ca7195a5d92ba18884778",
+                "cf494f63a92df9e057c071992d85db4acd3128ee4fe34ef6a7c40fe58a5a4328",
+                "79fba187fb72a32e61a59b971f240faf8e14c7ff3e36eb0cb7196fcd3aaf2443"
+              ],
+              "elapsed_ms": 4994.750584,
+              "run_id": "92feced7a024f7619e0742a57ff0d3de2414172d903ca7195a5d92ba18884778"
+            },
+            "uv": {
+              "automatic_replay_run_ids": [
+                "473b832af1f31cb38de4a866fecc601b44d8936b5082749e6d94d6479f38b5ca",
+                "9ae0956078cb2a83cd98b01bccd898aa01f581b8f2585a21cc84eaf226b631b2",
+                "6b6d39248c884040d495667a469b9717ddae99df7256133595d67e3674b38514"
+              ],
+              "elapsed_ms": 890.0925,
+              "run_id": "473b832af1f31cb38de4a866fecc601b44d8936b5082749e6d94d6479f38b5ca"
+            }
+          }
+        },
+        {
+          "order": [
+            "pip",
+            "uv"
+          ],
+          "results": {
+            "pip": {
+              "automatic_replay_run_ids": [
+                "62b8cc63fc2788771df0c44c098263ee568b1f64ddd3c0be732ff3b455524eee",
+                "b38a4616182def43b4587176f8057ede8a396a498742d7f8398fae5a8f0db3f1",
+                "371b7bfc3299ce75b3894c06f385a1fb1bf0972687f43c1c1c1bb557b8ba4c00"
+              ],
+              "elapsed_ms": 6624.699208,
+              "run_id": "62b8cc63fc2788771df0c44c098263ee568b1f64ddd3c0be732ff3b455524eee"
+            },
+            "uv": {
+              "automatic_replay_run_ids": [
+                "014a18334187f75fb70cdc97d0c91eb17930cf172c54e06c52a7c7f73858fc24",
+                "d96a60f59224db7c655bddeab9ef2d0c9b706e1f797a00f943d2b60416e9bfec",
+                "8ea37404cdb3451831b362ec08146499a93353422033a044e8e4cd9a77aca84d"
+              ],
+              "elapsed_ms": 999.787708,
+              "run_id": "014a18334187f75fb70cdc97d0c91eb17930cf172c54e06c52a7c7f73858fc24"
+            }
+          }
+        },
+        {
+          "order": [
+            "uv",
+            "pip"
+          ],
+          "results": {
+            "pip": {
+              "automatic_replay_run_ids": [
+                "f743462c4d1f6a5a0c416c9b076352d04ad3e6963a6b8b12e07a0e002454c430",
+                "7d3ed0b714dfceb000d620841e339285512610bb23c67dc2993b0f2d9652b73b",
+                "a2b14b373b12d39be46dafc6fb64b185be0f763834590f5abdea1e7b0c68f64d"
+              ],
+              "elapsed_ms": 4402.784708,
+              "run_id": "f743462c4d1f6a5a0c416c9b076352d04ad3e6963a6b8b12e07a0e002454c430"
+            },
+            "uv": {
+              "automatic_replay_run_ids": [
+                "3c73060a3cae54123d6ac6fe5f592f23fc6ad4f66710d3378796bf415c76b4cf",
+                "710d9c090f0c722d256553ae057aef1bdf0af2f136b1e49b680817b3cbb8ccaf",
+                "4d107b00fcb82cd57d002a46d9d3c179e09d022c9d3b2a65c5e7262f04a17be2"
+              ],
+              "elapsed_ms": 1242.065291,
+              "run_id": "3c73060a3cae54123d6ac6fe5f592f23fc6ad4f66710d3378796bf415c76b4cf"
+            }
+          }
+        },
+        {
+          "order": [
+            "pip",
+            "uv"
+          ],
+          "results": {
+            "pip": {
+              "automatic_replay_run_ids": [
+                "d73382e877a3640a09d46fe492f10e6bf6bfb11cf31e190dd6e3a4f83d9e2f20",
+                "2f04650bc0fcb55e4b1a9091b0db445e3b135465dcfa288da7630b53f6120168",
+                "66c1248430d87e8c96bb4f4ba3653ef78a38597e0984e343ba8c45676a616ac5"
+              ],
+              "elapsed_ms": 3893.749375,
+              "run_id": "d73382e877a3640a09d46fe492f10e6bf6bfb11cf31e190dd6e3a4f83d9e2f20"
+            },
+            "uv": {
+              "automatic_replay_run_ids": [
+                "c8ef5fbc4d269f0fe527e48008947779d3c1980593f0bfe965d4a1378bcc1679",
+                "87f6b9a663e6cf04d270ab40fac5e41bfe479959053df37c84020b3ced28516c",
+                "fc607ae74d7e8ee165df9e790232fc55c02071a542920b8e8c0ebd0c287fec4c"
+              ],
+              "elapsed_ms": 1261.204042,
+              "run_id": "c8ef5fbc4d269f0fe527e48008947779d3c1980593f0bfe965d4a1378bcc1679"
+            }
+          }
+        },
+        {
+          "order": [
+            "uv",
+            "pip"
+          ],
+          "results": {
+            "pip": {
+              "automatic_replay_run_ids": [
+                "5a591384b8cf0096a11c2df4cc8b35972d75361739db65356d5cde354f487f5d",
+                "174a459ad69992a03417c0e5993bb1adae48d8768e4a60722549f9ccfab555a3",
+                "70f74608252c113b4c068f464c3952966834c5edca7f9ea8ee982afc946e3e06"
+              ],
+              "elapsed_ms": 3598.547292,
+              "run_id": "5a591384b8cf0096a11c2df4cc8b35972d75361739db65356d5cde354f487f5d"
+            },
+            "uv": {
+              "automatic_replay_run_ids": [
+                "cc062c03fd5e340265318115594f0e8ed5e5def9d0428ffd28c3f733e445a031",
+                "0665db643c767f0ffac508f77f62e2f04b5ad1927a17e43abbfdc7b2a451e7f0",
+                "40ec3d3b6e350e042f5b30027840f7181f490598b07ed5e4ad7f31ce196bacf9"
+              ],
+              "elapsed_ms": 1212.605291,
+              "run_id": "cc062c03fd5e340265318115594f0e8ed5e5def9d0428ffd28c3f733e445a031"
+            }
+          }
+        }
+      ],
+      "uv_version": "uv 0.11.7 (9d177269e 2026-04-15 aarch64-apple-darwin)",
+      "wheel": {
+        "filename": "verify_anything-0.1.0a9-py3-none-any.whl",
+        "sha256": "dc1d0907f1d67ac78358ac676737e16568448ac7e266d14defb1b13cd397d961",
+        "size_bytes": 56207
+      }
+    },
+    "report_sha256": "8096ebcba192661ac6af429bab1cb08ff9f09156ae18ec759a3bbdbd27125e05"
+  },
+  "release": "https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a9",
+  "run": "https://github.com/rudycelekli/verify-anything/actions/runs/47153363785",
+  "runner_results": {
+    "macos-15": {
+      "artifact_id": 15750922229,
+      "job": "https://github.com/rudycelekli/verify-anything/actions/runs/47153363785/job/144420626518",
+      "report": {
+        "automatic_replay_receipts": 48,
+        "changed_wheel_rejected": true,
+        "existing_environment_preserved": true,
+        "host": {
+          "machine": "arm64",
+          "python": "3.12.10",
+          "system": "Darwin"
+        },
+        "independent_onboarding_measured": false,
+        "installed_payload_matches_wheel": true,
+        "median_replay_completion_ms": {
+          "pip": 3057.388896,
+          "uv": 472.4085005
+        },
+        "paired_median_uv_minus_pip_ms": -2674.6953125,
+        "pairs": 8,
+        "readme_sha256": "a3f5e9cec4cd3d853c8d7500a0921ce8fd3b561e3225456c759b474e486f2386",
+        "schema_version": 1,
+        "scope": "Automated offline install from a staged wheel through all three demo replays.",
+        "successful_replays": 16,
+        "trials": [
+          {
+            "order": [
+              "pip",
+              "uv"
+            ],
+            "results": {
+              "pip": {
+                "automatic_replay_run_ids": [
+                  "b65d0831c99df4a7d4b4c0107040e19b1fd4d3b0210c03b9f32a3ece1ba12fdb",
+                  "ce43a400998c2c1676c2a5f5127808305b66ad38f99c904d78235ca5ae8c38e9",
+                  "26c96a7c1daa201c1a732b893dc078a535e8c1498fa9a3ffcf0565e581108ce3"
+                ],
+                "elapsed_ms": 2607.068833,
+                "run_id": "b65d0831c99df4a7d4b4c0107040e19b1fd4d3b0210c03b9f32a3ece1ba12fdb"
+              },
+              "uv": {
+                "automatic_replay_run_ids": [
+                  "4762b54b6a56e7c30d76bbf731dac642334402f9cf7b5a6835dbc6a845cc3e43",
+                  "7c642b28cfc8be3faca689a27ce0424d93831efe3f3dfec2f3ffcf56a7b076ff",
+                  "700a94798048bcec7b0ad264d2031df1c67fa4a1ef7a39abd827a8e5f3ba31ff"
+                ],
+                "elapsed_ms": 455.133459,
+                "run_id": "4762b54b6a56e7c30d76bbf731dac642334402f9cf7b5a6835dbc6a845cc3e43"
+              }
+            }
+          },
+          {
+            "order": [
+              "uv",
+              "pip"
+            ],
+            "results": {
+              "pip": {
+                "automatic_replay_run_ids": [
+                  "805f6b6295a06c1e6391efd1a4baabd8d81ff40ebeaf239b95f2952642256b90",
+                  "3005a4ffea47f92e1788b8510b78c93ac7446871f82ea8d8b38cade1008e9867",
+                  "58dac75be970d978764611becff585a50eac9202eced9974918ba5800861da94"
+                ],
+                "elapsed_ms": 2947.294625,
+                "run_id": "805f6b6295a06c1e6391efd1a4baabd8d81ff40ebeaf239b95f2952642256b90"
+              },
+              "uv": {
+                "automatic_replay_run_ids": [
+                  "bc6af4798c5d0a967d234591a04d96f378fe408ce0683f7cebb91303ae12a58b",
+                  "f9e1a3f1097f3bb8390534c6d6ec98fbb8ce3b2c53a64d8bb31e75cf04d23d8b",
+                  "88c1ad094cd9c1270f01a8f520bf6f3cc92ccf2a300dd292b46d6106ac62b485"
+                ],
+                "elapsed_ms": 372.043167,
+                "run_id": "bc6af4798c5d0a967d234591a04d96f378fe408ce0683f7cebb91303ae12a58b"
+              }
+            }
+          },
+          {
+            "order": [
+              "pip",
+              "uv"
+            ],
+            "results": {
+              "pip": {
+                "automatic_replay_run_ids": [
+                  "8a756a4cc6e53632234e468bff2af7900922aeb1090918e1752aa122763c0840",
+                  "84e7e2b1c638c56b2d1d8c8aae8a5f84849489d4a51de7e156a7a24c61ca687f",
+                  "7ee5b76fb9996a0d46572a0736d3a65b5e2ea7dca9b8fc87916fc0eacfc76d55"
+                ],
+                "elapsed_ms": 2678.781625,
+                "run_id": "8a756a4cc6e53632234e468bff2af7900922aeb1090918e1752aa122763c0840"
+              },
+              "uv": {
+                "automatic_replay_run_ids": [
+                  "4f20ba807ff4efabdd0889e1202f754bac257434e2514ab5bc114271a783d447",
+                  "3f0cff0f20f135145f19f9d6e344facab701fdacea0cfc3dafedcc3f6628f6a9",
+                  "4ffcd88f572767f57aa5e028d7c7983ad8c9546162b339700b81d9aac679b2f9"
+                ],
+                "elapsed_ms": 496.60825,
+                "run_id": "4f20ba807ff4efabdd0889e1202f754bac257434e2514ab5bc114271a783d447"
+              }
+            }
+          },
+          {
+            "order": [
+              "uv",
+              "pip"
+            ],
+            "results": {
+              "pip": {
+                "automatic_replay_run_ids": [
+                  "23d553bb67cdbea6baa2229d3d91e394822a0829bd4068609948693756a4d75f",
+                  "cc1c5e99bdc2736f4698e5a8707764aca2c3cc01f2071881ededc1ee6f7c197a",
+                  "33bb3e1e066270f4f991bcac7c0abddc98b1430eaa7ae704e02d8bdd2934f1fc"
+                ],
+                "elapsed_ms": 3167.483167,
+                "run_id": "23d553bb67cdbea6baa2229d3d91e394822a0829bd4068609948693756a4d75f"
+              },
+              "uv": {
+                "automatic_replay_run_ids": [
+                  "d7509e36db10cce25ff02ef8ebb04287893c00be40a06ef16ccdebb01c4ffb35",
+                  "f00d5731cd03598dcd9eda1e71b6ebef7e14756995761847c7eb9f68c29279e9",
+                  "b26d9145b8a7a17c54b8428c3ba307b0a4ee8feff2f00706a448abfc89b3ce83"
+                ],
+                "elapsed_ms": 393.344,
+                "run_id": "d7509e36db10cce25ff02ef8ebb04287893c00be40a06ef16ccdebb01c4ffb35"
+              }
+            }
+          },
+          {
+            "order": [
+              "pip",
+              "uv"
+            ],
+            "results": {
+              "pip": {
+                "automatic_replay_run_ids": [
+                  "6282af909bfe7277abf8b6dd069453a14a816f9a20a22bd958517ed1f3c70a5c",
+                  "8f24d1bf6cb6585f2a4a2566af64675afbdb763f0d3b44379ae39c4c760eb52f",
+                  "d7b751f4119adf82ef91c784bd797b72adddc9d1e7960475a598727b95a7c75d"
+                ],
+                "elapsed_ms": 2803.011083,
+                "run_id": "6282af909bfe7277abf8b6dd069453a14a816f9a20a22bd958517ed1f3c70a5c"
+              },
+              "uv": {
+                "automatic_replay_run_ids": [
+                  "2065a4bf72fe710dacab65fbe6e56a0e2184a3710700a74606076012170b4d9c",
+                  "46243bf61614630b1d7c4204d92cf83edba3309faa52142d6c6e8e8e73a4b562",
+                  "fc1cb1d6aeb68f401023e3dc00b4f53ffad6328563b6168084cb143b41297c85"
+                ],
+                "elapsed_ms": 489.683542,
+                "run_id": "2065a4bf72fe710dacab65fbe6e56a0e2184a3710700a74606076012170b4d9c"
+              }
+            }
+          },
+          {
+            "order": [
+              "uv",
+              "pip"
+            ],
+            "results": {
+              "pip": {
+                "automatic_replay_run_ids": [
+                  "73615ad3055bb4811d977875fe863a5c2ffec673c4cc525324e94d042ed75e9a",
+                  "69eae158fa359e7962293732d739c456d3747b41d746cf486a6447fdd96f86b5",
+                  "a5d8ef3f5cbffe7b038baea7d6906d7fcfb4beada49b68cb554ed7df824eda08"
+                ],
+                "elapsed_ms": 3677.088042,
+                "run_id": "73615ad3055bb4811d977875fe863a5c2ffec673c4cc525324e94d042ed75e9a"
+              },
+              "uv": {
+                "automatic_replay_run_ids": [
+                  "b67c9cd565f2fd32348ad12cc8865412c32ad38b1d427c039f937b8707c68638",
+                  "0fc4b078532ae9667325cd297e31655fe7204cb903e40b031ba99b481b14ed54",
+                  "9613d99c2ea4a6ceb3b59e15936d841d7a686292c948cedb0c1f95dc7d9531d3"
+                ],
+                "elapsed_ms": 516.132583,
+                "run_id": "b67c9cd565f2fd32348ad12cc8865412c32ad38b1d427c039f937b8707c68638"
+              }
+            }
+          },
+          {
+            "order": [
+              "pip",
+              "uv"
+            ],
+            "results": {
+              "pip": {
+                "automatic_replay_run_ids": [
+                  "b1850baeaace6dfbd79b55b8ddf928186d3c9d3c2758c88f3876e0185c94bde2",
+                  "6f396c0084534df6c8925303c97cf3f33eeeb6e309a2f9adcdf5f85df9b72412",
+                  "f6793976f95668e55acba4a0f2854fa0948c1683e07e69afeaf89669b3b2efbc"
+                ],
+                "elapsed_ms": 3502.276125,
+                "run_id": "b1850baeaace6dfbd79b55b8ddf928186d3c9d3c2758c88f3876e0185c94bde2"
+              },
+              "uv": {
+                "automatic_replay_run_ids": [
+                  "3d79c4b3be56a8b91ade6604e8570e6ca50a44856888a61ce5c0a51daf5da621",
+                  "c382f17b0d58c171cef82e700cb4ed27eb1e5e33274943623a2897a557752c2a",
+                  "db31b6029fa124cf703a233e85dded617e73536244db531e8c3c695197ba97d9"
+                ],
+                "elapsed_ms": 522.982375,
+                "run_id": "3d79c4b3be56a8b91ade6604e8570e6ca50a44856888a61ce5c0a51daf5da621"
+              }
+            }
+          },
+          {
+            "order": [
+              "uv",
+              "pip"
+            ],
+            "results": {
+              "pip": {
+                "automatic_replay_run_ids": [
+                  "9ed980757f62e7c8c7405487cc8680865e89054e728141dc48ce5353fbe8c770",
+                  "2958f46bee7b5ee093c5c32a72a8b9a0b85db439f2f1ceaa247dbafedd19f411",
+                  "000f14342864807c407c100efb7a205e16f4e3107e6509a297eb1b5b79084cf9"
+                ],
+                "elapsed_ms": 4044.4515,
+                "run_id": "9ed980757f62e7c8c7405487cc8680865e89054e728141dc48ce5353fbe8c770"
+              },
+              "uv": {
+                "automatic_replay_run_ids": [
+                  "93abd00bef471392ab732a40b7a37850bf320467f00db41c9c8496f33239a4da",
+                  "e779a1245c6c87eaeb394f52b42f9b7420c639a6afc82f621b546ffd1aa0b7c6",
+                  "bb39b5eba4f7f9be9a759a46673e5d211e39f9db185b3ff5bc7e5cc32a93bf99"
+                ],
+                "elapsed_ms": 418.925875,
+                "run_id": "93abd00bef471392ab732a40b7a37850bf320467f00db41c9c8496f33239a4da"
+              }
+            }
+          }
+        ],
+        "uv_version": "uv 0.11.7 (9d177269e 2026-04-15 aarch64-apple-darwin)",
+        "wheel": {
+          "filename": "verify_anything-0.1.0a9-py3-none-any.whl",
+          "sha256": "dc1d0907f1d67ac78358ac676737e16568448ac7e266d14defb1b13cd397d961",
+          "size_bytes": 56207
+        }
+      },
+      "report_sha256": "b37c529a59da9f104db6827f00d5dd7ffde0e76abf08d02f045dd8f28d63c2cf"
+    },
+    "ubuntu-24.04": {
+      "artifact_id": 15751255585,
+      "job": "https://github.com/rudycelekli/verify-anything/actions/runs/47153363785/job/144420625825",
+      "report": {
+        "automatic_replay_receipts": 48,
+        "changed_wheel_rejected": true,
+        "existing_environment_preserved": true,
+        "host": {
+          "machine": "x86_64",
+          "python": "3.12.16",
+          "system": "Linux"
+        },
+        "independent_onboarding_measured": false,
+        "installed_payload_matches_wheel": true,
+        "median_replay_completion_ms": {
+          "pip": 2077.9730495000003,
+          "uv": 226.38915550000002
+        },
+        "paired_median_uv_minus_pip_ms": -1853.0247835,
+        "pairs": 8,
+        "readme_sha256": "a3f5e9cec4cd3d853c8d7500a0921ce8fd3b561e3225456c759b474e486f2386",
+        "schema_version": 1,
+        "scope": "Automated offline install from a staged wheel through all three demo replays.",
+        "successful_replays": 16,
+        "trials": [
+          {
+            "order": [
+              "pip",
+              "uv"
+            ],
+            "results": {
+              "pip": {
+                "automatic_replay_run_ids": [
+                  "d515c9c020428ceb27548ca73e4bf37624a4016c0a71a154f301c0be0f8445d2",
+                  "3a8b1cc1dc56a22afe00e42abb0be4c18077407efd6a1df19bc70ebd8065da49",
+                  "d591573889ae5381039f3285d6c769411c49a3961f9e6c99b24dfb88c29f13bb"
+                ],
+                "elapsed_ms": 2024.321547,
+                "run_id": "d515c9c020428ceb27548ca73e4bf37624a4016c0a71a154f301c0be0f8445d2"
+              },
+              "uv": {
+                "automatic_replay_run_ids": [
+                  "4685323c3f1711b629f966d476431a70f6c29424fe9ca64c30157f5d0d718683",
+                  "817e2879857a15c0cb42a827bf93229e6ed296e4debbcd3e6406355f41373680",
+                  "9ac721b9e0fd7f7ce4f54d6ffb548512c43372b9a8a207f33188cbc684b6c04b"
+                ],
+                "elapsed_ms": 224.155738,
+                "run_id": "4685323c3f1711b629f966d476431a70f6c29424fe9ca64c30157f5d0d718683"
+              }
+            }
+          },
+          {
+            "order": [
+              "uv",
+              "pip"
+            ],
+            "results": {
+              "pip": {
+                "automatic_replay_run_ids": [
+                  "6aa495980a33e75e5d8831b9bc529398003bef2d33cec94d11132a6cac51bf4c",
+                  "66f085761126601e08090a4a941d2133eff3c886a2f5d253acd4b854134cdcc6",
+                  "baa5ede651c4825ef7b54e5d9ba45b577f0392071d792cc6f73b7a3a28503981"
+                ],
+                "elapsed_ms": 2067.970784,
+                "run_id": "6aa495980a33e75e5d8831b9bc529398003bef2d33cec94d11132a6cac51bf4c"
+              },
+              "uv": {
+                "automatic_replay_run_ids": [
+                  "729f5131b5d63992d429e30b669982be6041925f99b2b274c2149543a24ce170",
+                  "2aa6e98dfbeefe34c44d69f471cccf960c7b868e3820453f214509e1fb45fa4e",
+                  "bf9caa6b96c5a8ff8f9d11afd8ce9b0f53a2f753e877f6deaa8c3196e4810da8"
+                ],
+                "elapsed_ms": 228.622573,
+                "run_id": "729f5131b5d63992d429e30b669982be6041925f99b2b274c2149543a24ce170"
+              }
+            }
+          },
+          {
+            "order": [
+              "pip",
+              "uv"
+            ],
+            "results": {
+              "pip": {
+                "automatic_replay_run_ids": [
+                  "2b7e69b2644e025ea379fe934272d15be1506930f4ab8729752ea2a97a8810e7",
+                  "cbbd44c09099e440625b62013484e4b3f46c5f1c2c72344f4c6b6496ae857f1f",
+                  "e0a019090b8bb43d3342d30ecf1badb2732cf57ebef351e0b5442aa8ac0699ce"
+                ],
+                "elapsed_ms": 2478.759607,
+                "run_id": "2b7e69b2644e025ea379fe934272d15be1506930f4ab8729752ea2a97a8810e7"
+              },
+              "uv": {
+                "automatic_replay_run_ids": [
+                  "4236537c56ce1f4d355090fa6a8c8c5399b182ce16d458bada932761065a739b",
+                  "c2530780adb7fdf65555ca95117b785e5c01fa74aad854245a5012c5478cf4de",
+                  "e8d472ff577089eec559b80f8687497e45f064bc9d67d1c2e046ff4785c893a6"
+                ],
+                "elapsed_ms": 232.054287,
+                "run_id": "4236537c56ce1f4d355090fa6a8c8c5399b182ce16d458bada932761065a739b"
+              }
+            }
+          },
+          {
+            "order": [
+              "uv",
+              "pip"
+            ],
+            "results": {
+              "pip": {
+                "automatic_replay_run_ids": [
+                  "0e95b4beb8a3d849875f018af237970201fc71172713c227fe4b008dbf488238",
+                  "e2419d40e89c65fa255f4b4345ab21d1693492389700ada6603994f8d39e2ad6",
+                  "0fa50c0ace7a30271d5463d051d4a33ac06e786f6b26d5c3981c030046dc3dd0"
+                ],
+                "elapsed_ms": 2114.810664,
+                "run_id": "0e95b4beb8a3d849875f018af237970201fc71172713c227fe4b008dbf488238"
+              },
+              "uv": {
+                "automatic_replay_run_ids": [
+                  "0a8066de5f6334811a724c6ca4e8676ac04c0442143d40e7cea785d2d81836aa",
+                  "4d0b5ecedf91bb1819385a71eba26c0b383c2ecc8b965bc63f25b825ae05c211",
+                  "ded3332116294e999e745edfa8c2fb035de608e5399a97b2cec8c55fd4e7d2d2"
+                ],
+                "elapsed_ms": 220.001098,
+                "run_id": "0a8066de5f6334811a724c6ca4e8676ac04c0442143d40e7cea785d2d81836aa"
+              }
+            }
+          },
+          {
+            "order": [
+              "pip",
+              "uv"
+            ],
+            "results": {
+              "pip": {
+                "automatic_replay_run_ids": [
+                  "702a7c578e03f7a0f0c7a3130294e8d17529b95eff7cd496ee65196f55a4b0e8",
+                  "371e9b3b4414a67bde9b4ad67e3bf77a7bf7e2d7ef9b8b72c85f4d530e3fc63f",
+                  "1be69477f3d1f2d1d4ec4ae8cd952b9d95780abb4e104b22be1dfbc15da3183e"
+                ],
+                "elapsed_ms": 2107.488863,
+                "run_id": "702a7c578e03f7a0f0c7a3130294e8d17529b95eff7cd496ee65196f55a4b0e8"
+              },
+              "uv": {
+                "automatic_replay_run_ids": [
+                  "ec65cbeb0a56a175bda8da0f19ae814db9e846d8e7e701a59efd93d41163784f",
+                  "31e5d37e8eaa37cae6f8892ce002a7057d558707dd1a28be94c79d78b1b4ae03",
+                  "c5978a0f75a92278be2347bc1131e9c6c6d593e2de0e7782c590fe81bbcc1901"
+                ],
+                "elapsed_ms": 238.818584,
+                "run_id": "ec65cbeb0a56a175bda8da0f19ae814db9e846d8e7e701a59efd93d41163784f"
+              }
+            }
+          },
+          {
+            "order": [
+              "uv",
+              "pip"
+            ],
+            "results": {
+              "pip": {
+                "automatic_replay_run_ids": [
+                  "cc175d431dc40e9f145283104f4880210435abf5584865f2a4d2b08faa316f16",
+                  "3b8cc183b650c334e4a8dc0bb9cf037828edda605374a48994506a868172c549",
+                  "3443c7817f3c22a5d300e7b8639dc01838b9ee082bc704554abc276eceb0fb34"
+                ],
+                "elapsed_ms": 2037.808689,
+                "run_id": "cc175d431dc40e9f145283104f4880210435abf5584865f2a4d2b08faa316f16"
+              },
+              "uv": {
+                "automatic_replay_run_ids": [
+                  "05035feab584e8487d5de14405fc89ae74357f9ee03b7e98831b416a8cfecfb2",
+                  "cda16845e5e026200572fd5676e59156aeff471dde7955c5492557a31708af0f",
+                  "096b1ccc6714b7f03015545d6490c481376647fd4070facfe6a162ca3c9deb51"
+                ],
+                "elapsed_ms": 229.677603,
+                "run_id": "05035feab584e8487d5de14405fc89ae74357f9ee03b7e98831b416a8cfecfb2"
+              }
+            }
+          },
+          {
+            "order": [
+              "pip",
+              "uv"
+            ],
+            "results": {
+              "pip": {
+                "automatic_replay_run_ids": [
+                  "7df89012544ce3ec6dbb51f441d45ba217e58689c12bf99880617f4e0ba580b1",
+                  "8139dc3f63d09b8c20cf10c4454417063f482a49a350f3456ef34802f8d7d7ce",
+                  "ae663d5d5eb246bc184d729844249f0bdc49110580783c1c46ee3a2dfa6a131a"
+                ],
+                "elapsed_ms": 2043.612719,
+                "run_id": "7df89012544ce3ec6dbb51f441d45ba217e58689c12bf99880617f4e0ba580b1"
+              },
+              "uv": {
+                "automatic_replay_run_ids": [
+                  "838b840c31e1544bb21f09e724ebb039aab7e6cfd7cee2039329c08e25df38ce",
+                  "de128d7a19778983e6520f55d390d3f977c2b681f7067350cea53fee249aeb0a",
+                  "0e7c59b1c610cc7885c382477af804900864d79a1ec8da02f63d1b1975317a72"
+                ],
+                "elapsed_ms": 221.886272,
+                "run_id": "838b840c31e1544bb21f09e724ebb039aab7e6cfd7cee2039329c08e25df38ce"
+              }
+            }
+          },
+          {
+            "order": [
+              "uv",
+              "pip"
+            ],
+            "results": {
+              "pip": {
+                "automatic_replay_run_ids": [
+                  "9e1534ffaa77d15d95827857dba25f77d87a606279196af60b1775144a852d9a",
+                  "9824f0b880d3bec340b720bb31676e764f163db779c48b8f563b3e1d2fb7fdf6",
+                  "351e9086b70e2b35e9b7b9cf47e56a2fb1adefdb0b84f051cb3955b2c621fa2a"
+                ],
+                "elapsed_ms": 2087.975315,
+                "run_id": "9e1534ffaa77d15d95827857dba25f77d87a606279196af60b1775144a852d9a"
+              },
+              "uv": {
+                "automatic_replay_run_ids": [
+                  "49927c5f64ea1db5a56c59a38f8804a11aa6363325a396281bce3614e1c2dbe6",
+                  "46d2f72ff7af3748d9e9cbc65baabfd99acf3cd0b03f8a0c3aff81c196b0584d",
+                  "541a62d01fce8ea1606607e20e47a354a9faf136c450c08874fb0b3db8d10a83"
+                ],
+                "elapsed_ms": 221.273959,
+                "run_id": "49927c5f64ea1db5a56c59a38f8804a11aa6363325a396281bce3614e1c2dbe6"
+              }
+            }
+          }
+        ],
+        "uv_version": "uv 0.11.7 (x86_64-unknown-linux-gnu)",
+        "wheel": {
+          "filename": "verify_anything-0.1.0a9-py3-none-any.whl",
+          "sha256": "dc1d0907f1d67ac78358ac676737e16568448ac7e266d14defb1b13cd397d961",
+          "size_bytes": 56207
+        }
+      },
+      "report_sha256": "9776ecb1ab220b95ff2b8cf7ec07747800390e01dc7a3271a484488bb0ae6490"
+    }
+  },
+  "schema_version": 1,
+  "separate_public_download_matrix": {
+    "first_attempt_passed": 16,
+    "latest_attempt_passed": 16,
+    "run_attempt": 1,
+    "summary_sha256": "20fe53f732e94fdeb5f3631ce634c3066963cc84df35b64c2f23f28c1dec1b9a"
+  },
+  "version": "0.1.0a9",
+  "wheel_sha256": "dc1d0907f1d67ac78358ac676737e16568448ac7e266d14defb1b13cd397d961"
+}

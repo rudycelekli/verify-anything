@@ -6,6 +6,8 @@ The exact alpha 9 wheel passed clean install and replay in all 16 hosted Linux a
 
 The median automated time from fresh setup to first accepted replay was 4.10 seconds across the 16 public-download configurations. The timing chart and archived reports show each configuration's setup, installation, and replay time. [Alpha 9 timing and reproduction](BENCHMARK.md#alpha-9-public-install-timing)
 
+With the alpha 9 wheel already staged, the optional uv setup completed all three demo replays in a median 0.23 seconds on hosted Linux x86-64 and 0.47 seconds on hosted Apple silicon. The guide also includes a venv and pip route. [Offline setup](ALPHA9_OFFLINE.md) · [Paired benchmark](BENCHMARK.md#alpha-9-offline-setup-and-three-verdict-replay)
+
 ### What comes next
 
 | Work | Current state | Next step |
