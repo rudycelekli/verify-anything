@@ -20,6 +20,17 @@
     "prepare": "success",
     "publish": "failure"
   },
+  "local_upload_artifact_check": {
+    "artifact": "verified-pypi-distributions",
+    "artifact_id": 15811361382,
+    "files": [
+      "verify_anything-0.1.0a9-py3-none-any.whl",
+      "verify_anything-0.1.0a9.tar.gz"
+    ],
+    "hashes_match_approved_release": true,
+    "twine_check_strict": "passed",
+    "twine_version": "7.0.0"
+  },
   "public_version_api_http_status": 404,
   "release_asset_audit_sha256": "49a8d21c3cba1992f40e51c6b60bed21ee0a381a76443598409d9da3ad179700",
   "release_tag": "v0.1.0a9",
