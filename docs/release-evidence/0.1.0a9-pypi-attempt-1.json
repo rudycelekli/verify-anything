@@ -1,0 +1,43 @@
+{
+  "assets": {
+    "SHA256SUMS": {
+      "sha256": "cddc8516a2ec47fe7e4810447946d08eccb218dd97ec34edf52dacb18716371f",
+      "size_bytes": 204
+    },
+    "verify_anything-0.1.0a9-py3-none-any.whl": {
+      "sha256": "dc1d0907f1d67ac78358ac676737e16568448ac7e266d14defb1b13cd397d961",
+      "size_bytes": 56207
+    },
+    "verify_anything-0.1.0a9.tar.gz": {
+      "sha256": "463b467722adee0928d099394ec8e8fd9ba19a296b615a54ba361fa11d43d9aa",
+      "size_bytes": 750482
+    }
+  },
+  "compatibility_run": 46745673019,
+  "compatibility_summary_sha256": "641aa55f83bddc9018613bb5b73e83f791f3883f345f363f8fe64f3a0c8c9146",
+  "jobs": {
+    "Verify the public PyPI install": "skipped",
+    "prepare": "success",
+    "publish": "failure"
+  },
+  "public_version_api_http_status": 404,
+  "release_asset_audit_sha256": "49a8d21c3cba1992f40e51c6b60bed21ee0a381a76443598409d9da3ad179700",
+  "release_tag": "v0.1.0a9",
+  "retained_artifacts": {
+    "release-check-evidence": {
+      "digest": "sha256:b0a20eb6632910f0ccb6bf2d063b1e98e8955edf8762b901f9d0fe6fbc80e68e",
+      "id": 15811336474
+    },
+    "verified-pypi-distributions": {
+      "digest": "sha256:a90f71fa21b4d0245855404cdeeee741d3277f5f9c878c9a17f7c36f9aed5118",
+      "id": 15811361382
+    }
+  },
+  "run": "https://github.com/rudycelekli/verify-anything/actions/runs/47271250067",
+  "run_attempt": 1,
+  "schema_version": 1,
+  "source_ci_run": 46745155347,
+  "source_revision": "6af980d093f10ba8388b011d1854e322f90d7f07",
+  "trusted_publisher_error": "invalid-publisher",
+  "workflow_revision": "51d5ae8367570d0a99edd5ab0deba8581c381396"
+}

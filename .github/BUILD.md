@@ -103,3 +103,9 @@ gh workflow run pypi-publish.yml --repo rudycelekli/verify-anything --ref main \
 ```
 
 Replace the tag and CI run ID when publishing a later alpha. The workflow compares the GitHub release files byte for byte with the CI distributions before uploading. Its final job checks that PyPI lists both hashes, installs the exact wheel in a fresh environment using the public index, and checks the three demo verdicts. Starting with `0.1.0a8`, it saves evidence and replays each verdict, checking the original run ID, mandatory checks, and exit status. If PyPI rejects the publisher identity, check the pending publisher settings before retrying. If the upload succeeds and only the final verification job fails, rerun failed jobs to repeat verification without uploading the version again. [Publishing workflow](workflows/pypi-publish.yml)
+
+The first alpha 9 upload attempt passed artifact verification and stopped at PyPI's `invalid-publisher` response. Once the publisher is registered, retry only the failed jobs while the verified distribution artifact is retained. If the artifact has expired and the version is still absent from PyPI, dispatch the full publish command above. [Alpha 9 attempt evidence](../docs/release-evidence/0.1.0a9-pypi-attempt-1.json)
+
+```sh
+gh run rerun 47271250067 --repo rudycelekli/verify-anything --failed
+```
