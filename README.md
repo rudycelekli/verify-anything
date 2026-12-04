@@ -10,9 +10,25 @@ Verify Anything is an Apache-2.0 engineering alpha. It covers local software con
 
 See the [batch comparison results](docs/BENCHMARK.md#batch-contract-comparison) and [public install reliability across runs](docs/BENCHMARK.md#public-download-reliability-across-runs), or use the quick start below.
 
+## Try alpha 9
+
+Run this in a fresh directory on Linux or macOS with Python 3.11 or newer. It installs the SHA-256-pinned alpha 9 wheel from GitHub, then saves and replays all three demo outcomes. Set `VERIFY_ANYTHING_PYTHON` to the path or command for a supported interpreter if your default `python3` is older.
+
+```sh
+verify_anything_python="${VERIFY_ANYTHING_PYTHON:-python3}"
+"$verify_anything_python" -I -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else "Set VERIFY_ANYTHING_PYTHON to an installed Python 3.11 or newer.")' &&
+mkdir .verify-anything-demo &&
+"$verify_anything_python" -I -m venv .verify-anything-demo &&
+PIP_CONFIG_FILE=/dev/null .verify-anything-demo/bin/python -I -m pip --isolated --disable-pip-version-check --retries 0 --timeout 10 install --no-index --no-deps --no-cache-dir \
+  'https://github.com/rudycelekli/verify-anything/releases/download/v0.1.0a9/verify_anything-0.1.0a9-py3-none-any.whl#sha256=dc1d0907f1d67ac78358ac676737e16568448ac7e266d14defb1b13cd397d961' &&
+.verify-anything-demo/bin/python -I -m verify_anything demo --evidence-dir .verify-anything-demo/evidence --replay
+```
+
+The demo exits successfully when the `ACCEPTED`, `REJECTED`, and `INCONCLUSIVE` results all match their expected verdicts and replay from the saved evidence. If the direct download fails or you need to work offline, download the wheel and use the offline guide. [GitHub alpha 9 release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a9) · [Alpha 9 offline setup](docs/ALPHA9_OFFLINE.md) · [Release status](docs/PUBLIC_RELEASE.md)
+
 ## Quick start
 
-For the newest engineering prerelease, use the alpha 9 release's pinned install and single-command demo replay. If you have a copy of its wheel, the offline instructions cover pip and uv. The alpha 8 instructions below use the version frozen for the existing first-use study. [Try alpha 9](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a9) · [Alpha 9 offline setup](docs/ALPHA9_OFFLINE.md) · [Release status and next steps](docs/PUBLIC_RELEASE.md)
+The following instructions use the alpha 8 wheel frozen for the existing first-use study.
 
 Run this in a fresh working directory on Linux or macOS with Python 3.11 or newer. If `python3 --version` reports an older version, run `export VERIFY_ANYTHING_PYTHON=python3.12` or use the path to another installed Python 3.11 or newer. The install URL pins the exact `0.1.0a8` wheel's SHA-256. [GitHub alpha release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8)
 

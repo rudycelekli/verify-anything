@@ -19,7 +19,7 @@ With the alpha 9 wheel already staged, the optional uv setup completed all three
 
 ### Alpha 8 study and demo
 
-Engineering alpha `0.1.0a8` remains public. The README quick start and offline fallback use the same pinned wheel as the existing study. Its public wheel has install and replay evidence across 16 Linux and macOS configurations. [GitHub release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8) · [Quick start](../README.md#quick-start) · [Published wheel evidence](release-evidence/0.1.0a8.json)
+Engineering alpha `0.1.0a8` remains public. The README's first-use study instructions and alpha 8 offline fallback use the study's pinned wheel. Its public wheel has install and replay evidence across 16 Linux and macOS configurations. [GitHub release](https://github.com/rudycelekli/verify-anything/releases/tag/v0.1.0a8) · [Study instructions](../README.md#quick-start) · [Published wheel evidence](release-evidence/0.1.0a8.json)
 
 The alpha 8 quick start isolates pip and Python from local settings. The previous commands could put the package outside the virtual environment if `PIP_TARGET` was set. The revised instructions installed and replayed the same wheel online and offline on hosted Linux and macOS with conflicting settings. The separate public-download matrix passed all 16 first attempts. [Quick-start benchmark evidence](release-evidence/0.1.0a8-quick-start-config-b2b39c5.json)
 
