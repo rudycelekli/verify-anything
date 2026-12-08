@@ -176,7 +176,7 @@ jobs:
           PY
 
           python3 -m venv consumer
-          consumer/bin/python -m pip --isolated --disable-pip-version-check install \
+          PIP_CONFIG_FILE=/dev/null consumer/bin/python -m pip --isolated --disable-pip-version-check install \
             --index-url https://pypi.org/simple --no-cache-dir --no-deps \
             --only-binary :all: --require-hashes -r release-requirement.txt
           consumer/bin/python -I - "$version" <<'PY'
@@ -225,5 +225,28 @@ jobs:
                           or [check for check in replay["checks"] if check["mandatory"]] != case["mandatory_checks"]
                       ):
                           raise SystemExit(f"{case['verdict']} replay changed its original identity or result")
+          with open("pypi-release.json", encoding="utf-8") as listing:
+              files = json.load(listing)["urls"]
+          receipt = {
+              "schema_version": 1,
+              "version": sys.argv[1],
+              "index": "https://pypi.org/simple",
+              "python": sys.version.split()[0],
+              "distribution_sha256": {file["filename"]: file["digests"]["sha256"] for file in files},
+              "synthetic": demo["synthetic"],
+              "cases": [
+                  {"verdict": case["verdict"], "run_id": case.get("run_id"), "replay_verified": replay_supported}
+                  for case in cases
+              ],
+          }
+          with open("pypi-public-install.json", "w", encoding="utf-8") as report:
+              report.write(json.dumps(receipt, indent=2, sort_keys=True) + "\n")
           print("Verified the three installed demo verdicts" + (" and their evidence replays" if replay_supported else ""))
           PY
+      - name: Retain the public install receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pypi-public-install
+          path: pypi-public-install.json
+          if-no-files-found: error
+          retention-days: 30

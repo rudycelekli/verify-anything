@@ -104,10 +104,11 @@ gh workflow run pypi-publish.yml --repo rudycelekli/verify-anything --ref main \
 
 Replace the tag and CI run ID when publishing a later alpha. The workflow compares the GitHub release files byte for byte with the CI distributions before uploading. Its final job checks that PyPI lists both hashes, installs the exact wheel in a fresh environment using the public index, and checks the three demo verdicts. Starting with `0.1.0a8`, it saves evidence and replays each verdict, checking the original run ID, mandatory checks, and exit status. If PyPI rejects the publisher identity, check the pending publisher settings before retrying. If the upload succeeds and only the final verification job fails, rerun failed jobs to repeat verification without uploading the version again. [Publishing workflow](workflows/pypi-publish.yml)
 
-The first alpha 9 upload attempt passed artifact verification and stopped at PyPI's `invalid-publisher` response. Once the publisher is registered, retry only the failed jobs while the verified distribution artifact is retained. New publish runs retain the verified distributions and their check evidence for 30 days. For the first attempt and other existing runs, check the `expired` and `expires_at` fields before retrying. If the distributions have expired and the version is still absent from PyPI, dispatch the full publish command above with the retained CI and qualification inputs. [Alpha 9 attempt evidence](../docs/release-evidence/0.1.0a9-pypi-attempt-1.json)
+After a successful public check, download the `pypi-public-install` run artifact. It records the distribution hashes, Python version, demo verdicts, run IDs, and whether replay was verified. The receipt is retained for 30 days.
+
+The first alpha 9 upload attempt passed artifact verification and stopped at PyPI's `invalid-publisher` response. Once the publisher is registered, retry only the failed jobs while the verified distribution artifact is retained. New publish runs retain the verified distributions and their check evidence for 30 days. For an existing run, check the `expired` and `expires_at` fields before retrying. If the artifact is expired or absent and the version is still absent from PyPI, dispatch the full publish command above with the retained CI and qualification inputs. This applies to the first alpha 9 attempt as of December 8, 2026. [Alpha 9 attempt evidence](../docs/release-evidence/0.1.0a9-pypi-attempt-1.json)
 
 ```sh
 gh api repos/rudycelekli/verify-anything/actions/runs/47271250067/artifacts \
   --jq '.artifacts[] | select(.name == "verified-pypi-distributions") | {expired, expires_at}'
-gh run rerun 47271250067 --repo rudycelekli/verify-anything --failed
 ```
